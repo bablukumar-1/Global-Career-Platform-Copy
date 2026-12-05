@@ -1,0 +1,68 @@
+<div class="space-y-6">
+  <div class="surface-card p-6">
+    <h2 class="text-lg font-bold text-slate-900">Console Overview</h2>
+    @if (authService.currentUser(); as user) {
+      <p class="mt-1 text-sm text-slate-600">
+        Your active governance role is <strong>{{ user.roleCode }}</strong>.
+        Backend RBAC enforces every action and scope server-side.
+      </p>
+
+      @if (user.roleCode === 'ADMIN') {
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-lg bg-slate-50 p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Delegated Permissions
+            </h3>
+            <p class="mt-1 text-sm text-slate-800">
+              {{ user.delegatedPermissions.length ? user.delegatedPermissions.join(', ') : 'None' }}
+            </p>
+          </div>
+          <div class="rounded-lg bg-slate-50 p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Delegated Scope
+            </h3>
+            <p class="mt-1 text-sm text-slate-800">
+              Countries: {{ user.delegatedScope.countries.join(', ') || 'None' }} &bull;
+              Portals: {{ user.delegatedScope.portals.join(', ') || 'None' }}
+            </p>
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    @if (authService.isOwner()) {
+      <a routerLink="/admin/admins" class="surface-card p-5 transition-shadow hover:shadow-md">
+        <span class="badge-accent">Owner Only</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Admin Management</h3>
+        <p class="mt-1 text-xs text-slate-600">Create, scope, and revoke delegated Admins.</p>
+      </a>
+      <a routerLink="/admin/audit-logs" class="surface-card p-5 transition-shadow hover:shadow-md">
+        <span class="badge-accent">Owner Only</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Audit Logs</h3>
+        <p class="mt-1 text-xs text-slate-600">Inspect immutable security &amp; governance logs.</p>
+      </a>
+      <a routerLink="/admin/settings" class="surface-card p-5 transition-shadow hover:shadow-md">
+        <span class="badge-accent">Owner Only</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Platform Settings</h3>
+        <p class="mt-1 text-xs text-slate-600">Manage Owner-controlled platform configuration.</p>
+      </a>
+    }
+    <a routerLink="/admin/locations" class="surface-card p-5 transition-shadow hover:shadow-md">
+      <span class="badge-primary">Global</span>
+      <h3 class="mt-2 text-base font-bold text-slate-900">Locations</h3>
+      <p class="mt-1 text-xs text-slate-600">Browse multi-country configurable hierarchies.</p>
+    </a>
+    <a routerLink="/admin/categories" class="surface-card p-5 transition-shadow hover:shadow-md">
+      <span class="badge-primary">Taxonomy</span>
+      <h3 class="mt-2 text-base font-bold text-slate-900">Categories</h3>
+      <p class="mt-1 text-xs text-slate-600">Browse &amp; manage portal categories.</p>
+    </a>
+    <a routerLink="/admin/skills" class="surface-card p-5 transition-shadow hover:shadow-md">
+      <span class="badge-primary">Taxonomy</span>
+      <h3 class="mt-2 text-base font-bold text-slate-900">Skills</h3>
+      <p class="mt-1 text-xs text-slate-600">Browse &amp; manage normalized skill records.</p>
+    </a>
+  </div>
+</div>

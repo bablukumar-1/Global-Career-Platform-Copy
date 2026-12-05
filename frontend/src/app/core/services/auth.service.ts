@@ -38,6 +38,24 @@ export class AuthService {
     return role !== null && roles.includes(role);
   }
 
+  isOwner(): boolean {
+    return this.userRole() === 'OWNER';
+  }
+
+  hasPermission(permission: string): boolean {
+    const user = this.currentUser();
+    if (!user) {
+      return false;
+    }
+    if (user.roleCode === 'OWNER') {
+      return true;
+    }
+    if (user.roleCode !== 'ADMIN') {
+      return false;
+    }
+    return user.delegatedPermissions.includes(permission);
+  }
+
   register(payload: {
     email: string;
     password: string;

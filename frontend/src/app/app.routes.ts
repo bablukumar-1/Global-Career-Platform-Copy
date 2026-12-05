@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { HomeComponent } from './features/home/home.component';
 
 const loadPortalFoundation = () =>
@@ -173,6 +173,12 @@ export const routes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
     canActivate: [authGuard],
     title: 'Dashboard — Global Career Platform'
+  },
+  {
+    path: 'admin',
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+    canActivate: [authGuard, roleGuard(['OWNER', 'ADMIN'])],
+    title: 'Admin Console — Global Career Platform'
   },
   {
     path: '**',

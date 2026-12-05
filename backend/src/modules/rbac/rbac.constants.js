@@ -54,6 +54,8 @@ export const ADMIN_PERMISSIONS = Object.freeze([
   'alerts:pin',
   'locations:read',
   'locations:write',
+  'taxonomy:read',
+  'taxonomy:write',
   'users:read',
   'users:suspend',
   'analytics:read'

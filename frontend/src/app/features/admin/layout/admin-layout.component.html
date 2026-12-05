@@ -1,0 +1,51 @@
+<div class="container-page py-6 lg:py-8">
+  <div class="mb-4 flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <div>
+      <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Governance &amp; Admin Console</h1>
+      @if (authService.currentUser(); as user) {
+        <p class="text-xs text-slate-600 sm:text-sm">
+          Signed in as <span class="font-semibold text-slate-900">{{ user.fullName }}</span>
+          &bull;
+          <span class="badge-primary">{{ user.roleCode }}</span>
+        </p>
+      }
+    </div>
+
+    <button
+      type="button"
+      (click)="toggleSidebar()"
+      [attr.aria-expanded]="sidebarOpen()"
+      aria-controls="admin-sidebar-nav"
+      class="btn-secondary px-3 py-1.5 text-xs lg:hidden"
+    >
+      {{ sidebarOpen() ? 'Close Menu' : 'Admin Menu' }}
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <aside
+      id="admin-sidebar-nav"
+      class="lg:col-span-3"
+      [class.hidden]="!sidebarOpen()"
+      [class.lg:block]="true"
+    >
+      <nav aria-label="Admin sections" class="surface-card space-y-1 p-3">
+        @for (item of visibleNavItems(); track item.route) {
+          <a
+            [routerLink]="item.route"
+            (click)="closeSidebar()"
+            routerLinkActive="bg-indigo-50 text-indigo-800 font-semibold"
+            [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+            class="block rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            {{ item.label }}
+          </a>
+        }
+      </nav>
+    </aside>
+
+    <section class="lg:col-span-9">
+      <router-outlet />
+    </section>
+  </div>
+</div>

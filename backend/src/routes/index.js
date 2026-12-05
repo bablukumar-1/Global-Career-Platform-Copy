@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
+import locationsRoutes from '../modules/locations/locations.routes.js';
 import ownerRoutes from '../modules/owner/owner.routes.js';
+import categoriesRoutes from '../modules/taxonomy/categories.routes.js';
+import skillsRoutes from '../modules/taxonomy/skills.routes.js';
 import meRoutes from '../modules/users/me.routes.js';
 import healthRoutes from './health.routes.js';
 
@@ -17,6 +20,9 @@ export function createApiV1Router(options = {}) {
   apiV1Router.use('/auth', createAuthRouter(options.rateLimitConfig));
   apiV1Router.use('/me', meRoutes);
   apiV1Router.use('/owner', ownerRoutes);
+  apiV1Router.use('/locations', locationsRoutes);
+  apiV1Router.use('/categories', categoriesRoutes);
+  apiV1Router.use('/skills', skillsRoutes);
 
   return apiV1Router;
 }

@@ -60,6 +60,15 @@
       </div>
 
       @if (authService.isAuthenticated()) {
+        @if (authService.hasRole(['OWNER', 'ADMIN'])) {
+          <a
+            routerLink="/admin"
+            routerLinkActive="text-indigo-700"
+            class="whitespace-nowrap text-sm font-semibold text-orange-700 hover:text-orange-800"
+          >
+            Admin
+          </a>
+        }
         <a
           routerLink="/dashboard"
           routerLinkActive="text-indigo-700"
@@ -170,6 +179,15 @@
 
         <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 md:hidden">
           @if (authService.isAuthenticated()) {
+            @if (authService.hasRole(['OWNER', 'ADMIN'])) {
+              <a
+                routerLink="/admin"
+                (click)="closeMobileMenu()"
+                class="btn-accent flex-1 text-xs"
+              >
+                Admin
+              </a>
+            }
             <a
               routerLink="/dashboard"
               (click)="closeMobileMenu()"

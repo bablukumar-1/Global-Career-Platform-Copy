@@ -1,0 +1,125 @@
+<div class="space-y-6">
+  <div class="surface-card p-6">
+    <h2 class="text-lg font-bold text-slate-900">Create or Promote Delegated Admin</h2>
+    <p class="mt-1 text-xs text-slate-600">
+      Available permissions: {{ availablePermissions.join(', ') }}
+    </p>
+
+    @if (successMessage()) {
+      <div role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+        {{ successMessage() }}
+      </div>
+    }
+    @if (errorMessage()) {
+      <div role="alert" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="createForm" (ngSubmit)="onCreateAdmin()" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="admin-email" class="block text-xs font-semibold text-slate-700">Email</label>
+        <input id="admin-email" type="email" formControlName="email" class="form-input mt-1" placeholder="admin@example.com" />
+      </div>
+      <div>
+        <label for="admin-name" class="block text-xs font-semibold text-slate-700">Full Name</label>
+        <input id="admin-name" type="text" formControlName="fullName" class="form-input mt-1" placeholder="Regional Admin" />
+      </div>
+      <div>
+        <label for="admin-password" class="block text-xs font-semibold text-slate-700">Password (for new user)</label>
+        <input id="admin-password" type="password" formControlName="password" class="form-input mt-1" placeholder="Optional if promoting" />
+      </div>
+      <div>
+        <label for="admin-perms" class="block text-xs font-semibold text-slate-700">Permissions (comma-separated)</label>
+        <input id="admin-perms" type="text" formControlName="permissionsCsv" class="form-input mt-1" />
+      </div>
+      <div>
+        <label for="admin-countries" class="block text-xs font-semibold text-slate-700">Countries (ISO codes)</label>
+        <input id="admin-countries" type="text" formControlName="countriesCsv" class="form-input mt-1" />
+      </div>
+      <div>
+        <label for="admin-portals" class="block text-xs font-semibold text-slate-700">Portals (GOV, PRIVATE, ...)</label>
+        <input id="admin-portals" type="text" formControlName="portalsCsv" class="form-input mt-1" />
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" [disabled]="submitting()" class="btn-primary">
+          {{ submitting() ? 'Saving...' : 'Save Delegated Admin' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  @if (loading()) {
+    <app-loading-state message="Loading delegated Admins..." />
+  } @else if (errorMessage() && admins().length === 0) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadAdmins()" />
+  } @else if (admins().length === 0) {
+    <app-empty-state
+      title="No delegated Admins yet"
+      description="Use the form above to create or promote a scoped Admin."
+    />
+  } @else {
+    <div class="surface-card overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+          <tr>
+            <th class="px-4 py-3">Admin</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Permissions</th>
+            <th class="px-4 py-3">Scopes</th>
+            <th class="px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (admin of admins(); track admin.id) {
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">{{ admin.fullName }}</div>
+                <div class="text-xs text-slate-500">{{ admin.email }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <span class="badge-primary">{{ admin.status }}</span>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-700">
+                {{ admin.delegatedPermissions.join(', ') || 'None' }}
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-700">
+                Countries: {{ admin.delegatedScope.countries.join(', ') || 'None' }}<br />
+                Portals: {{ admin.delegatedScope.portals.join(', ') || 'None' }}
+              </td>
+              <td class="px-4 py-3">
+                @if (confirmRevokeId() === admin.id) {
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="confirmRevoke(admin.id)"
+                      [disabled]="submitting()"
+                      class="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                    >
+                      Confirm Revoke
+                    </button>
+                    <button
+                      type="button"
+                      (click)="cancelRevoke()"
+                      class="btn-secondary px-2.5 py-1 text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="requestRevoke(admin.id)"
+                    class="rounded border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    Revoke Access
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

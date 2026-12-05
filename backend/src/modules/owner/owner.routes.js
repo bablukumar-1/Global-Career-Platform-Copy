@@ -10,6 +10,14 @@ import {
   updateAdminPermissionsHandler
 } from './owner.controller.js';
 import {
+  listSettingsHandler,
+  updateSettingHandler
+} from '../settings/settings.controller.js';
+import {
+  settingKeyParamSchema,
+  updateSettingSchema
+} from '../settings/settings.validation.js';
+import {
   auditLogQuerySchema,
   createAdminSchema,
   mongoIdParamSchema,
@@ -33,5 +41,11 @@ router.post(
   revokeUserSessionsHandler
 );
 router.get('/audit-logs', validateRequest({ query: auditLogQuerySchema }), listAuditLogsHandler);
+router.get('/settings', listSettingsHandler);
+router.patch(
+  '/settings/:key',
+  validateRequest({ params: settingKeyParamSchema, body: updateSettingSchema }),
+  updateSettingHandler
+);
 
 export default router;
