@@ -6,13 +6,18 @@
         <p class="text-sm text-slate-600">Authenticated session state foundation</p>
       </div>
 
-      <button
-        type="button"
-        (click)="onLogout()"
-        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-      >
-        Sign out
-      </button>
+      <div class="flex items-center gap-3">
+        <a routerLink="/dashboard/alerts" class="btn-primary px-4 py-2 text-xs">
+          Alert Preferences
+        </a>
+        <button
+          type="button"
+          (click)="onLogout()"
+          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          Sign out
+        </button>
+      </div>
     </div>
 
     @if (user(); as current) {

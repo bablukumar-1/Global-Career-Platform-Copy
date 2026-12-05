@@ -2,6 +2,9 @@ import { Routes } from '@angular/router';
 import { roleGuard } from '../../core/guards/auth.guard';
 import { AdminLayoutComponent } from './layout/admin-layout.component';
 
+const loadAdminGov = () =>
+  import('./gov/admin-gov-management.component').then((m) => m.AdminGovManagementComponent);
+
 export const ADMIN_ROUTES: Routes = [
   {
     path: '',
@@ -12,6 +15,60 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./overview/admin-overview.component').then((m) => m.AdminOverviewComponent),
         title: 'Admin Overview — Global Career Platform'
+      },
+      {
+        path: 'gov/verification-queue',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Source Verification Queue', queueMode: true },
+        title: 'Source Verification Queue — Admin'
+      },
+      {
+        path: 'gov/jobs',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Government Jobs Management', postType: 'JOB' },
+        title: 'Government Jobs Management — Admin'
+      },
+      {
+        path: 'gov/results',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Results Management', postType: 'RESULT' },
+        title: 'Results Management — Admin'
+      },
+      {
+        path: 'gov/admit-cards',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Admit Cards Management', postType: 'ADMIT_CARD' },
+        title: 'Admit Cards Management — Admin'
+      },
+      {
+        path: 'gov/answer-keys',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Answer Keys Management', postType: 'ANSWER_KEY' },
+        title: 'Answer Keys Management — Admin'
+      },
+      {
+        path: 'gov/scholarships',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Scholarships Management', postType: 'SCHOLARSHIP' },
+        title: 'Scholarships Management — Admin'
+      },
+      {
+        path: 'gov/admissions',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Admissions Management', postType: 'ADMISSION' },
+        title: 'Admissions Management — Admin'
+      },
+      {
+        path: 'gov/exam-calendars',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Exam Calendar Management', postType: 'EXAM_CALENDAR' },
+        title: 'Exam Calendar Management — Admin'
+      },
+      {
+        path: 'gov/notifications',
+        loadComponent: loadAdminGov,
+        data: { heading: 'Government Notifications Management', postType: 'NOTIFICATION' },
+        title: 'Notifications Management — Admin'
       },
       {
         path: 'admins',

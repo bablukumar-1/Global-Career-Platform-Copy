@@ -12,7 +12,13 @@
         Alerts
       </span>
 
-      @if (alerts.length === 0) {
+      @if (loading) {
+        <p class="truncate text-slate-300">Loading verified job alerts...</p>
+      } @else if (error) {
+        <p class="truncate text-slate-300">
+          Official Job Alerts — Unable to load live alerts right now.
+        </p>
+      } @else if (alerts.length === 0) {
         <p class="truncate text-slate-300">
           Official Job Alerts — Owner-verified alerts will appear here as listings are published.
         </p>
@@ -36,6 +42,9 @@
                 @if (alert.countryCode) {
                   <span class="text-[11px] font-semibold text-indigo-300">[{{ alert.countryCode }}]</span>
                 }
+                @if (alert.categoryLabel) {
+                  <span class="text-[11px] text-slate-400">{{ alert.categoryLabel }}:</span>
+                }
                 <a
                   [routerLink]="alert.route"
                   class="text-slate-100 underline-offset-4 hover:text-orange-300 hover:underline"
@@ -50,7 +59,7 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-2">
-      @if (alerts.length > 0) {
+      @if (!loading && !error && alerts.length > 0) {
         <button
           type="button"
           (click)="togglePause()"
@@ -60,12 +69,21 @@
           {{ isPaused() ? 'Resume' : 'Pause' }}
         </button>
       }
-      <a
-        routerLink="/alerts"
-        class="text-xs font-medium text-indigo-300 transition-colors hover:text-white"
-      >
-        All Alerts &rarr;
-      </a>
+      @if (!loading && !error && alerts.length > 0 && alerts[0].portalRoute && alerts[0].portalLabel) {
+        <a
+          [routerLink]="alerts[0].portalRoute"
+          class="text-xs font-medium text-indigo-300 transition-colors hover:text-white"
+        >
+          {{ alerts[0].portalLabel }} &rarr;
+        </a>
+      } @else {
+        <a
+          routerLink="/alerts"
+          class="text-xs font-medium text-indigo-300 transition-colors hover:text-white"
+        >
+          All Alerts &rarr;
+        </a>
+      }
     </div>
   </div>
 </div>

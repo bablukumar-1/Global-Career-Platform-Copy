@@ -1,0 +1,102 @@
+<section class="container-page py-8 sm:py-10">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <nav aria-label="Breadcrumb" class="text-xs text-slate-500">
+        <a [routerLink]="['/gov', siteContext.selectedCountryCode().toLowerCase()]" class="hover:underline">
+          Government Portal ({{ siteContext.selectedCountry().name }})
+        </a>
+        <span> / </span>
+        <span class="font-semibold text-slate-800">{{ currentSection().label }}</span>
+      </nav>
+      <h1 class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
+        {{ currentSection().label }} — {{ siteContext.selectedCountry().name }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">{{ currentSection().description }}</p>
+    </div>
+
+    <div>
+      <label for="gov-list-country" class="sr-only">Country</label>
+      <select
+        id="gov-list-country"
+        [value]="siteContext.selectedCountryCode()"
+        (change)="onCountryChange($event)"
+        class="form-input w-48"
+      >
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- Section Tabs -->
+  <div class="mb-6 flex flex-wrap gap-2">
+    @for (sec of sections; track sec.segment) {
+      <a
+        [routerLink]="['/gov', siteContext.selectedCountryCode().toLowerCase(), sec.segment]"
+        class="rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
+        [class.border-indigo-700]="sec.segment === currentSection().segment"
+        [class.bg-indigo-700]="sec.segment === currentSection().segment"
+        [class.text-white]="sec.segment === currentSection().segment"
+        [class.border-slate-300]="sec.segment !== currentSection().segment"
+        [class.text-slate-700]="sec.segment !== currentSection().segment"
+      >
+        {{ sec.label }}
+      </a>
+    }
+  </div>
+
+  <!-- Filter Bar -->
+  <form
+    [formGroup]="filterForm"
+    (ngSubmit)="applyFilters()"
+    class="surface-card mb-8 grid grid-cols-1 gap-3 p-4 sm:grid-cols-4 sm:items-end"
+  >
+    <div>
+      <label for="gov-filter-q" class="block text-xs font-semibold uppercase text-slate-600">Search</label>
+      <input id="gov-filter-q" type="search" formControlName="q" class="form-input mt-1" placeholder="Title or department..." />
+    </div>
+    <div>
+      <label for="gov-filter-loc" class="block text-xs font-semibold uppercase text-slate-600">Location</label>
+      <select id="gov-filter-loc" formControlName="locationId" class="form-input mt-1">
+        <option value="">All Locations</option>
+        @for (loc of locationNodes(); track loc._id) {
+          <option [value]="loc._id">{{ loc.name }} ({{ loc.levelKey }})</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="gov-filter-sort" class="block text-xs font-semibold uppercase text-slate-600">Sort By</label>
+      <select id="gov-filter-sort" formControlName="sort" class="form-input mt-1">
+        <option value="latest">Latest Published</option>
+        <option value="deadline">Upcoming Deadlines</option>
+      </select>
+    </div>
+    <button type="submit" class="btn-primary">Apply Filters</button>
+  </form>
+
+  @if (loading()) {
+    <app-loading-state message="Loading listings..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadPosts(meta().page)" />
+  } @else if (cards().length === 0) {
+    <app-empty-state
+      title="No verified listings found"
+      description="No published listings match your current filters."
+      actionLabel="Back to Government Portal"
+      actionRoute="/gov"
+    />
+  } @else {
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @for (card of cards(); track card.route) {
+        <app-listing-card [item]="card" />
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadPosts($event)"
+    />
+  }
+</section>

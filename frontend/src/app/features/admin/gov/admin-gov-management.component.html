@@ -1,0 +1,209 @@
+<div class="space-y-6">
+  <div class="surface-card p-5">
+    <h2 class="text-lg font-bold text-slate-900">{{ heading() }}</h2>
+    <p class="mt-1 text-xs text-slate-600">
+      Official source verification workflow: DRAFT &rarr; PENDING_VERIFICATION &rarr; VERIFIED &rarr; PUBLISHED (Owner final approval).
+    </p>
+
+    <!-- Status Counts -->
+    <div class="mt-4 flex flex-wrap gap-2 text-xs">
+      <span class="rounded bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
+        Draft: {{ statusCounts().DRAFT ?? 0 }}
+      </span>
+      <span class="rounded bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
+        Pending: {{ statusCounts().PENDING_VERIFICATION ?? 0 }}
+      </span>
+      <span class="rounded bg-indigo-50 px-2.5 py-1 font-medium text-indigo-800">
+        Verified: {{ statusCounts().VERIFIED ?? 0 }}
+      </span>
+      <span class="rounded bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">
+        Published: {{ statusCounts().PUBLISHED ?? 0 }}
+      </span>
+      <span class="rounded bg-red-50 px-2.5 py-1 font-medium text-red-800">
+        Rejected: {{ statusCounts().REJECTED ?? 0 }}
+      </span>
+    </div>
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <!-- Filter Form -->
+  <form
+    [formGroup]="filterForm"
+    (ngSubmit)="loadPosts(1)"
+    class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-4 sm:items-end"
+  >
+    <div>
+      <label for="agov-q" class="block text-xs font-semibold text-slate-700">Search</label>
+      <input id="agov-q" type="search" formControlName="q" class="form-input mt-1" placeholder="Title or dept..." />
+    </div>
+    <div>
+      <label for="agov-country" class="block text-xs font-semibold text-slate-700">Country</label>
+      <select id="agov-country" formControlName="countryCode" class="form-input mt-1">
+        <option value="">All Permitted Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="agov-status" class="block text-xs font-semibold text-slate-700">Status</label>
+      <select id="agov-status" formControlName="verificationStatus" class="form-input mt-1">
+        <option value="">All Statuses</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+        <option value="VERIFIED">VERIFIED</option>
+        <option value="PUBLISHED">PUBLISHED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="ARCHIVED">ARCHIVED</option>
+      </select>
+    </div>
+    <button type="submit" class="btn-secondary">Filter</button>
+  </form>
+
+  <!-- Create Form (when permitted & not in queue-only mode) -->
+  @if (canWrite() && !queueMode()) {
+    <div class="surface-card p-5">
+      <h3 class="text-sm font-bold text-slate-900">Create Government Listing</h3>
+      <form [formGroup]="createForm" (ngSubmit)="onCreate()" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        @if (!lockedPostType()) {
+          <div>
+            <label for="cgov-type" class="block text-xs font-semibold text-slate-700">Module Type</label>
+            <select id="cgov-type" formControlName="postType" class="form-input mt-1">
+              @for (s of sections; track s.postType) {
+                <option [value]="s.postType">{{ s.label }}</option>
+              }
+            </select>
+          </div>
+        }
+        <div>
+          <label for="cgov-title" class="block text-xs font-semibold text-slate-700">Title *</label>
+          <input id="cgov-title" type="text" formControlName="title" class="form-input mt-1" />
+        </div>
+        <div>
+          <label for="cgov-dept" class="block text-xs font-semibold text-slate-700">Department / Org *</label>
+          <input id="cgov-dept" type="text" formControlName="departmentName" class="form-input mt-1" />
+        </div>
+        <div>
+          <label for="cgov-country" class="block text-xs font-semibold text-slate-700">Country *</label>
+          <select id="cgov-country" formControlName="countryCode" class="form-input mt-1">
+            @for (c of siteContext.countries(); track c.code) {
+              <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="cgov-src-org" class="block text-xs font-semibold text-slate-700">Source Organization *</label>
+          <input id="cgov-src-org" type="text" formControlName="sourceOrganization" class="form-input mt-1" />
+        </div>
+        <div>
+          <label for="cgov-src-url" class="block text-xs font-semibold text-slate-700">Official Source URL *</label>
+          <input id="cgov-src-url" type="url" formControlName="sourceUrl" class="form-input mt-1" placeholder="https://..." />
+        </div>
+        <div>
+          <label for="cgov-qual" class="block text-xs font-semibold text-slate-700">Qualification</label>
+          <input id="cgov-qual" type="text" formControlName="qualification" class="form-input mt-1" />
+        </div>
+        <div>
+          <label for="cgov-lastdate" class="block text-xs font-semibold text-slate-700">Last Date</label>
+          <input id="cgov-lastdate" type="date" formControlName="lastDate" class="form-input mt-1" />
+        </div>
+        <div class="flex items-center gap-2 pt-5">
+          <input id="cgov-submit" type="checkbox" formControlName="submitForVerification" class="h-4 w-4 rounded border-slate-300" />
+          <label for="cgov-submit" class="text-xs font-medium text-slate-700">Submit for verification</label>
+        </div>
+        <div class="sm:col-span-2 lg:col-span-3">
+          <button type="submit" [disabled]="submitting()" class="btn-primary">
+            {{ submitting() ? 'Saving...' : 'Create Listing' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-state message="Loading government listings..." />
+  } @else if (errorMessage() && items().length === 0) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadPosts(meta().page)" />
+  } @else if (items().length === 0) {
+    <app-empty-state title="No listings found" description="No government listings match the current filters." />
+  } @else {
+    <div class="surface-card overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+          <tr>
+            <th class="px-4 py-3">Title &amp; Department</th>
+            <th class="px-4 py-3">Type / Country</th>
+            <th class="px-4 py-3">Source</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (post of items(); track post._id) {
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">{{ post.title }}</div>
+                <div class="text-xs text-slate-500">{{ post.departmentName }}</div>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-700">
+                {{ post.postType }} &bull; {{ post.countryCode }}
+              </td>
+              <td class="px-4 py-3 text-xs">
+                <div class="text-slate-700">{{ post.sourceOrganization }}</div>
+                <a [href]="post.sourceUrl" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline">
+                  Source &nearr;
+                </a>
+              </td>
+              <td class="px-4 py-3">
+                <span class="badge-primary">{{ post.verificationStatus }}</span>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  @if (canWrite() && (post.verificationStatus === 'DRAFT' || post.verificationStatus === 'REJECTED')) {
+                    <button type="button" (click)="runTransition(post, 'SUBMIT')" class="btn-secondary px-2 py-1 text-xs">
+                      Submit
+                    </button>
+                  }
+                  @if (canVerify() && post.verificationStatus === 'PENDING_VERIFICATION') {
+                    <button type="button" (click)="runTransition(post, 'VERIFY')" class="btn-primary px-2 py-1 text-xs">
+                      Verify
+                    </button>
+                    <button type="button" (click)="runTransition(post, 'REJECT')" class="rounded border border-red-300 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">
+                      Reject
+                    </button>
+                  }
+                  @if (isOwner() && post.verificationStatus === 'VERIFIED') {
+                    <button type="button" (click)="runTransition(post, 'PUBLISH')" class="btn-accent px-2 py-1 text-xs">
+                      Publish
+                    </button>
+                  }
+                  @if (canArchive() && post.verificationStatus !== 'ARCHIVED') {
+                    <button type="button" (click)="runTransition(post, 'ARCHIVE')" class="text-xs text-slate-600 hover:underline">
+                      Archive
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadPosts($event)"
+    />
+  }
+</div>

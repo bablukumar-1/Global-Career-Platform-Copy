@@ -1,5 +1,9 @@
 <div class="flex min-h-screen flex-col bg-white" [attr.dir]="siteContext.textDirection()">
-  <app-alert-ticker [alerts]="tickerAlerts" />
+  <app-alert-ticker
+    [alerts]="tickerAlerts()"
+    [loading]="tickerLoading()"
+    [error]="tickerError()"
+  />
   <app-header />
   <main class="flex-1">
     <router-outlet />

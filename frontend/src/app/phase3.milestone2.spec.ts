@@ -94,6 +94,15 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
     const ownerNav = ownerFixture.componentInstance.visibleNavItems().map((n) => n.label);
     expect(ownerNav).toEqual([
       'Overview',
+      'Verification Queue',
+      'Gov Jobs',
+      'Results',
+      'Admit Cards',
+      'Answer Keys',
+      'Scholarships',
+      'Admissions',
+      'Exam Calendar',
+      'Notifications',
       'Admin Management',
       'Audit Logs',
       'Locations',

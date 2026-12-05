@@ -6,7 +6,11 @@ export interface AlertTickerItem {
   id: string;
   title: string;
   route: string;
-  priority: 'URGENT' | 'HIGH' | 'NORMAL';
+  portal?: string;
+  portalLabel?: string;
+  portalRoute?: string;
+  priority?: 'URGENT' | 'HIGH' | 'NORMAL';
+  categoryLabel?: string;
   countryCode?: string;
   isPinned?: boolean;
 }
@@ -20,6 +24,8 @@ export interface AlertTickerItem {
 })
 export class AlertTickerComponent {
   @Input() alerts: ReadonlyArray<AlertTickerItem> = [];
+  @Input() loading = false;
+  @Input() error = false;
   readonly isPaused = signal(false);
 
   togglePause(): void {

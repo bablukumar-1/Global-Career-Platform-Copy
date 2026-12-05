@@ -15,21 +15,8 @@ export const routes: Routes = [
   },
   {
     path: 'gov',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Government Jobs & Information Portal',
-      subtitle: 'Multi-country public-sector jobs, results, admit cards, scholarships, and admissions.'
-    },
-    title: 'Government Jobs — Global Career Platform'
-  },
-  {
-    path: 'gov/:country',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Country Government Portal',
-      subtitle: 'Country-scoped government notifications with configurable location hierarchies.'
-    },
-    title: 'Country Government Hub — Global Career Platform'
+    loadChildren: () => import('./features/gov/gov.routes').then((m) => m.GOV_ROUTES),
+    title: 'Government Jobs & Information — Global Career Platform'
   },
   {
     path: 'jobs',
@@ -173,6 +160,15 @@ export const routes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
     canActivate: [authGuard],
     title: 'Dashboard — Global Career Platform'
+  },
+  {
+    path: 'dashboard/alerts',
+    loadComponent: () =>
+      import('./features/dashboard/alerts/dashboard-alerts.component').then(
+        (m) => m.DashboardAlertsComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Alert Preferences — Global Career Platform'
   },
   {
     path: 'admin',

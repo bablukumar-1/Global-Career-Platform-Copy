@@ -23,6 +23,51 @@ export class AdminLayoutComponent {
 
   private readonly allNavItems: ReadonlyArray<AdminNavItem> = [
     { label: 'Overview', route: '/admin', exact: true, visible: () => true },
+    {
+      label: 'Verification Queue',
+      route: '/admin/gov/verification-queue',
+      visible: () => this.authService.hasPermission('gov:verify')
+    },
+    {
+      label: 'Gov Jobs',
+      route: '/admin/gov/jobs',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Results',
+      route: '/admin/gov/results',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Admit Cards',
+      route: '/admin/gov/admit-cards',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Answer Keys',
+      route: '/admin/gov/answer-keys',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Scholarships',
+      route: '/admin/gov/scholarships',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Admissions',
+      route: '/admin/gov/admissions',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Exam Calendar',
+      route: '/admin/gov/exam-calendars',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
+    {
+      label: 'Notifications',
+      route: '/admin/gov/notifications',
+      visible: () => this.authService.hasPermission('gov:read')
+    },
     { label: 'Admin Management', route: '/admin/admins', visible: () => this.authService.isOwner() },
     { label: 'Audit Logs', route: '/admin/audit-logs', visible: () => this.authService.isOwner() },
     {
