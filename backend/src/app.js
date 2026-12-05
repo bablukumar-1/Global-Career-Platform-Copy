@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -5,16 +6,18 @@ import morgan from 'morgan';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { notFoundHandler } from './middlewares/notFoundHandler.js';
-import apiV1Router from './routes/index.js';
+import { sanitizeRequest } from './middlewares/sanitize.middleware.js';
+import { createApiV1Router } from './routes/index.js';
 
 /**
  * Configures and returns the Express application instance.
- * Includes security headers, CORS allowlist, request size limits,
- * HTTP request logging, `/api/v1` routing, and centralized error handling.
+ * Includes security headers, CORS allowlist, cookie parsing, request size limits,
+ * NoSQL operator sanitization, HTTP request logging, `/api/v1` routing, and centralized error handling.
  *
+ * @param {{ rateLimitConfig?: { loginMax?: number, authMax?: number } }} [options]
  * @returns {import('express').Express}
  */
-export function createApp() {
+export function createApp(options = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -36,14 +39,16 @@ export function createApp() {
     })
   );
 
+  app.use(cookieParser());
   app.use(express.json({ limit: env.requestBodyLimit }));
   app.use(express.urlencoded({ extended: false, limit: env.requestBodyLimit }));
+  app.use(sanitizeRequest);
 
   if (env.nodeEnv !== 'test') {
     app.use(morgan(env.nodeEnv === 'development' ? 'dev' : 'combined'));
   }
 
-  app.use('/api/v1', apiV1Router);
+  app.use('/api/v1', createApiV1Router(options));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

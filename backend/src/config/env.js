@@ -4,20 +4,28 @@ import { z } from 'zod';
 dotenv.config();
 
 /**
- * Zod schema for validating backend environment variables at startup.
+ * Zod v4 schema for validating backend environment variables at startup.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   MONGODB_URI: z
-    .string({ required_error: 'MONGODB_URI is required' })
+    .string({ error: 'MONGODB_URI is required' })
     .min(1, 'MONGODB_URI cannot be empty')
     .refine(
       (uri) => uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://'),
       'MONGODB_URI must start with mongodb:// or mongodb+srv://'
     ),
   CORS_ORIGINS: z.string().default('http://localhost:4200'),
-  REQUEST_BODY_LIMIT: z.string().default('100kb')
+  REQUEST_BODY_LIMIT: z.string().default('100kb'),
+  JWT_ACCESS_SECRET: z
+    .string({ error: 'JWT_ACCESS_SECRET is required' })
+    .min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_ISSUER: z.string().min(1).default('gljobfinder-api'),
+  JWT_AUDIENCE: z.string().min(1).default('gljobfinder-web'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(60).default(15)
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,7 +45,13 @@ if (!parsed.success) {
  *   port: number,
  *   mongodbUri: string,
  *   corsOrigins: string[],
- *   requestBodyLimit: string
+ *   requestBodyLimit: string,
+ *   jwtAccessSecret: string,
+ *   jwtAccessExpiresIn: string,
+ *   jwtIssuer: string,
+ *   jwtAudience: string,
+ *   refreshTokenTtlDays: number,
+ *   passwordResetTtlMinutes: number
  * }}
  */
 export const env = Object.freeze({
@@ -47,5 +61,11 @@ export const env = Object.freeze({
   corsOrigins: parsed.data.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
-  requestBodyLimit: parsed.data.REQUEST_BODY_LIMIT
+  requestBodyLimit: parsed.data.REQUEST_BODY_LIMIT,
+  jwtAccessSecret: parsed.data.JWT_ACCESS_SECRET,
+  jwtAccessExpiresIn: parsed.data.JWT_ACCESS_EXPIRES_IN,
+  jwtIssuer: parsed.data.JWT_ISSUER,
+  jwtAudience: parsed.data.JWT_AUDIENCE,
+  refreshTokenTtlDays: parsed.data.REFRESH_TOKEN_TTL_DAYS,
+  passwordResetTtlMinutes: parsed.data.PASSWORD_RESET_TTL_MINUTES
 });

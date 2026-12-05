@@ -1,0 +1,46 @@
+<section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+  <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Account Dashboard</h1>
+        <p class="text-sm text-slate-600">Authenticated session state foundation</p>
+      </div>
+
+      <button
+        type="button"
+        (click)="onLogout()"
+        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+      >
+        Sign out
+      </button>
+    </div>
+
+    @if (user(); as current) {
+      <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="rounded-lg bg-slate-50 p-4">
+          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Full Name</dt>
+          <dd class="mt-1 text-sm font-semibold text-slate-900">{{ current.fullName }}</dd>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 p-4">
+          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Email</dt>
+          <dd class="mt-1 text-sm font-semibold text-slate-900">{{ current.email }}</dd>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 p-4">
+          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Role</dt>
+          <dd class="mt-1">
+            <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              {{ current.roleCode }}
+            </span>
+          </dd>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 p-4">
+          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Account Status</dt>
+          <dd class="mt-1 text-sm font-semibold text-emerald-700">{{ current.status }}</dd>
+        </div>
+      </dl>
+    }
+  </div>
+</section>
