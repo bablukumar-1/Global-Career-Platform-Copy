@@ -1,0 +1,25 @@
+@if (totalPages > 1) {
+  <nav aria-label="Pagination" class="flex items-center justify-between gap-4 pt-4">
+    <button
+      type="button"
+      (click)="goTo(currentPage - 1)"
+      [disabled]="currentPage <= 1"
+      class="btn-secondary px-3 py-1.5 text-xs"
+    >
+      &larr; Previous
+    </button>
+
+    <span class="text-xs font-medium text-slate-600">
+      Page {{ currentPage }} of {{ totalPages }}
+    </span>
+
+    <button
+      type="button"
+      (click)="goTo(currentPage + 1)"
+      [disabled]="currentPage >= totalPages"
+      class="btn-secondary px-3 py-1.5 text-xs"
+    >
+      Next &rarr;
+    </button>
+  </nav>
+}

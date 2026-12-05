@@ -1,0 +1,12 @@
+<div class="surface-card p-8 text-center">
+  <h3 class="text-base font-semibold text-slate-900">{{ title }}</h3>
+  <p class="mx-auto mt-1 max-w-md text-sm text-slate-600">{{ description }}</p>
+
+  @if (actionLabel && actionRoute) {
+    <div class="mt-4">
+      <a [routerLink]="actionRoute" class="btn-secondary">
+        {{ actionLabel }}
+      </a>
+    </div>
+  }
+</div>

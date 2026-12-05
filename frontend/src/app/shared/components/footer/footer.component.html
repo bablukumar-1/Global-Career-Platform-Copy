@@ -1,6 +1,52 @@
-<footer class="border-t border-slate-200 bg-white">
-  <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-    <p>&copy; {{ currentYear }} Global Career Platform. Local Development Foundation.</p>
-    <p>Angular + Tailwind CSS &bull; Express.js (JavaScript) &bull; MongoDB</p>
+<footer class="border-t border-slate-200 bg-slate-900 text-slate-300">
+  <div class="container-page py-12">
+    <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <div class="flex items-center gap-2 text-base font-bold text-white">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
+            GC
+          </span>
+          <span>Global Career Platform</span>
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-slate-400">
+          Connecting global job seekers, government exam aspirants, employers, freelancers, and career learners.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Portals</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a routerLink="/gov" class="hover:text-white">Government Jobs</a></li>
+          <li><a routerLink="/jobs" class="hover:text-white">Private Jobs</a></li>
+          <li><a routerLink="/freelance" class="hover:text-white">Freelancing</a></li>
+          <li><a routerLink="/tools" class="hover:text-white">Career Tools</a></li>
+          <li><a routerLink="/blog" class="hover:text-white">Career Blog</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Company</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a routerLink="/about" class="hover:text-white">About</a></li>
+          <li><a routerLink="/contact" class="hover:text-white">Contact</a></li>
+          <li><a routerLink="/alerts" class="hover:text-white">Job Alerts</a></li>
+          <li><a routerLink="/search" class="hover:text-white">Global Search</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Legal</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a routerLink="/privacy" class="hover:text-white">Privacy Policy</a></li>
+          <li><a routerLink="/terms" class="hover:text-white">Terms and Conditions</a></li>
+          <li><a routerLink="/disclaimer" class="hover:text-white">Official Source Disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row">
+      <p>&copy; {{ currentYear }} Global Career Platform. All rights reserved.</p>
+      <p>English (Global) &bull; India, USA, UAE, UK, Russia</p>
+    </div>
   </div>
 </footer>

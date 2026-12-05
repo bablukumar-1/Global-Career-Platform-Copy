@@ -1,84 +1,200 @@
-<section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-  <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-      Global Career Platform
-    </h1>
-    <p class="mt-2 text-base text-slate-600">
-      Phase 1 Local Foundation &amp; Development Environment
-    </p>
-  </div>
+<!-- Hero Section -->
+<section class="border-b border-slate-200 bg-gradient-to-b from-slate-50 to-white py-12 sm:py-16 lg:py-20">
+  <div class="container-page">
+    <div class="mx-auto max-w-3xl text-center">
+      <span class="badge-accent">
+        5 Portals &bull; 5 Launch Countries &bull; Verified Sources
+      </span>
+      <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+        Your Global Gateway to Careers, Exams &amp; Freelance Work
+      </h1>
+      <p class="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+        Explore verified government notifications, global private-sector openings, freelance projects,
+        practical career tools, and expert guides in one unified platform.
+      </p>
+    </div>
 
-  <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+    <!-- Global Search Entry Point -->
+    <form
+      [formGroup]="searchForm"
+      (ngSubmit)="onSearchSubmit()"
+      role="search"
+      aria-label="Global career search"
+      class="surface-card mx-auto mt-8 grid max-w-4xl grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-end"
+    >
+      <div class="lg:col-span-5">
+        <label for="hero-search-query" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          What are you looking for?
+        </label>
+        <input
+          id="hero-search-query"
+          type="search"
+          formControlName="q"
+          class="form-input mt-1"
+          placeholder="Job title, exam, skill, or scholarship..."
+        />
+      </div>
+
+      <div class="lg:col-span-3">
+        <label for="hero-search-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          Country
+        </label>
+        <select id="hero-search-country" formControlName="country" class="form-input mt-1">
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="lg:col-span-2">
+        <label for="hero-search-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          Portal
+        </label>
+        <select id="hero-search-portal" formControlName="portal" class="form-input mt-1">
+          <option value="ALL">All Portals</option>
+          <option value="GOV">Government</option>
+          <option value="PRIVATE">Private</option>
+          <option value="FREELANCE">Freelance</option>
+          <option value="TOOLS">Tools</option>
+          <option value="BLOG">Blog</option>
+        </select>
+      </div>
+
+      <div class="lg:col-span-2">
+        <button type="submit" class="btn-primary w-full">
+          Search
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- Five Portals Introduction -->
+<section class="py-12 sm:py-16" aria-labelledby="portals-heading">
+  <div class="container-page">
+    <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h2 class="text-lg font-semibold text-slate-900">
-          Backend &amp; Database Connectivity
+        <h2 id="portals-heading" class="text-2xl font-bold tracking-tight text-slate-900">
+          Explore Our Five Portals
         </h2>
-        <p class="text-sm text-slate-500">
-          Endpoint: <code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">{{ apiBaseUrl }}/health</code>
+        <p class="mt-1 text-sm text-slate-600">
+          Purpose-built workspaces for every stage of your career journey.
+        </p>
+      </div>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      @for (portal of portals; track portal.key) {
+        <article class="surface-card flex flex-col justify-between p-6 transition-shadow hover:shadow-md">
+          <div>
+            <span class="badge-primary">{{ portal.badge }}</span>
+            <h3 class="mt-3 text-lg font-bold text-slate-900">{{ portal.title }}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">
+              {{ portal.description }}
+            </p>
+          </div>
+          <div class="mt-5 border-t border-slate-100 pt-4">
+            <a [routerLink]="portal.route" class="text-sm font-semibold text-indigo-700 hover:text-indigo-800">
+              Open Portal &rarr;
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Country Discovery Section -->
+<section class="border-y border-slate-200 bg-slate-50 py-12 sm:py-16" aria-labelledby="countries-heading">
+  <div class="container-page">
+    <div class="max-w-2xl">
+      <h2 id="countries-heading" class="text-2xl font-bold tracking-tight text-slate-900">
+        Country Discovery
+      </h2>
+      <p class="mt-1 text-sm text-slate-600">
+        Configurable location hierarchies tailored to each country's administrative structure.
+      </p>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      @for (country of siteContext.countries(); track country.code) {
+        <div
+          class="surface-card flex flex-col justify-between p-4 transition-colors"
+          [class.border-indigo-600]="siteContext.selectedCountryCode() === country.code"
+          [class.ring-1]="siteContext.selectedCountryCode() === country.code"
+          [class.ring-indigo-600]="siteContext.selectedCountryCode() === country.code"
+        >
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">{{ country.name }}</span>
+              <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                {{ country.code }}
+              </span>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">{{ country.hierarchySummary }}</p>
+          </div>
+          <div class="mt-4 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              (click)="selectCountry(country.code)"
+              class="text-xs font-semibold text-indigo-700 hover:text-indigo-800"
+            >
+              {{ siteContext.selectedCountryCode() === country.code ? 'Selected' : 'Select' }}
+            </button>
+            <a
+              [routerLink]="['/gov', country.code.toLowerCase()]"
+              class="text-xs font-medium text-slate-600 hover:text-slate-900"
+            >
+              Gov Hub &rarr;
+            </a>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Latest Opportunities (Real Data or Proper Empty State) + Live API Health -->
+<section class="py-12 sm:py-16" aria-labelledby="latest-heading">
+  <div class="container-page space-y-8">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 id="latest-heading" class="text-2xl font-bold tracking-tight text-slate-900">
+          Latest Opportunities
+        </h2>
+        <p class="mt-1 text-sm text-slate-600">
+          Showing verified listings for {{ siteContext.selectedCountry().name }} ({{ siteContext.selectedCountry().code }}).
         </p>
       </div>
 
-      <button
-        type="button"
-        (click)="checkBackendConnectivity()"
-        [disabled]="loading()"
-        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {{ loading() ? 'Checking...' : 'Refresh Status' }}
-      </button>
-    </div>
-
-    <div class="mt-6">
-      @if (loading()) {
-        <div class="flex items-center gap-3 text-sm text-slate-600">
-          <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500"></span>
-          <span>Checking backend API and MongoDB connection...</span>
-        </div>
-      } @else if (errorMessage()) {
-        <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-          <p class="font-semibold">Connection Error</p>
-          <p class="mt-1">{{ errorMessage() }}</p>
-        </div>
-      } @else {
-        @if (healthData(); as health) {
-          <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="rounded-lg bg-slate-50 p-4">
-              <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">API Status</dt>
-              <dd class="mt-1 flex items-center gap-2 text-base font-semibold text-slate-900">
-                <span
-                  class="inline-block h-2.5 w-2.5 rounded-full"
-                  [class.bg-emerald-500]="health.status === 'ok'"
-                  [class.bg-amber-500]="health.status !== 'ok'"
-                ></span>
-                <span>{{ health.status | uppercase }}</span>
-              </dd>
-            </div>
-
-            <div class="rounded-lg bg-slate-50 p-4">
-              <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">MongoDB Status</dt>
-              <dd class="mt-1 flex items-center gap-2 text-base font-semibold text-slate-900">
-                <span
-                  class="inline-block h-2.5 w-2.5 rounded-full"
-                  [class.bg-emerald-500]="health.database.connected"
-                  [class.bg-red-500]="!health.database.connected"
-                ></span>
-                <span>{{ health.database.status | titlecase }}</span>
-              </dd>
-            </div>
-
-            <div class="rounded-lg bg-slate-50 p-4">
-              <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Environment</dt>
-              <dd class="mt-1 text-sm font-medium text-slate-800">{{ health.environment }}</dd>
-            </div>
-
-            <div class="rounded-lg bg-slate-50 p-4">
-              <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Server Uptime</dt>
-              <dd class="mt-1 text-sm font-medium text-slate-800">{{ health.uptimeSeconds }}s</dd>
-            </div>
-          </dl>
+      <!-- Compact Live Platform Health Indicator -->
+      <div class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
+        @if (healthLoading()) {
+          <span class="h-2 w-2 animate-pulse rounded-full bg-amber-500"></span>
+          <span>Checking API...</span>
+        } @else if (healthError()) {
+          <span class="h-2 w-2 rounded-full bg-red-500"></span>
+          <span>API Offline</span>
+        } @else {
+          @if (healthData(); as health) {
+            <span
+              class="h-2 w-2 rounded-full"
+              [class.bg-emerald-500]="health.database.connected"
+              [class.bg-amber-500]="!health.database.connected"
+            ></span>
+            <span>API: {{ health.status | uppercase }} &bull; DB: {{ health.database.status }}</span>
+          }
         }
-      }
+      </div>
     </div>
+
+    @if (latestOpportunities.length === 0) {
+      <app-empty-state
+        title="No published opportunities yet"
+        description="Listings will appear here automatically once Government Posts, Private Jobs, or Freelance Projects are published via the backend."
+        actionLabel="Explore Government Portal"
+        actionRoute="/gov"
+      />
+    }
   </div>
 </section>

@@ -1,0 +1,49 @@
+<form
+  [formGroup]="form"
+  (ngSubmit)="applyFilters()"
+  class="surface-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
+  aria-label="Filter opportunities"
+>
+  <div>
+    <label for="filter-query" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      Keyword
+    </label>
+    <input
+      id="filter-query"
+      type="text"
+      formControlName="query"
+      class="form-input mt-1"
+      placeholder="Title, exam, or skill..."
+    />
+  </div>
+
+  <div>
+    <label for="filter-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      Country
+    </label>
+    <select id="filter-country" formControlName="countryCode" class="form-input mt-1">
+      @for (c of siteContext.countries(); track c.code) {
+        <option [value]="c.code">{{ c.name }}</option>
+      }
+    </select>
+  </div>
+
+  <div>
+    <label for="filter-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      Portal
+    </label>
+    <select id="filter-portal" formControlName="portal" class="form-input mt-1">
+      <option value="ALL">All Portals</option>
+      <option value="GOV">Government Jobs</option>
+      <option value="PRIVATE">Private Jobs</option>
+      <option value="FREELANCE">Freelancing</option>
+      <option value="TOOLS">Career Tools</option>
+      <option value="BLOG">Career Blog</option>
+    </select>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button type="submit" class="btn-primary flex-1">Apply</button>
+    <button type="button" (click)="resetFilters()" class="btn-secondary">Reset</button>
+  </div>
+</form>
