@@ -1,0 +1,138 @@
+# REST API Specification (`/api/v1/`)
+
+All backend endpoints are served under the fixed prefix `/api/v1/` using JSON request and response bodies validated with **Zod**.
+
+## 1. Standard Response Envelopes
+
+### Success Response
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 142,
+    "totalPages": 8
+  }
+}
+```
+*(The `meta` object is included on paginated list responses.)*
+
+### Error Response
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request payload",
+    "details": [
+      { "field": "countryCode", "message": "Must be a 2-letter ISO code" }
+    ]
+  }
+}
+```
+
+### Standard HTTP Status Codes
+- `200 OK` / `201 Created` — Success
+- `400 Bad Request` / `422 Unprocessable Entity` — Zod validation failure
+- `401 Unauthorized` — Missing or invalid JWT
+- `403 Forbidden` — Insufficient role or delegated permission/scope
+- `404 Not Found` — Resource not found or soft-deleted
+- `409 Conflict` — Duplicate record (unique index) or Optimistic Concurrency Control (`__v`) mismatch
+- `429 Too Many Requests` — Rate limit exceeded
+
+---
+
+## 2. Endpoint Groups
+
+### A. Auth & Profile (`/api/v1/auth`, `/api/v1/me`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/auth/register` | Register Candidate, Employer, Freelancer, or Client (never `OWNER`/`ADMIN`) | Public |
+| `POST` | `/auth/login` | Authenticate & issue access/refresh tokens | Public |
+| `POST` | `/auth/refresh` | Rotate refresh token | Public (Cookie/Token) |
+| `POST` | `/auth/logout` | Revoke session/refresh token | Authenticated |
+| `POST` | `/auth/forgot-password` | Request password reset token | Public |
+| `POST` | `/auth/reset-password` | Complete password reset | Public |
+| `GET` | `/me` | Get current user + role profile | Authenticated |
+| `PATCH` | `/me` | Update profile (supports `__v` OCC) | Authenticated |
+
+### B. Locations & Taxonomy (`/api/v1/locations`, `/api/v1/categories`, `/api/v1/skills`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/locations/countries` | List enabled countries & their configurable hierarchy definitions | Public |
+| `GET` | `/locations/:countryCode/nodes` | Query location nodes (`?parentId=`, `?depth=`, `?q=`) | Public |
+| `POST` | `/admin/locations/:countryCode/hierarchy` | Define/update country hierarchy | `OWNER` |
+| `POST` | `/admin/locations/:countryCode/nodes` | Add location node | `OWNER` / permitted `ADMIN` |
+| `GET` | `/categories` | List categories (`?portal=GOV\|PRIVATE\|FREELANCE\|BLOG`) | Public |
+| `GET` | `/skills` | Search/list normalized skills (`?q=`) | Public |
+
+### C. Government Portal (`/api/v1/gov`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/gov/posts` | List gov posts (`?country=`, `?postType=`, `?locationId=`, `?category=`, `?q=`) | Public |
+| `GET` | `/gov/posts/:countryCode/:slug` | Get gov post detail (includes official source & verification date) | Public |
+| `GET` | `/gov/scholarships` | List scholarships (`?country=`, `?educationLevel=`) | Public |
+| `GET` | `/gov/scholarships/:countryCode/:slug` | Get scholarship detail | Public |
+| `GET` | `/gov/admissions` | List admissions (`?country=`, `?programLevel=`) | Public |
+| `GET` | `/gov/admissions/:countryCode/:slug` | Get admission detail | Public |
+| `POST` | `/admin/gov/posts` | Create gov post (requires `officialSourceUrl`, `officialSourceName`) | `OWNER` / permitted `ADMIN` |
+| `PATCH` | `/admin/gov/posts/:id` | Update gov post (enforces `__v` OCC + country scope) | `OWNER` / permitted `ADMIN` |
+| `POST` | `/admin/gov/posts/:id/verify` | Record `verifiedAt` & `verifiedBy` | `OWNER` / permitted `ADMIN` |
+
+### D. Global Private Jobs (`/api/v1/jobs`, `/api/v1/employer`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/jobs` | Search private jobs (`?country=`, `?locationId=`, `?workMode=`, `?category=`, `?skills=`) | Public |
+| `GET` | `/jobs/:slug` | Get private job detail | Public |
+| `POST` | `/jobs/:id/apply` | Submit candidate application (supports `Idempotency-Key`) | `CANDIDATE` |
+| `GET` | `/employer/jobs` | List employer's own jobs | `EMPLOYER` |
+| `POST` | `/employer/jobs` | Create job posting | `EMPLOYER` |
+| `PATCH` | `/employer/jobs/:id` | Update job posting (`__v` OCC) | `EMPLOYER` |
+| `GET` | `/employer/jobs/:id/applications` | List applicants for a job | `EMPLOYER` |
+| `PATCH` | `/employer/applications/:id/status` | Shortlist/Reject/Hire applicant | `EMPLOYER` |
+
+### E. Freelancing Marketplace (`/api/v1/freelance`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/freelance/projects` | Browse open projects (`?category=`, `?skills=`, `?budgetType=`) | Public |
+| `GET` | `/freelance/projects/:slug` | Get project detail | Public |
+| `POST` | `/freelance/projects` | Create project | `CLIENT` |
+| `POST` | `/freelance/projects/:id/proposals` | Submit proposal (unique `{projectId, freelancerId}`, `Idempotency-Key`) | `FREELANCER` |
+| `POST` | `/freelance/proposals/:id/accept` | Accept proposal (MongoDB Transaction, `Idempotency-Key`) | `CLIENT` |
+| `GET` | `/freelance/freelancers` | Browse freelancer profiles | Public |
+
+### F. Career Tools & Blog (`/api/v1/tools`, `/api/v1/blog`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/tools/resumes` | List candidate's resumes | `CANDIDATE` |
+| `POST` | `/tools/resumes` | Create resume | `CANDIDATE` |
+| `PATCH` | `/tools/resumes/:id` | Update resume (`__v` OCC) | `CANDIDATE` |
+| `POST` | `/tools/ats-check` | Compare resume text/skills against a target job | Authenticated |
+| `GET` | `/blog/posts` | List published blog articles | Public |
+| `GET` | `/blog/posts/:slug` | Get blog article detail | Public |
+
+### G. Saved Items, Job Alerts, Notifications & Analytics
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/saved` | List user's saved items | Authenticated |
+| `POST` | `/saved` | Save item (`{ itemType, itemId }`, idempotent) | Authenticated |
+| `DELETE` | `/saved/:itemType/:itemId` | Remove saved item | Authenticated |
+| `GET` | `/alerts/ticker` | Get active rotating ticker alerts (`?country=`, cached) | Public |
+| `GET` | `/alerts` | List all active alerts (`?portal=`, `?country=`, `?category=`) | Public |
+| `POST` | `/admin/alerts` | Create alert referencing an existing listing | `OWNER` / permitted `ADMIN` |
+| `GET` | `/notifications` | Get user's notifications | Authenticated |
+| `PATCH` | `/notifications/:id/read` | Mark notification read | Authenticated |
+| `POST` | `/analytics/events` | Ingest `PAGE_VIEW`, `APPLY_CLICK`, `ALERT_CLICK`, `SEARCH` | Public (rate-limited) |
+| `GET` | `/admin/analytics/summary` | Portal-wise & country-wise analytics summary | `OWNER` / permitted `ADMIN` |
+
+### H. Owner-Exclusive Governance (`/api/v1/owner`)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/owner/admins` | List all delegated Admins & their permissions | `OWNER` ONLY |
+| `POST` | `/owner/admins` | Create/promote delegated Admin with explicit permissions & scope | `OWNER` ONLY |
+| `PATCH` | `/owner/admins/:id/permissions` | Update or revoke Admin permissions/countries/portals | `OWNER` ONLY |
+| `GET` | `/owner/settings` | Read global platform settings | `OWNER` ONLY |
+| `PATCH` | `/owner/settings/:key` | Update global platform settings (`__v` OCC) | `OWNER` ONLY |
+| `GET` | `/owner/audit-logs` | Query immutable audit logs | `OWNER` ONLY |

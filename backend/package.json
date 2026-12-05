@@ -1,0 +1,21 @@
+{
+  "name": "gljobfinder-backend",
+  "version": "0.1.0",
+  "description": "Global Career Platform — Phase 1 Modular Monolith Backend (Express + Mongoose + Zod)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):e.name.endsWith('.js')?[path.join(d,e.name)]:[]);for(const f of walk('src')){cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'});}\""
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.12.1",
+    "morgan": "^1.10.0",
+    "zod": "^3.24.2"
+  }
+}

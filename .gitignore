@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Build & Cache Outputs
+dist/
+.angular/
+tmp/
+out-tsc/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/

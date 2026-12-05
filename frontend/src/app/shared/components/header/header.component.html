@@ -1,0 +1,27 @@
+<header class="border-b border-slate-200 bg-white">
+  <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+    <a
+      routerLink="/"
+      class="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900"
+    >
+      <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+        GC
+      </span>
+      <span>Global Career Platform</span>
+    </a>
+
+    <nav aria-label="Primary navigation" class="flex items-center gap-6 text-sm font-medium text-slate-600">
+      <a
+        routerLink="/"
+        routerLinkActive="text-indigo-600"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="transition-colors hover:text-slate-900"
+      >
+        Foundation Status
+      </a>
+      <span class="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 sm:inline-block">
+        Phase 1: Local Foundation
+      </span>
+    </nav>
+  </div>
+</header>
