@@ -1,0 +1,397 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { PaginationMeta } from './admin-owner.service';
+
+export type JobEmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP';
+export type JobWorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE';
+export type JobPublicationStatus =
+  | 'DRAFT'
+  | 'PENDING_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'PUBLISHED'
+  | 'EXPIRED'
+  | 'ARCHIVED';
+
+export interface EmployerProfile {
+  _id: string;
+  companyName: string;
+  slug: string;
+  description: string;
+  website: string | null;
+  companySize: string | null;
+  countryCode: string;
+  locationId: { _id: string; name: string; levelKey: string; countryCode: string } | null;
+  logoUrl: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  industryCategoryId?: { _id: string; name: string; slug: string } | null;
+  userId?: { _id?: string; fullName: string; email: string; status: string; isEmailVerified: boolean } | null;
+  verifiedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  __v: number;
+}
+
+export interface JobAuditHistoryEntry {
+  action: string;
+  actorId?: { _id?: string; fullName?: string; roleCode?: string } | string;
+  actorRole: string;
+  note?: string;
+  at: string;
+}
+
+export interface JobSystemAuditLog {
+  _id: string;
+  actorRole: string;
+  action: string;
+  status: string;
+  beforeSnapshot?: Record<string, unknown>;
+  afterSnapshot?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminJobDetailResponse {
+  job: PrivateJobRecord;
+  auditLogs: JobSystemAuditLog[];
+  canReadAudit: boolean;
+}
+
+export interface JobSeekerProfile {
+  _id?: string;
+  skillIds: Array<{ _id: string; name: string; slug: string }>;
+  qualifications: string | null;
+  experienceYears: number | null;
+  preferredCountries: string[];
+  preferredLocationIds: Array<{ _id: string; name: string; slug: string; levelKey: string; countryCode: string }>;
+  preferredEmploymentTypes: JobEmploymentType[];
+  preferredWorkModes: JobWorkMode[];
+}
+
+export interface RecommendedJobItem {
+  job: PrivateJobRecord;
+  matchScore: number;
+  matchReasons: string[];
+}
+
+export interface JobApplicationRecord {
+  _id: string;
+  applyMode: 'EXTERNAL' | 'INTERNAL';
+  status: 'SUBMITTED' | 'APPLICATION_LINK_OPENED' | 'WITHDRAWN';
+  coverNote: string | null;
+  appliedAt: string;
+  lastActionAt: string;
+  jobId: {
+    _id: string;
+    title: string;
+    slug: string;
+    companyName: string;
+    countryCode: string;
+    employmentType: JobEmploymentType;
+    workMode: JobWorkMode;
+    publicationStatus: JobPublicationStatus;
+    applyMode: 'EXTERNAL' | 'INTERNAL';
+    externalApplyUrl: string | null;
+    expiresAt: string | null;
+  } | null;
+}
+
+export interface PrivateJobRecord {
+  _id: string;
+  title: string;
+  slug: string;
+  employerId: string | EmployerProfile;
+  companyName: string;
+  description: string;
+  responsibilities: string | null;
+  requirements: string | null;
+  qualifications: string | null;
+  additionalInfo?: string | null;
+  employmentType: JobEmploymentType;
+  workMode: JobWorkMode;
+  experienceMinYears: number;
+  experienceMaxYears: number | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  skillIds: Array<{ _id: string; name: string; slug: string }>;
+  categoryId: { _id: string; name: string; slug: string } | null;
+  countryCode: string;
+  locationIds: Array<{
+    _id: string;
+    name: string;
+    levelKey: string;
+    levelDepth?: number;
+    countryCode: string;
+    ancestorIds?: Array<{ _id: string; name: string; levelKey: string }>;
+  }>;
+  applyMode: 'EXTERNAL' | 'INTERNAL';
+  externalApplyUrl: string | null;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  publicationStatus: JobPublicationStatus;
+  rejectionReason: string | null;
+  verifiedAt?: string | null;
+  verifiedBy?: { fullName: string; roleCode: string } | null;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  auditHistory?: JobAuditHistoryEntry[];
+  applyClickCount: number;
+  __v: number;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class JobsService {
+  private readonly http = inject(HttpClient);
+  private readonly apiBaseUrl = environment.apiBaseUrl;
+
+  listPublicJobs(options: {
+    countryCode?: string;
+    locationId?: string;
+    categoryId?: string;
+    skillIds?: string;
+    employmentType?: JobEmploymentType | '';
+    workMode?: JobWorkMode | '';
+    experienceYears?: number | null;
+    salaryMin?: number | null;
+    salaryMax?: number | null;
+    salaryCurrency?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: PrivateJobRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', options.page ?? 1)
+      .set('limit', options.limit ?? 12);
+
+    if (options.countryCode) params = params.set('countryCode', options.countryCode);
+    if (options.locationId) params = params.set('locationId', options.locationId);
+    if (options.categoryId) params = params.set('categoryId', options.categoryId);
+    if (options.skillIds) params = params.set('skillIds', options.skillIds);
+    if (options.employmentType) params = params.set('employmentType', options.employmentType);
+    if (options.workMode) params = params.set('workMode', options.workMode);
+    if (options.experienceYears !== null && options.experienceYears !== undefined) {
+      params = params.set('experienceYears', options.experienceYears);
+    }
+    if (options.salaryMin !== null && options.salaryMin !== undefined) {
+      params = params.set('salaryMin', options.salaryMin);
+    }
+    if (options.salaryMax !== null && options.salaryMax !== undefined) {
+      params = params.set('salaryMax', options.salaryMax);
+    }
+    if (options.salaryCurrency) params = params.set('salaryCurrency', options.salaryCurrency);
+    if (options.q) params = params.set('q', options.q);
+
+    return this.http
+      .get<{ success: boolean; data: { items: PrivateJobRecord[] }; meta: PaginationMeta }>(
+        `${this.apiBaseUrl}/jobs`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  getPublicJobDetail(slug: string): Observable<PrivateJobRecord> {
+    return this.http
+      .get<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/detail/${slug}`
+      )
+      .pipe(map((res) => res.data.job));
+  }
+
+  recordApplyClick(
+    slug: string
+  ): Observable<{ slug: string; applyClickCount: number; applicationStatus?: string | null }> {
+    return this.http
+      .post<{
+        success: boolean;
+        data: { slug: string; applyClickCount: number; applicationStatus?: string | null };
+      }>(`${this.apiBaseUrl}/jobs/detail/${slug}/apply-click`, {})
+      .pipe(map((res) => res.data));
+  }
+
+  applyInternalJob(slug: string, coverNote?: string | null): Observable<JobApplicationRecord> {
+    return this.http
+      .post<{ success: boolean; data: { application: JobApplicationRecord } }>(
+        `${this.apiBaseUrl}/jobs/detail/${slug}/apply`,
+        { coverNote: coverNote || null }
+      )
+      .pipe(map((res) => res.data.application));
+  }
+
+  listMyApplications(
+    page = 1,
+    limit = 20
+  ): Observable<{ items: JobApplicationRecord[]; meta: PaginationMeta }> {
+    const params = new HttpParams().set('page', page).set('limit', limit);
+    return this.http
+      .get<{ success: boolean; data: { items: JobApplicationRecord[] }; meta: PaginationMeta }>(
+        `${this.apiBaseUrl}/jobs/applications/mine`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  getSeekerProfile(): Observable<JobSeekerProfile | null> {
+    return this.http
+      .get<{ success: boolean; data: { profile: JobSeekerProfile | null } }>(
+        `${this.apiBaseUrl}/jobs/seeker/profile`
+      )
+      .pipe(map((res) => res.data.profile));
+  }
+
+  saveSeekerProfile(payload: Record<string, unknown>): Observable<JobSeekerProfile> {
+    return this.http
+      .put<{ success: boolean; data: { profile: JobSeekerProfile } }>(
+        `${this.apiBaseUrl}/jobs/seeker/profile`,
+        payload
+      )
+      .pipe(map((res) => res.data.profile));
+  }
+
+  getRecommendedJobs(
+    page = 1,
+    limit = 12
+  ): Observable<{ profileComplete: boolean; items: RecommendedJobItem[]; meta: PaginationMeta }> {
+    const params = new HttpParams().set('page', page).set('limit', limit);
+    return this.http
+      .get<{
+        success: boolean;
+        data: { profileComplete: boolean; items: RecommendedJobItem[] };
+        meta: PaginationMeta;
+      }>(`${this.apiBaseUrl}/jobs/recommended`, { params })
+      .pipe(
+        map((res) => ({
+          profileComplete: res.data.profileComplete,
+          items: res.data.items,
+          meta: res.meta
+        }))
+      );
+  }
+
+  getEmployerProfile(): Observable<EmployerProfile | null> {
+    return this.http
+      .get<{ success: boolean; data: { employer: EmployerProfile | null } }>(
+        `${this.apiBaseUrl}/jobs/employer/profile`
+      )
+      .pipe(map((res) => res.data.employer));
+  }
+
+  saveEmployerProfile(payload: Record<string, unknown>): Observable<EmployerProfile> {
+    return this.http
+      .put<{ success: boolean; data: { employer: EmployerProfile } }>(
+        `${this.apiBaseUrl}/jobs/employer/profile`,
+        payload
+      )
+      .pipe(map((res) => res.data.employer));
+  }
+
+  listEmployerJobs(page = 1): Observable<{ items: PrivateJobRecord[]; meta: PaginationMeta }> {
+    const params = new HttpParams().set('page', page).set('limit', 20);
+    return this.http
+      .get<{ success: boolean; data: { items: PrivateJobRecord[] }; meta: PaginationMeta }>(
+        `${this.apiBaseUrl}/jobs/employer/mine`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  createEmployerJob(payload: Record<string, unknown>): Observable<PrivateJobRecord> {
+    return this.http
+      .post<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/mine`,
+        payload
+      )
+      .pipe(map((res) => res.data.job));
+  }
+
+  updateEmployerJob(id: string, payload: Record<string, unknown>): Observable<PrivateJobRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/mine/${id}`,
+        payload
+      )
+      .pipe(map((res) => res.data.job));
+  }
+
+  resubmitEmployerJob(id: string, version: number): Observable<PrivateJobRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/mine/${id}`,
+        { submitForReview: true, version }
+      )
+      .pipe(map((res) => res.data.job));
+  }
+
+  archiveEmployerJob(id: string): Observable<PrivateJobRecord> {
+    return this.http
+      .post<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/mine/${id}/archive`,
+        {}
+      )
+      .pipe(map((res) => res.data.job));
+  }
+
+  listAdminJobs(options: {
+    countryCode?: string;
+    publicationStatus?: JobPublicationStatus | '';
+    verificationStatus?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{
+    items: PrivateJobRecord[];
+    statusCounts: Record<JobPublicationStatus, number>;
+    meta: PaginationMeta;
+  }> {
+    let params = new HttpParams()
+      .set('page', options.page ?? 1)
+      .set('limit', options.limit ?? 20);
+
+    if (options.countryCode) params = params.set('countryCode', options.countryCode);
+    if (options.publicationStatus) params = params.set('publicationStatus', options.publicationStatus);
+    if (options.verificationStatus) params = params.set('verificationStatus', options.verificationStatus);
+    if (options.q) params = params.set('q', options.q);
+
+    return this.http
+      .get<{
+        success: boolean;
+        data: { items: PrivateJobRecord[]; statusCounts: Record<JobPublicationStatus, number> };
+        meta: PaginationMeta;
+      }>(`${this.apiBaseUrl}/jobs/admin/list`, { params })
+      .pipe(
+        map((res) => ({
+          items: res.data.items,
+          statusCounts: res.data.statusCounts,
+          meta: res.meta
+        }))
+      );
+  }
+
+  getAdminJobDetail(id: string): Observable<AdminJobDetailResponse> {
+    return this.http
+      .get<{ success: boolean; data: AdminJobDetailResponse }>(`${this.apiBaseUrl}/jobs/admin/${id}`)
+      .pipe(map((res) => res.data));
+  }
+
+  transitionAdminJob(
+    id: string,
+    action: 'APPROVE' | 'REJECT' | 'VERIFY_SOURCE' | 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE',
+    note?: string
+  ): Observable<PrivateJobRecord> {
+    return this.http
+      .post<{ success: boolean; data: { job: PrivateJobRecord } }>(
+        `${this.apiBaseUrl}/jobs/admin/${id}/status`,
+        { action, note }
+      )
+      .pipe(map((res) => res.data.job));
+  }
+}

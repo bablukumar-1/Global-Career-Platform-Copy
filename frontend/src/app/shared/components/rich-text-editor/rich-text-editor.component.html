@@ -1,0 +1,162 @@
+<div class="rounded-lg border border-slate-300 bg-white shadow-sm">
+  <!-- Formatting Toolbar -->
+  <div
+    role="toolbar"
+    [attr.aria-label]="label + ' formatting toolbar'"
+    class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2 text-xs"
+  >
+    <!-- Paragraph & Headings -->
+    <select
+      aria-label="Paragraph style"
+      (change)="onBlockChange($event)"
+      class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+    >
+      <option value="P">Normal</option>
+      <option value="H1">Heading 1</option>
+      <option value="H2">Heading 2</option>
+      <option value="H3">Heading 3</option>
+    </select>
+
+    <!-- Font Family & Size -->
+    <select
+      aria-label="Font family"
+      (change)="onFontFamilyChange($event)"
+      class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+    >
+      <option value="">Font</option>
+      <option value="Inter, sans-serif">Sans</option>
+      <option value="Georgia, serif">Serif</option>
+      <option value="monospace">Mono</option>
+    </select>
+
+    <select
+      aria-label="Font size"
+      (change)="onFontSizeChange($event)"
+      class="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+    >
+      <option value="">Size</option>
+      <option value="2">Small</option>
+      <option value="3">Normal</option>
+      <option value="4">Large</option>
+      <option value="5">XL</option>
+    </select>
+
+    <span class="mx-1 h-4 w-px bg-slate-300" aria-hidden="true"></span>
+
+    <!-- Text Formatting -->
+    <button type="button" (click)="exec('bold')" title="Bold (Ctrl+B)" class="rte-btn font-bold">B</button>
+    <button type="button" (click)="exec('italic')" title="Italic (Ctrl+I)" class="rte-btn italic">I</button>
+    <button type="button" (click)="exec('underline')" title="Underline (Ctrl+U)" class="rte-btn underline">U</button>
+    <button type="button" (click)="exec('strikeThrough')" title="Strikethrough" class="rte-btn line-through">S</button>
+    <button type="button" (click)="exec('superscript')" title="Superscript" class="rte-btn">x²</button>
+    <button type="button" (click)="exec('subscript')" title="Subscript" class="rte-btn">x₂</button>
+
+    <!-- Colors -->
+    <label class="rte-color-label" title="Text color">
+      <span>A</span>
+      <input type="color" aria-label="Text color" (change)="onTextColorChange($event)" class="sr-only" />
+    </label>
+    <label class="rte-color-label bg-yellow-100" title="Highlight color">
+      <span>H</span>
+      <input type="color" aria-label="Background highlight color" (change)="onHighlightColorChange($event)" class="sr-only" />
+    </label>
+
+    <span class="mx-1 h-4 w-px bg-slate-300" aria-hidden="true"></span>
+
+    <!-- Alignment & Line Spacing -->
+    <button type="button" (click)="exec('justifyLeft')" title="Align left" class="rte-btn">Left</button>
+    <button type="button" (click)="exec('justifyCenter')" title="Align center" class="rte-btn">Center</button>
+    <button type="button" (click)="exec('justifyRight')" title="Align right" class="rte-btn">Right</button>
+    <button type="button" (click)="exec('justifyFull')" title="Justify" class="rte-btn">Justify</button>
+
+    <select
+      aria-label="Line spacing"
+      (change)="onLineSpacingChange($event)"
+      class="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-700"
+    >
+      <option value="">Spacing</option>
+      <option value="1.15">1.15</option>
+      <option value="1.5">1.5</option>
+      <option value="2">2.0</option>
+    </select>
+
+    <span class="mx-1 h-4 w-px bg-slate-300" aria-hidden="true"></span>
+
+    <!-- Lists & Indentation -->
+    <button type="button" (click)="exec('insertUnorderedList')" title="Bullet list" class="rte-btn">&bull; List</button>
+    <button type="button" (click)="exec('insertOrderedList')" title="Numbered list" class="rte-btn">1. List</button>
+    <button type="button" (click)="exec('indent')" title="Indent" class="rte-btn">&rarrb;</button>
+    <button type="button" (click)="exec('outdent')" title="Outdent" class="rte-btn">&larrb;</button>
+
+    <span class="mx-1 h-4 w-px bg-slate-300" aria-hidden="true"></span>
+
+    <!-- Link, Divider, Undo/Redo, Clear -->
+    <button type="button" (click)="openLinkPrompt()" title="Insert hyperlink" class="rte-btn">Link</button>
+    <button type="button" (click)="exec('insertHorizontalRule')" title="Horizontal divider" class="rte-btn">HR</button>
+    <button type="button" (click)="exec('undo')" title="Undo (Ctrl+Z)" class="rte-btn">Undo</button>
+    <button type="button" (click)="exec('redo')" title="Redo (Ctrl+Y)" class="rte-btn">Redo</button>
+    <button type="button" (click)="exec('removeFormat')" title="Clear formatting" class="rte-btn">Clear</button>
+
+    <button
+      type="button"
+      (click)="togglePreview()"
+      class="ml-auto rounded border border-indigo-300 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 hover:bg-indigo-100"
+    >
+      {{ showPreview() ? 'Hide Preview' : 'Live Preview' }}
+    </button>
+  </div>
+
+  <!-- Safe Hyperlink Input Bar -->
+  @if (linkPromptOpen()) {
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-indigo-50/60 px-3 py-2 text-xs">
+      <label for="{{ editorId }}-link" class="font-semibold text-slate-700">URL:</label>
+      <input
+        id="{{ editorId }}-link"
+        type="url"
+        [value]="linkUrlInput()"
+        (input)="linkUrlInput.set($any($event.target).value)"
+        placeholder="https://example.com"
+        class="form-input flex-1 py-1 text-xs"
+      />
+      <button type="button" (click)="applyLink()" class="btn-primary px-2.5 py-1 text-xs">Insert</button>
+      <button type="button" (click)="closeLinkPrompt()" class="btn-secondary px-2.5 py-1 text-xs">Cancel</button>
+      @if (linkError()) {
+        <span class="w-full text-red-600">{{ linkError() }}</span>
+      }
+    </div>
+  }
+
+  <!-- Editor & Live Preview Grid -->
+  <div class="grid grid-cols-1" [class.lg:grid-cols-2]="showPreview()">
+    <div
+      #editorSurface
+      [id]="editorId"
+      role="textbox"
+      aria-multiline="true"
+      [attr.aria-label]="label"
+      [attr.contenteditable]="!disabled()"
+      [attr.data-placeholder]="placeholder"
+      (input)="onEditorInput()"
+      (blur)="onEditorBlur()"
+      (keydown)="onKeyDown($event)"
+      class="rich-content rte-surface min-h-[150px] p-3 text-sm text-slate-900 focus:outline-none"
+    ></div>
+
+    @if (showPreview()) {
+      <div class="border-t border-slate-200 bg-slate-50/60 p-3 lg:border-l lg:border-t-0">
+        <div class="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">Live Preview</div>
+        <div class="rich-content text-sm text-slate-800" [innerHTML]="htmlValue()"></div>
+      </div>
+    }
+  </div>
+
+  <!-- Guidance Footer -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
+    <span>{{ wordCount() }} words &bull; {{ charCount() }} characters</span>
+    @if (minChars > 0 && charCount() < minChars) {
+      <span class="text-amber-700">Minimum {{ minChars }} characters required ({{ minChars - charCount() }} more)</span>
+    } @else {
+      <span>Max {{ maxChars }} HTML characters</span>
+    }
+  </div>
+</div>

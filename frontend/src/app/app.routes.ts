@@ -20,12 +20,15 @@ export const routes: Routes = [
   },
   {
     path: 'jobs',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Global Private Jobs Portal',
-      subtitle: 'Private-sector roles across on-site, hybrid, and remote locations worldwide.'
-    },
-    title: 'Private Jobs — Global Career Platform'
+    loadChildren: () => import('./features/jobs/jobs.routes').then((m) => m.JOBS_ROUTES),
+    title: 'Global Private Jobs — Global Career Platform'
+  },
+  {
+    path: 'employer/jobs',
+    loadComponent: () =>
+      import('./features/employer/employer-jobs.component').then((m) => m.EmployerJobsComponent),
+    canActivate: [authGuard, roleGuard(['EMPLOYER'])],
+    title: 'Employer Jobs Workspace — Global Career Platform'
   },
   {
     path: 'freelance',
@@ -169,6 +172,15 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard],
     title: 'Alert Preferences — Global Career Platform'
+  },
+  {
+    path: 'dashboard/applications',
+    loadComponent: () =>
+      import('./features/dashboard/applications/dashboard-applications.component').then(
+        (m) => m.DashboardApplicationsComponent
+      ),
+    canActivate: [authGuard],
+    title: 'My Applications — Global Career Platform'
   },
   {
     path: 'admin',

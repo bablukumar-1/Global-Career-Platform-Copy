@@ -1,0 +1,13 @@
+.rte-btn {
+  @apply rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100;
+}
+
+.rte-color-label {
+  @apply inline-flex cursor-pointer items-center justify-center rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100;
+}
+
+.rte-surface:empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}

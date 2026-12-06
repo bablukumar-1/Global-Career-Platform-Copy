@@ -1,0 +1,86 @@
+<section class="container-page space-y-6 py-8 sm:py-10">
+  <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+    <div>
+      <span class="badge-primary">Candidate Activity</span>
+      <h1 class="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">My Applications</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Track your internal job applications and external application links you opened. External links show
+        <span class="font-semibold">APPLICATION_LINK_OPENED</span> and do not represent employer confirmation.
+      </p>
+    </div>
+    <div class="flex gap-2">
+      <a routerLink="/jobs/recommended" class="btn-secondary text-xs">Recommended Jobs</a>
+      <a routerLink="/jobs" class="btn-primary text-xs">Browse Jobs</a>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <app-loading-state message="Loading your applications..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadApplications(meta().page)" />
+  } @else if (items().length === 0) {
+    <app-empty-state
+      title="No applications recorded yet"
+      description="Browse published Private Jobs to apply internally or open an employer's official application link."
+    />
+  } @else {
+    <div class="surface-card overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+          <tr>
+            <th class="px-4 py-3">Job Title</th>
+            <th class="px-4 py-3">Company</th>
+            <th class="px-4 py-3">Applied / Opened Date</th>
+            <th class="px-4 py-3">Method</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Details</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (app of items(); track app._id) {
+            <tr>
+              <td class="px-4 py-3 font-semibold text-slate-900">
+                {{ app.jobId?.title || 'Job Listing' }}
+              </td>
+              <td class="px-4 py-3 text-slate-700">
+                {{ app.jobId?.companyName || 'Not Provided' }}
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-600">
+                {{ app.appliedAt | date: 'medium' }}
+              </td>
+              <td class="px-4 py-3 text-xs font-medium text-slate-700">
+                {{ app.applyMode }}
+              </td>
+              <td class="px-4 py-3 text-xs">
+                @if (app.status === 'SUBMITTED') {
+                  <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
+                    SUBMITTED
+                  </span>
+                } @else {
+                  <span class="rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800">
+                    {{ app.status }}
+                  </span>
+                }
+              </td>
+              <td class="px-4 py-3 text-xs">
+                @if (app.jobId?.slug) {
+                  <a [routerLink]="['/jobs/detail', app.jobId!.slug]" class="font-semibold text-indigo-700 hover:underline">
+                    View Job &rarr;
+                  </a>
+                } @else {
+                  <span class="text-slate-400">Unavailable</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadApplications($event)"
+    />
+  }
+</section>

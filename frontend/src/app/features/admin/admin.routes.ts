@@ -71,6 +71,14 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Notifications Management — Admin'
       },
       {
+        path: 'private-jobs',
+        loadComponent: () =>
+          import('./jobs/admin-jobs-management.component').then(
+            (m) => m.AdminJobsManagementComponent
+          ),
+        title: 'Private Jobs Management — Admin'
+      },
+      {
         path: 'admins',
         canActivate: [roleGuard(['OWNER'])],
         loadComponent: () =>

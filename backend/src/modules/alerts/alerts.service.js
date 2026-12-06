@@ -1,5 +1,6 @@
 import { AlertSubscription } from '../../models/alertSubscription.model.js';
 import { GovernmentPost } from '../../models/governmentPost.model.js';
+import { Job } from '../../models/job.model.js';
 import { Location } from '../../models/location.model.js';
 import { AppError } from '../../utils/appError.js';
 import { getHierarchiesMap } from '../locations/locations.service.js';
@@ -36,23 +37,38 @@ export async function getTickerAlerts(filters = {}) {
   const limit = Math.min(30, Math.max(1, Number(filters.limit) || 15));
   const now = new Date();
 
-  const query = {
+  const govQuery = {
     isDeleted: false,
     verificationStatus: 'PUBLISHED',
     $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
   };
+  const jobQuery = {
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+  };
 
   if (filters.countryCode) {
-    query.countryCode = filters.countryCode.toUpperCase();
+    const code = filters.countryCode.toUpperCase();
+    govQuery.countryCode = code;
+    jobQuery.countryCode = code;
   }
 
-  const posts = await GovernmentPost.find(query)
-    .populate('locationIds', 'name levelKey')
-    .sort({ publishedAt: -1, createdAt: -1 })
-    .limit(limit)
-    .lean();
+  const [posts, jobs] = await Promise.all([
+    GovernmentPost.find(govQuery)
+      .populate('locationIds', 'name levelKey')
+      .sort({ publishedAt: -1, createdAt: -1 })
+      .limit(limit)
+      .lean(),
+    Job.find(jobQuery)
+      .populate('locationIds', 'name levelKey')
+      .sort({ publishedAt: -1, createdAt: -1 })
+      .limit(limit)
+      .lean()
+  ]);
 
-  return posts.map((post) => {
+  const govAlerts = posts.map((post) => {
     const section = POST_TYPE_TO_SECTION[post.postType] || {
       segment: 'jobs',
       label: 'Government Jobs',
@@ -82,6 +98,35 @@ export async function getTickerAlerts(filters = {}) {
       route: `/gov/${countryLower}/${section.segment}/${post.slug}`
     };
   });
+
+  const jobAlerts = jobs.map((job) => {
+    const locationLabel =
+      job.workMode === 'REMOTE'
+        ? 'Remote'
+        : job.locationIds?.map((l) => l.name).join(', ') || job.countryCode;
+
+    return {
+      id: job._id.toString(),
+      title: job.title,
+      postType: 'PRIVATE_JOB',
+      portal: 'PRIVATE_JOBS',
+      portalLabel: 'Private Jobs',
+      portalRoute: '/jobs',
+      categoryLabel: 'Private Jobs',
+      countryCode: job.countryCode,
+      locationLabel,
+      publishedAt: job.publishedAt,
+      route: `/jobs/detail/${job.slug}`
+    };
+  });
+
+  return [...govAlerts, ...jobAlerts]
+    .sort((a, b) => {
+      const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+      const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+      return timeB - timeA;
+    })
+    .slice(0, limit);
 }
 
 /**

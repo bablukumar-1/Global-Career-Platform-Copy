@@ -69,6 +69,15 @@
             Admin
           </a>
         }
+        @if (authService.hasRole(['EMPLOYER'])) {
+          <a
+            routerLink="/employer/jobs"
+            routerLinkActive="text-indigo-700"
+            class="whitespace-nowrap text-sm font-semibold text-indigo-700 hover:text-indigo-800"
+          >
+            Post Jobs
+          </a>
+        }
         <a
           routerLink="/dashboard"
           routerLinkActive="text-indigo-700"

@@ -57,4 +57,32 @@
   .badge-verified {
     @apply inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800;
   }
+
+  .rich-content h1 {
+    @apply mt-3 mb-1.5 text-xl font-bold text-slate-900;
+  }
+  .rich-content h2 {
+    @apply mt-2.5 mb-1 text-lg font-bold text-slate-900;
+  }
+  .rich-content h3 {
+    @apply mt-2 mb-1 text-base font-semibold text-slate-900;
+  }
+  .rich-content p {
+    @apply mb-2 leading-relaxed;
+  }
+  .rich-content ul {
+    @apply mb-2 list-disc pl-6 space-y-1;
+  }
+  .rich-content ol {
+    @apply mb-2 list-decimal pl-6 space-y-1;
+  }
+  .rich-content a {
+    @apply text-indigo-700 underline hover:text-indigo-800;
+  }
+  .rich-content hr {
+    @apply my-3 border-slate-200;
+  }
+  .rich-content blockquote {
+    @apply my-2 border-l-4 border-indigo-200 pl-3 italic text-slate-600;
+  }
 }

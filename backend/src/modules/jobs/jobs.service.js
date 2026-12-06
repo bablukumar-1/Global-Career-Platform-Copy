@@ -1,0 +1,1063 @@
+import crypto from 'node:crypto';
+import { AuditLog } from '../../models/auditLog.model.js';
+import { Employer } from '../../models/employer.model.js';
+import { Job, JOB_PUBLICATION_STATUSES } from '../../models/job.model.js';
+import { JobApplication } from '../../models/jobApplication.model.js';
+import { JobSeekerProfile } from '../../models/jobSeekerProfile.model.js';
+import { Location } from '../../models/location.model.js';
+import { AppError } from '../../utils/appError.js';
+import { sanitizeJobHtml, stripHtmlToText } from '../../utils/htmlSanitizer.js';
+import { slugify } from '../../utils/slugify.js';
+import { createAuditLog } from '../audit/audit.service.js';
+import { getHierarchiesMap } from '../locations/locations.service.js';
+import { ROLES } from '../rbac/rbac.constants.js';
+
+/**
+ * Enforces PRIVATE portal + optional country scope for delegated ADMINs.
+ * OWNER bypasses scope checks.
+ */
+function assertPrivateJobScope(actor, countryCode) {
+  if (actor.roleCode === ROLES.OWNER) {
+    return;
+  }
+  const portals = actor.delegatedScope?.portals || [];
+  const countries = actor.delegatedScope?.countries || [];
+  if (!portals.includes('PRIVATE')) {
+    throw new AppError('Access denied outside delegated PRIVATE portal scope', 403, 'FORBIDDEN');
+  }
+  if (countryCode && countries.length > 0 && !countries.includes(countryCode.toUpperCase())) {
+    throw new AppError(
+      `Access denied outside delegated country scope for ${countryCode}`,
+      403,
+      'FORBIDDEN'
+    );
+  }
+}
+
+/**
+ * Validates country and locationIds consistency against configured hierarchies.
+ */
+async function validateCountryAndLocations(countryCode, locationIds = []) {
+  const code = countryCode.toUpperCase();
+  const hierarchies = await getHierarchiesMap();
+  if (!hierarchies[code]) {
+    throw new AppError(`Country ${code} is not configured`, 400, 'COUNTRY_NOT_CONFIGURED');
+  }
+  if (locationIds.length > 0) {
+    const count = await Location.countDocuments({
+      _id: { $in: locationIds },
+      countryCode: code,
+      isDeleted: false,
+      isActive: true
+    });
+    if (count !== locationIds.length) {
+      throw new AppError(
+        'One or more locations do not belong to the selected country',
+        400,
+        'INVALID_LOCATIONS'
+      );
+    }
+  }
+}
+
+/**
+ * Retrieves the authenticated Employer's own company profile.
+ */
+export async function getOwnEmployerProfile(userId) {
+  return Employer.findOne({ userId, isDeleted: false })
+    .populate('locationId', 'name levelKey countryCode')
+    .populate('industryCategoryId', 'name slug')
+    .lean();
+}
+
+/**
+ * Creates or updates the authenticated Employer's company profile.
+ */
+export async function upsertEmployerProfile(userId, input, context = {}) {
+  await validateCountryAndLocations(
+    input.countryCode,
+    input.locationId ? [input.locationId] : []
+  );
+
+  const existing = await Employer.findOne({ userId, isDeleted: false });
+  if (existing) {
+    if (typeof input.version === 'number' && existing.__v !== input.version) {
+      throw new AppError('Employer profile was modified concurrently', 409, 'CONFLICT');
+    }
+    existing.companyName = input.companyName;
+    existing.description = input.description ?? '';
+    existing.website = input.website ?? null;
+    existing.industryCategoryId = input.industryCategoryId ?? null;
+    existing.companySize = input.companySize ?? null;
+    existing.countryCode = input.countryCode.toUpperCase();
+    existing.locationId = input.locationId ?? null;
+    existing.logoUrl = input.logoUrl ?? null;
+    existing.contactEmail = input.contactEmail ?? null;
+    existing.contactPhone = input.contactPhone ?? null;
+    await existing.save();
+
+    await createAuditLog({
+      actorId: userId,
+      actorRole: ROLES.EMPLOYER,
+      action: 'EMPLOYER_PROFILE_UPDATED',
+      resourceType: 'Employer',
+      resourceId: existing._id.toString(),
+      ipAddress: context.ipAddress ?? null,
+      userAgent: context.userAgent ?? null
+    });
+    return existing.toObject();
+  }
+
+  const baseSlug = slugify(input.companyName) || 'employer';
+  const uniqueSlug = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
+
+  const created = await Employer.create({
+    userId,
+    companyName: input.companyName,
+    slug: uniqueSlug,
+    description: input.description ?? '',
+    website: input.website ?? null,
+    industryCategoryId: input.industryCategoryId ?? null,
+    companySize: input.companySize ?? null,
+    countryCode: input.countryCode.toUpperCase(),
+    locationId: input.locationId ?? null,
+    logoUrl: input.logoUrl ?? null,
+    contactEmail: input.contactEmail ?? null,
+    contactPhone: input.contactPhone ?? null,
+    verificationStatus: 'PENDING'
+  });
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    action: 'EMPLOYER_PROFILE_CREATED',
+    resourceType: 'Employer',
+    resourceId: created._id.toString(),
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return created.toObject();
+}
+
+/**
+ * Employer creates a job as DRAFT or PENDING_REVIEW (never auto-approved or auto-published).
+ */
+export async function createEmployerJob(userId, input, context = {}) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    throw new AppError(
+      'Please create your company profile before posting a job',
+      400,
+      'EMPLOYER_PROFILE_REQUIRED'
+    );
+  }
+
+  await validateCountryAndLocations(input.countryCode, input.locationIds);
+
+  const sanitizedDescription = sanitizeJobHtml(input.description);
+  if (!sanitizedDescription || stripHtmlToText(sanitizedDescription).length < 20) {
+    throw new AppError(
+      'Job description must contain at least 20 characters of safe readable text',
+      400,
+      'INVALID_JOB_DESCRIPTION'
+    );
+  }
+
+  const baseSlug = slugify(input.title) || 'job';
+  const uniqueSlug = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
+  const publicationStatus = input.submitForReview ? 'PENDING_REVIEW' : 'DRAFT';
+
+  const created = await Job.create({
+    ...input,
+    description: sanitizedDescription,
+    responsibilities: sanitizeJobHtml(input.responsibilities),
+    requirements: sanitizeJobHtml(input.requirements),
+    qualifications: sanitizeJobHtml(input.qualifications),
+    additionalInfo: sanitizeJobHtml(input.additionalInfo),
+    slug: uniqueSlug,
+    employerId: employer._id,
+    companyName: employer.companyName,
+    countryCode: input.countryCode.toUpperCase(),
+    verificationStatus: 'PENDING',
+    publicationStatus,
+    publishedAt: null,
+    createdBy: userId,
+    updatedBy: userId,
+    auditHistory: [
+      {
+        action: `CREATED_${publicationStatus}`,
+        actorId: userId,
+        actorRole: ROLES.EMPLOYER,
+        note: 'Initial job submission'
+      }
+    ]
+  });
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    action: 'PRIVATE_JOB_CREATED',
+    resourceType: 'Job',
+    resourceId: created._id.toString(),
+    afterSnapshot: {
+      publicationStatus: created.publicationStatus,
+      countryCode: created.countryCode
+    },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return created.toObject();
+}
+
+/**
+ * Lists jobs owned by the authenticated Employer.
+ */
+export async function listEmployerJobs(userId, filters = {}) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    return { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } };
+  }
+
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const query = { employerId: employer._id, isDeleted: false };
+  const [items, total] = await Promise.all([
+    Job.find(query)
+      .populate('locationIds', 'name levelKey countryCode')
+      .populate('categoryId', 'name slug')
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Job.countDocuments(query)
+  ]);
+
+  return {
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Employer updates or resubmits their own eligible job (DRAFT, REJECTED, or PENDING_REVIEW).
+ * Strictly enforces employer ownership (403 on cross-employer access).
+ */
+export async function updateEmployerJob(userId, jobId, input, context = {}) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    throw new AppError('Employer profile not found', 404, 'EMPLOYER_PROFILE_REQUIRED');
+  }
+
+  const job = await Job.findOne({ _id: jobId, isDeleted: false });
+  if (!job) {
+    throw new AppError('Job not found', 404, 'JOB_NOT_FOUND');
+  }
+
+  if (job.employerId.toString() !== employer._id.toString()) {
+    throw new AppError('You do not own this job listing', 403, 'FORBIDDEN');
+  }
+
+  if (!['DRAFT', 'REJECTED', 'PENDING_REVIEW'].includes(job.publicationStatus)) {
+    throw new AppError(
+      `Cannot edit a job in ${job.publicationStatus} status`,
+      400,
+      'JOB_NOT_EDITABLE'
+    );
+  }
+
+  if (typeof input.version === 'number' && job.__v !== input.version) {
+    throw new AppError('Job was modified concurrently', 409, 'CONFLICT');
+  }
+
+  const targetCountry = input.countryCode || job.countryCode;
+  if (input.countryCode || input.locationIds) {
+    await validateCountryAndLocations(targetCountry, input.locationIds ?? job.locationIds);
+  }
+
+  const updatable = [
+    'title',
+    'description',
+    'responsibilities',
+    'requirements',
+    'qualifications',
+    'additionalInfo',
+    'employmentType',
+    'workMode',
+    'experienceMinYears',
+    'experienceMaxYears',
+    'salaryMin',
+    'salaryMax',
+    'salaryCurrency',
+    'skillIds',
+    'categoryId',
+    'countryCode',
+    'locationIds',
+    'applyMode',
+    'externalApplyUrl',
+    'sourceName',
+    'sourceUrl',
+    'expiresAt'
+  ];
+
+  const richTextFields = new Set([
+    'description',
+    'responsibilities',
+    'requirements',
+    'qualifications',
+    'additionalInfo'
+  ]);
+
+  for (const field of updatable) {
+    if (input[field] !== undefined) {
+      if (richTextFields.has(field)) {
+        const cleaned = sanitizeJobHtml(input[field]);
+        if (field === 'description' && (!cleaned || stripHtmlToText(cleaned).length < 20)) {
+          throw new AppError(
+            'Job description must contain at least 20 characters of safe readable text',
+            400,
+            'INVALID_JOB_DESCRIPTION'
+          );
+        }
+        job[field] = cleaned;
+      } else {
+        job[field] = input[field];
+      }
+    }
+  }
+
+  if (input.submitForReview) {
+    job.publicationStatus = 'PENDING_REVIEW';
+    job.rejectionReason = null;
+    job.auditHistory.push({
+      action: 'RESUBMITTED_PENDING_REVIEW',
+      actorId: userId,
+      actorRole: ROLES.EMPLOYER,
+      note: 'Submitted for review'
+    });
+  }
+
+  job.updatedBy = userId;
+  await job.save();
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    action: 'PRIVATE_JOB_UPDATED_BY_EMPLOYER',
+    resourceType: 'Job',
+    resourceId: job._id.toString(),
+    afterSnapshot: { publicationStatus: job.publicationStatus },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return job.toObject();
+}
+
+/**
+ * Employer archives their own eligible job.
+ */
+export async function archiveEmployerJob(userId, jobId, context = {}) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    throw new AppError('Employer profile not found', 404, 'EMPLOYER_PROFILE_REQUIRED');
+  }
+
+  const job = await Job.findOne({ _id: jobId, isDeleted: false });
+  if (!job) {
+    throw new AppError('Job not found', 404, 'JOB_NOT_FOUND');
+  }
+  if (job.employerId.toString() !== employer._id.toString()) {
+    throw new AppError('You do not own this job listing', 403, 'FORBIDDEN');
+  }
+
+  job.publicationStatus = 'ARCHIVED';
+  job.updatedBy = userId;
+  job.auditHistory.push({
+    action: 'ARCHIVED_BY_EMPLOYER',
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER
+  });
+  await job.save();
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    action: 'PRIVATE_JOB_ARCHIVED_BY_EMPLOYER',
+    resourceType: 'Job',
+    resourceId: job._id.toString(),
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return job.toObject();
+}
+
+/**
+ * Public search & filter for PUBLISHED, VERIFIED, non-deleted, non-expired Private Jobs.
+ */
+export async function listPublicJobs(filters = {}) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 12));
+  const skip = (page - 1) * limit;
+  const now = new Date();
+
+  const query = {
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+  };
+
+  if (filters.countryCode) {
+    query.countryCode = filters.countryCode.toUpperCase();
+  }
+  if (filters.locationId) {
+    const childLocations = await Location.find({
+      $or: [{ _id: filters.locationId }, { ancestorIds: filters.locationId }],
+      isDeleted: false
+    })
+      .select('_id')
+      .lean();
+    query.locationIds = { $in: childLocations.map((l) => l._id) };
+  }
+  if (filters.categoryId) {
+    query.categoryId = filters.categoryId;
+  }
+  if (filters.skillIds) {
+    const ids = filters.skillIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => /^[0-9a-fA-F]{24}$/.test(s));
+    if (ids.length > 0) {
+      query.skillIds = { $in: ids };
+    }
+  }
+  if (filters.employmentType) {
+    query.employmentType = filters.employmentType.toUpperCase();
+  }
+  if (filters.workMode) {
+    query.workMode = filters.workMode.toUpperCase();
+  }
+  if (filters.experienceYears !== undefined) {
+    const exp = Number(filters.experienceYears);
+    query.experienceMinYears = { $lte: exp };
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [{ experienceMaxYears: null }, { experienceMaxYears: { $gte: exp } }]
+    });
+  }
+  if (filters.salaryMin !== undefined) {
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [{ salaryMax: { $gte: Number(filters.salaryMin) } }, { salaryMin: { $gte: Number(filters.salaryMin) } }]
+    });
+  }
+  if (filters.salaryMax !== undefined) {
+    query.salaryMin = { $lte: Number(filters.salaryMax) };
+  }
+  if (filters.salaryCurrency) {
+    query.salaryCurrency = filters.salaryCurrency.toUpperCase();
+  }
+  if (filters.employerId) {
+    query.employerId = filters.employerId;
+  }
+  if (filters.publishedAfter) {
+    query.publishedAt = { $gte: new Date(filters.publishedAfter) };
+  }
+  if (filters.q) {
+    const escaped = filters.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.$and = query.$and || [];
+    query.$and.push({
+      $or: [
+        { title: { $regex: escaped, $options: 'i' } },
+        { companyName: { $regex: escaped, $options: 'i' } },
+        { description: { $regex: escaped, $options: 'i' } }
+      ]
+    });
+  }
+
+  const [items, total] = await Promise.all([
+    Job.find(query)
+      .populate('locationIds', 'name slug levelKey levelDepth countryCode')
+      .populate('categoryId', 'name slug')
+      .populate('skillIds', 'name slug')
+      .sort({ publishedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Job.countDocuments(query)
+  ]);
+
+  return {
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Public detail view by slug (only PUBLISHED, VERIFIED, non-deleted, non-expired).
+ */
+export async function getPublicJobDetail(slug) {
+  const now = new Date();
+  const job = await Job.findOne({
+    slug: slug.toLowerCase(),
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+  })
+    .populate('locationIds', 'name slug levelKey levelDepth countryCode')
+    .populate('categoryId', 'name slug')
+    .populate('skillIds', 'name slug')
+    .populate('employerId', 'companyName slug website industryCategoryId companySize description logoUrl verificationStatus')
+    .lean();
+
+  if (!job) {
+    throw new AppError('Job listing not found', 404, 'JOB_NOT_FOUND');
+  }
+  return job;
+}
+
+/**
+ * Atomically increments applyClickCount on a published job and, when authenticated,
+ * records truthful tracking status (`APPLICATION_LINK_OPENED` for external links).
+ */
+export async function recordJobApplyClick(slug, userId = null) {
+  const now = new Date();
+  const updated = await Job.findOneAndUpdate(
+    {
+      slug: slug.toLowerCase(),
+      isDeleted: false,
+      publicationStatus: 'PUBLISHED',
+      verificationStatus: 'VERIFIED',
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+    },
+    { $inc: { applyClickCount: 1 } },
+    { new: true }
+  )
+    .select('_id slug applyMode applyClickCount')
+    .lean();
+
+  if (!updated) {
+    throw new AppError('Job listing not found', 404, 'JOB_NOT_FOUND');
+  }
+
+  let applicationStatus = null;
+  if (userId) {
+    const existing = await JobApplication.findOne({ userId, jobId: updated._id, isDeleted: false });
+    if (existing && existing.status === 'SUBMITTED') {
+      applicationStatus = existing.status;
+    } else {
+      const saved = await JobApplication.findOneAndUpdate(
+        { userId, jobId: updated._id },
+        {
+          $set: {
+            applyMode: updated.applyMode,
+            status: 'APPLICATION_LINK_OPENED',
+            lastActionAt: now,
+            isDeleted: false
+          },
+          $setOnInsert: {
+            appliedAt: now
+          }
+        },
+        { upsert: true, new: true }
+      ).lean();
+      applicationStatus = saved.status;
+    }
+  }
+
+  return { slug: updated.slug, applyClickCount: updated.applyClickCount, applicationStatus };
+}
+
+/**
+ * Submits a real internal application for an INTERNAL-mode published job.
+ */
+export async function applyInternalJob(slug, userId, input = {}, context = {}) {
+  const now = new Date();
+  const job = await Job.findOne({
+    slug: slug.toLowerCase(),
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+  })
+    .select('_id slug title applyMode')
+    .lean();
+
+  if (!job) {
+    throw new AppError('Job listing not found', 404, 'JOB_NOT_FOUND');
+  }
+  if (job.applyMode !== 'INTERNAL') {
+    throw new AppError(
+      'This job accepts applications via its external application URL',
+      400,
+      'EXTERNAL_APPLY_ONLY'
+    );
+  }
+
+  const existing = await JobApplication.findOne({ userId, jobId: job._id, isDeleted: false });
+  const isFirstSubmission = !existing || existing.status !== 'SUBMITTED';
+
+  const application = await JobApplication.findOneAndUpdate(
+    { userId, jobId: job._id },
+    {
+      $set: {
+        applyMode: 'INTERNAL',
+        status: 'SUBMITTED',
+        coverNote: input.coverNote ?? null,
+        appliedAt: existing?.status === 'SUBMITTED' ? existing.appliedAt : now,
+        lastActionAt: now,
+        isDeleted: false
+      }
+    },
+    { upsert: true, new: true }
+  ).lean();
+
+  if (isFirstSubmission) {
+    await Job.updateOne({ _id: job._id }, { $inc: { applyClickCount: 1 } });
+  }
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.CANDIDATE,
+    action: 'PRIVATE_JOB_APPLICATION_SUBMITTED',
+    resourceType: 'JobApplication',
+    resourceId: application._id.toString(),
+    metadata: { jobId: job._id.toString(), slug: job.slug },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return application;
+}
+
+/**
+ * Lists the authenticated user's own job applications & external link tracking records.
+ */
+export async function listMyApplications(userId, filters = {}) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const query = { userId, isDeleted: false };
+  const [items, total] = await Promise.all([
+    JobApplication.find(query)
+      .populate(
+        'jobId',
+        'title slug companyName countryCode employmentType workMode publicationStatus applyMode externalApplyUrl expiresAt'
+      )
+      .sort({ lastActionAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    JobApplication.countDocuments(query)
+  ]);
+
+  return {
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Retrieves the authenticated user's job seeker profile/preferences.
+ */
+export async function getSeekerProfile(userId) {
+  return JobSeekerProfile.findOne({ userId })
+    .populate('skillIds', 'name slug')
+    .populate('preferredLocationIds', 'name slug levelKey countryCode')
+    .lean();
+}
+
+/**
+ * Creates or updates the authenticated user's job seeker profile/preferences.
+ */
+export async function upsertSeekerProfile(userId, input) {
+  const uniqueCountries = Array.from(
+    new Set((input.preferredCountries || []).map((c) => c.toUpperCase()))
+  );
+  const hierarchies = await getHierarchiesMap();
+  for (const code of uniqueCountries) {
+    if (!hierarchies[code]) {
+      throw new AppError(`Country ${code} is not configured`, 400, 'COUNTRY_NOT_CONFIGURED');
+    }
+  }
+
+  if ((input.preferredLocationIds || []).length > 0) {
+    const locCount = await Location.countDocuments({
+      _id: { $in: input.preferredLocationIds },
+      isDeleted: false,
+      isActive: true
+    });
+    if (locCount !== input.preferredLocationIds.length) {
+      throw new AppError('One or more preferred locations are invalid', 400, 'INVALID_LOCATIONS');
+    }
+  }
+
+  const saved = await JobSeekerProfile.findOneAndUpdate(
+    { userId },
+    {
+      $set: {
+        skillIds: input.skillIds || [],
+        qualifications: input.qualifications ?? null,
+        experienceYears: input.experienceYears ?? null,
+        preferredCountries: uniqueCountries,
+        preferredLocationIds: input.preferredLocationIds || [],
+        preferredEmploymentTypes: input.preferredEmploymentTypes || [],
+        preferredWorkModes: input.preferredWorkModes || []
+      }
+    },
+    { upsert: true, new: true }
+  )
+    .populate('skillIds', 'name slug')
+    .populate('preferredLocationIds', 'name slug levelKey countryCode')
+    .lean();
+
+  return saved;
+}
+
+/**
+ * Deterministic job recommendations based on the authenticated user's profile preferences.
+ * Only PUBLISHED, VERIFIED, non-deleted, non-expired jobs are considered.
+ */
+export async function getRecommendedJobs(userId, filters = {}) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(30, Math.max(1, Number(filters.limit) || 12));
+
+  const profile = await JobSeekerProfile.findOne({ userId })
+    .populate('skillIds', 'name')
+    .lean();
+
+  const hasProfileData = Boolean(
+    profile &&
+      ((profile.skillIds && profile.skillIds.length > 0) ||
+        (profile.qualifications && profile.qualifications.trim().length > 0) ||
+        (profile.experienceYears !== null && profile.experienceYears !== undefined) ||
+        (profile.preferredCountries && profile.preferredCountries.length > 0) ||
+        (profile.preferredLocationIds && profile.preferredLocationIds.length > 0) ||
+        (profile.preferredEmploymentTypes && profile.preferredEmploymentTypes.length > 0) ||
+        (profile.preferredWorkModes && profile.preferredWorkModes.length > 0))
+  );
+
+  if (!hasProfileData) {
+    return {
+      profileComplete: false,
+      items: [],
+      meta: { page, limit, total: 0, totalPages: 1 }
+    };
+  }
+
+  const now = new Date();
+  const candidates = await Job.find({
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+  })
+    .populate('locationIds', 'name slug levelKey levelDepth countryCode ancestorIds')
+    .populate('categoryId', 'name slug')
+    .populate('skillIds', 'name slug')
+    .sort({ publishedAt: -1, createdAt: -1 })
+    .limit(250)
+    .lean();
+
+  const prefSkillSet = new Set((profile.skillIds || []).map((s) => s._id.toString()));
+  const prefCountries = new Set((profile.preferredCountries || []).map((c) => c.toUpperCase()));
+  const prefLocSet = new Set((profile.preferredLocationIds || []).map((id) => id.toString()));
+  const prefTypes = new Set(profile.preferredEmploymentTypes || []);
+  const prefModes = new Set(profile.preferredWorkModes || []);
+  const qualTokens = (profile.qualifications || '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+
+  const scored = [];
+  for (const job of candidates) {
+    let score = 0;
+    const reasons = [];
+
+    const matchedSkills = (job.skillIds || []).filter((s) => prefSkillSet.has(s._id.toString()));
+    if (matchedSkills.length > 0) {
+      score += matchedSkills.length * 30;
+      reasons.push(`Matching skills: ${matchedSkills.map((s) => s.name).join(', ')}`);
+    }
+
+    if (prefCountries.has(job.countryCode)) {
+      score += 20;
+      reasons.push(`Preferred country (${job.countryCode})`);
+    }
+
+    if (prefLocSet.size > 0 && Array.isArray(job.locationIds)) {
+      const locMatched = job.locationIds.some(
+        (loc) =>
+          prefLocSet.has(loc._id.toString()) ||
+          (Array.isArray(loc.ancestorIds) && loc.ancestorIds.some((aid) => prefLocSet.has(aid.toString())))
+      );
+      if (locMatched) {
+        score += 25;
+        reasons.push('Matches preferred location');
+      }
+    }
+
+    if (prefTypes.has(job.employmentType)) {
+      score += 15;
+      reasons.push(`Employment type: ${job.employmentType.replace('_', ' ')}`);
+    }
+
+    if (prefModes.has(job.workMode)) {
+      score += 15;
+      reasons.push(`Work mode: ${job.workMode}`);
+    }
+
+    if (profile.experienceYears !== null && profile.experienceYears !== undefined) {
+      const exp = profile.experienceYears;
+      const minOk = exp >= (job.experienceMinYears ?? 0);
+      const maxOk = job.experienceMaxYears === null || job.experienceMaxYears === undefined || exp <= job.experienceMaxYears;
+      if (minOk && maxOk) {
+        score += 15;
+        reasons.push(`Fits ${exp} yrs experience`);
+      }
+    }
+
+    if (qualTokens.length > 0) {
+      const jobText = `${job.title || ''} ${stripHtmlToText(job.qualifications)} ${stripHtmlToText(job.requirements)}`.toLowerCase();
+      if (qualTokens.some((tok) => jobText.includes(tok))) {
+        score += 10;
+        reasons.push('Matches qualification keywords');
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ job, matchScore: score, matchReasons: reasons });
+    }
+  }
+
+  scored.sort((a, b) => b.matchScore - a.matchScore);
+  const total = scored.length;
+  const skip = (page - 1) * limit;
+  const items = scored.slice(skip, skip + limit);
+
+  return {
+    profileComplete: true,
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Owner / Admin management listing with status counts & delegated scope enforcement.
+ */
+export async function listAdminJobs(filters = {}, actor) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const baseMatch = { isDeleted: false };
+  if (actor.roleCode === ROLES.ADMIN) {
+    const allowedCountries = actor.delegatedScope?.countries || [];
+    if (filters.countryCode) {
+      assertPrivateJobScope(actor, filters.countryCode);
+      baseMatch.countryCode = filters.countryCode.toUpperCase();
+    } else if (allowedCountries.length > 0) {
+      baseMatch.countryCode = { $in: allowedCountries };
+    }
+  } else if (filters.countryCode) {
+    baseMatch.countryCode = filters.countryCode.toUpperCase();
+  }
+
+  const listQuery = { ...baseMatch };
+  if (filters.publicationStatus) {
+    listQuery.publicationStatus = filters.publicationStatus;
+  }
+  if (filters.verificationStatus) {
+    listQuery.verificationStatus = filters.verificationStatus;
+  }
+  if (filters.q) {
+    const escaped = filters.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    listQuery.$or = [
+      { title: { $regex: escaped, $options: 'i' } },
+      { companyName: { $regex: escaped, $options: 'i' } }
+    ];
+  }
+
+  const [items, total, countsAgg] = await Promise.all([
+    Job.find(listQuery)
+      .populate('locationIds', 'name levelKey countryCode')
+      .populate('categoryId', 'name')
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Job.countDocuments(listQuery),
+    Job.aggregate([
+      { $match: baseMatch },
+      { $group: { _id: '$publicationStatus', count: { $sum: 1 } } }
+    ])
+  ]);
+
+  const statusCounts = Object.fromEntries(JOB_PUBLICATION_STATUSES.map((s) => [s, 0]));
+  for (const row of countsAgg) {
+    statusCounts[row._id] = row.count;
+  }
+
+  return {
+    items,
+    statusCounts,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Full Owner/Admin job verification details including employer profile, safe account status,
+ * complete location hierarchy, verification history, and authorized audit logs.
+ * Never exposes password hashes, tokens, or private session data.
+ */
+export async function getAdminJobDetail(jobId, actor) {
+  const job = await Job.findOne({ _id: jobId, isDeleted: false })
+    .populate({
+      path: 'locationIds',
+      select: 'name slug levelKey levelDepth countryCode ancestorIds',
+      populate: { path: 'ancestorIds', select: 'name levelKey countryCode' }
+    })
+    .populate('categoryId', 'name slug')
+    .populate('skillIds', 'name slug')
+    .populate('verifiedBy', 'fullName roleCode')
+    .populate('createdBy', 'fullName roleCode')
+    .populate('updatedBy', 'fullName roleCode')
+    .populate('auditHistory.actorId', 'fullName roleCode')
+    .populate({
+      path: 'employerId',
+      select:
+        'companyName slug description website industryCategoryId companySize countryCode locationId logoUrl contactEmail contactPhone verificationStatus verifiedAt createdAt updatedAt userId',
+      populate: [
+        { path: 'industryCategoryId', select: 'name slug' },
+        { path: 'locationId', select: 'name levelKey countryCode' },
+        { path: 'userId', select: 'fullName email status isEmailVerified' }
+      ]
+    })
+    .lean();
+
+  if (!job) {
+    throw new AppError('Job not found', 404, 'JOB_NOT_FOUND');
+  }
+
+  assertPrivateJobScope(actor, job.countryCode);
+
+  const canReadAudit =
+    actor.roleCode === ROLES.OWNER ||
+    (Array.isArray(actor.delegatedPermissions) && actor.delegatedPermissions.includes('audit:read'));
+
+  let auditLogs = [];
+  if (canReadAudit) {
+    auditLogs = await AuditLog.find({
+      resourceType: 'Job',
+      resourceId: job._id.toString()
+    })
+      .select('actorRole action status beforeSnapshot afterSnapshot metadata createdAt')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+  }
+
+  return {
+    job,
+    auditLogs,
+    canReadAudit
+  };
+}
+
+/**
+ * Owner / Admin moderation & publishing state transitions for Private Jobs.
+ * - APPROVE, REJECT, VERIFY_SOURCE: OWNER or ADMIN with `jobs:moderate` + scope
+ * - PUBLISH, UNPUBLISH: strictly OWNER only
+ * - ARCHIVE: OWNER or ADMIN with `jobs:delete` + scope
+ */
+export async function transitionAdminJob(jobId, input, actor, context = {}) {
+  const job = await Job.findOne({ _id: jobId, isDeleted: false });
+  if (!job) {
+    throw new AppError('Job not found', 404, 'JOB_NOT_FOUND');
+  }
+
+  assertPrivateJobScope(actor, job.countryCode);
+
+  const now = new Date();
+  const before = {
+    publicationStatus: job.publicationStatus,
+    verificationStatus: job.verificationStatus
+  };
+
+  if (input.action === 'VERIFY_SOURCE') {
+    job.verificationStatus = 'VERIFIED';
+    job.verifiedAt = now;
+    job.verifiedBy = actor.id;
+  } else if (input.action === 'APPROVE') {
+    if (!['PENDING_REVIEW', 'DRAFT', 'REJECTED'].includes(job.publicationStatus)) {
+      throw new AppError('Job cannot be approved from current status', 400, 'INVALID_TRANSITION');
+    }
+    job.publicationStatus = 'APPROVED';
+    job.rejectionReason = null;
+  } else if (input.action === 'REJECT') {
+    job.publicationStatus = 'REJECTED';
+    job.verificationStatus = 'REJECTED';
+    job.rejectionReason = input.note || 'Rejected during review';
+    job.publishedAt = null;
+  } else if (input.action === 'PUBLISH') {
+    if (actor.roleCode !== ROLES.OWNER) {
+      throw new AppError('Only Owner has final publishing authority', 403, 'OWNER_PUBLISH_ONLY');
+    }
+    if (job.verificationStatus !== 'VERIFIED' || !['APPROVED', 'PUBLISHED'].includes(job.publicationStatus)) {
+      throw new AppError(
+        'Job must be VERIFIED and APPROVED before publishing',
+        400,
+        'MUST_BE_VERIFIED_AND_APPROVED'
+      );
+    }
+    if (job.expiresAt && job.expiresAt <= now) {
+      throw new AppError('Cannot publish an expired job listing', 400, 'CANNOT_PUBLISH_EXPIRED');
+    }
+    job.publicationStatus = 'PUBLISHED';
+    job.publishedAt = now;
+  } else if (input.action === 'UNPUBLISH') {
+    if (actor.roleCode !== ROLES.OWNER) {
+      throw new AppError('Only Owner can unpublish a job', 403, 'OWNER_PUBLISH_ONLY');
+    }
+    job.publicationStatus = 'APPROVED';
+    job.publishedAt = null;
+  } else if (input.action === 'ARCHIVE') {
+    job.publicationStatus = 'ARCHIVED';
+  }
+
+  job.updatedBy = actor.id;
+  job.auditHistory.push({
+    action: input.action,
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    note: input.note || input.action,
+    at: now
+  });
+
+  await job.save();
+
+  await createAuditLog({
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    action: `PRIVATE_JOB_${input.action}`,
+    resourceType: 'Job',
+    resourceId: job._id.toString(),
+    beforeSnapshot: before,
+    afterSnapshot: {
+      publicationStatus: job.publicationStatus,
+      verificationStatus: job.verificationStatus
+    },
+    metadata: { countryCode: job.countryCode },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return job.toObject();
+}

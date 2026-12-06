@@ -1,0 +1,132 @@
+<section class="border-b border-slate-200 bg-slate-50 py-10">
+  <div class="container-page">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="badge-primary">Global Private Sector</span>
+        <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Global Private Jobs Portal
+        </h1>
+        <p class="mt-2 max-w-2xl text-sm text-slate-600 sm:text-base">
+          Explore verified full-time, contract, hybrid, and remote opportunities from employers across
+          India, USA, UAE, UK, Russia, and worldwide.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a routerLink="/jobs/recommended" class="btn-primary text-xs">Recommended Jobs</a>
+        <a routerLink="/dashboard/applications" class="btn-secondary text-xs">My Applications</a>
+      </div>
+    </div>
+
+    <form
+      [formGroup]="filterForm"
+      (ngSubmit)="loadJobs(1)"
+      class="surface-card mt-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+    >
+      <div>
+        <label for="pj-q" class="block text-xs font-semibold uppercase text-slate-600">Search</label>
+        <input id="pj-q" type="search" formControlName="q" class="form-input mt-1" placeholder="Title, company, skill..." />
+      </div>
+
+      <div>
+        <label for="pj-country" class="block text-xs font-semibold uppercase text-slate-600">Country</label>
+        <select id="pj-country" formControlName="countryCode" (change)="onCountryChange()" class="form-input mt-1">
+          <option value="">All Countries</option>
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-loc" class="block text-xs font-semibold uppercase text-slate-600">Location</label>
+        <select id="pj-loc" formControlName="locationId" class="form-input mt-1">
+          <option value="">All Locations</option>
+          @for (loc of locations(); track loc._id) {
+            <option [value]="loc._id">{{ loc.name }} ({{ loc.levelKey }})</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-type" class="block text-xs font-semibold uppercase text-slate-600">Employment</label>
+        <select id="pj-type" formControlName="employmentType" class="form-input mt-1">
+          <option value="">All Types</option>
+          <option value="FULL_TIME">Full Time</option>
+          <option value="PART_TIME">Part Time</option>
+          <option value="CONTRACT">Contract</option>
+          <option value="INTERNSHIP">Internship</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-mode" class="block text-xs font-semibold uppercase text-slate-600">Work Mode</label>
+        <select id="pj-mode" formControlName="workMode" class="form-input mt-1">
+          <option value="">All Modes</option>
+          <option value="ONSITE">On-site</option>
+          <option value="HYBRID">Hybrid</option>
+          <option value="REMOTE">Remote</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-cat" class="block text-xs font-semibold uppercase text-slate-600">Category</label>
+        <select id="pj-cat" formControlName="categoryId" class="form-input mt-1">
+          <option value="">All Categories</option>
+          @for (cat of categories(); track cat._id) {
+            <option [value]="cat._id">{{ cat.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-skill" class="block text-xs font-semibold uppercase text-slate-600">Skill</label>
+        <select id="pj-skill" formControlName="skillId" class="form-input mt-1">
+          <option value="">All Skills</option>
+          @for (sk of skills(); track sk._id) {
+            <option [value]="sk._id">{{ sk.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="pj-exp" class="block text-xs font-semibold uppercase text-slate-600">Experience (yrs)</label>
+        <input id="pj-exp" type="number" min="0" formControlName="experienceYears" class="form-input mt-1" placeholder="e.g. 2" />
+      </div>
+
+      <div>
+        <label for="pj-sal" class="block text-xs font-semibold uppercase text-slate-600">Min Salary</label>
+        <input id="pj-sal" type="number" min="0" formControlName="salaryMin" class="form-input mt-1" placeholder="e.g. 50000" />
+      </div>
+
+      <div class="flex gap-2">
+        <button type="submit" class="btn-primary flex-1">Search</button>
+        <button type="button" (click)="resetFilters()" class="btn-secondary">Reset</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="container-page py-10">
+  @if (loading()) {
+    <app-loading-state message="Loading verified private jobs..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadJobs(meta().page)" />
+  } @else if (cards().length === 0) {
+    <app-empty-state
+      title="No published private jobs yet"
+      description="Verified and published private-sector openings matching your filters will appear here."
+    />
+  } @else {
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @for (card of cards(); track card.route) {
+        <app-listing-card [item]="card" />
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadJobs($event)"
+    />
+  }
+</section>

@@ -1,0 +1,333 @@
+<div class="space-y-6">
+  <div class="surface-card p-5">
+    <h2 class="text-lg font-bold text-slate-900">Private Jobs Management</h2>
+    <p class="mt-1 text-xs text-slate-600">
+      Review employer submissions, verify sources, and manage Owner publishing.
+    </p>
+
+    <div class="mt-4 flex flex-wrap gap-2 text-xs">
+      <button type="button" (click)="selectTab('')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === ''" [class.text-white]="activeTab() === ''">
+        All
+      </button>
+      <button type="button" (click)="selectTab('PENDING_REVIEW')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'PENDING_REVIEW'" [class.text-white]="activeTab() === 'PENDING_REVIEW'">
+        Pending Review ({{ statusCounts().PENDING_REVIEW ?? 0 }})
+      </button>
+      <button type="button" (click)="selectTab('VERIFICATION_QUEUE')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'VERIFICATION_QUEUE'" [class.text-white]="activeTab() === 'VERIFICATION_QUEUE'">
+        Verification Queue
+      </button>
+      <button type="button" (click)="selectTab('PUBLISHED')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'PUBLISHED'" [class.text-white]="activeTab() === 'PUBLISHED'">
+        Published ({{ statusCounts().PUBLISHED ?? 0 }})
+      </button>
+      <button type="button" (click)="selectTab('REJECTED')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'REJECTED'" [class.text-white]="activeTab() === 'REJECTED'">
+        Rejected ({{ statusCounts().REJECTED ?? 0 }})
+      </button>
+      <button type="button" (click)="selectTab('EXPIRED')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'EXPIRED'" [class.text-white]="activeTab() === 'EXPIRED'">
+        Expired ({{ statusCounts().EXPIRED ?? 0 }})
+      </button>
+      <button type="button" (click)="selectTab('ARCHIVED')" class="rounded border px-2.5 py-1 font-semibold" [class.bg-indigo-700]="activeTab() === 'ARCHIVED'" [class.text-white]="activeTab() === 'ARCHIVED'">
+        Archived ({{ statusCounts().ARCHIVED ?? 0 }})
+      </button>
+    </div>
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <form [formGroup]="filterForm" (ngSubmit)="loadJobs(1)" class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:items-end">
+    <div>
+      <label for="ajob-q" class="block text-xs font-semibold text-slate-700">Search</label>
+      <input id="ajob-q" type="search" formControlName="q" class="form-input mt-1" placeholder="Title or company..." />
+    </div>
+    <div>
+      <label for="ajob-country" class="block text-xs font-semibold text-slate-700">Country</label>
+      <select id="ajob-country" formControlName="countryCode" class="form-input mt-1">
+        <option value="">All Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+    <button type="submit" class="btn-secondary">Filter</button>
+  </form>
+
+  @if (loading()) {
+    <app-loading-state message="Loading private jobs..." />
+  } @else if (errorMessage() && items().length === 0) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadJobs(meta().page)" />
+  } @else if (items().length === 0) {
+    <app-empty-state title="No private jobs found" description="No jobs match the selected filter." />
+  } @else {
+    <div class="surface-card overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+          <tr>
+            <th class="px-4 py-3">Job &amp; Company</th>
+            <th class="px-4 py-3">Country / Mode</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (job of items(); track job._id) {
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">{{ job.title }}</div>
+                <div class="text-xs text-slate-500">{{ job.companyName }}</div>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-700">{{ job.countryCode }} &bull; {{ job.workMode }}</td>
+              <td class="px-4 py-3 text-xs">
+                <span class="badge-primary">{{ job.publicationStatus }}</span>
+                <div class="mt-1 text-[11px] text-slate-600">Source: {{ job.verificationStatus }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" (click)="openDetails(job)" class="btn-secondary px-2 py-1 text-xs">
+                    View Details
+                  </button>
+                  @if (canModerate() && job.verificationStatus !== 'VERIFIED') {
+                    <button type="button" (click)="runTransition(job, 'VERIFY_SOURCE')" class="btn-secondary px-2 py-1 text-xs">
+                      Verify Source
+                    </button>
+                  }
+                  @if (canModerate() && (job.publicationStatus === 'PENDING_REVIEW' || job.publicationStatus === 'DRAFT')) {
+                    <button type="button" (click)="runTransition(job, 'APPROVE')" class="btn-primary px-2 py-1 text-xs">
+                      Approve
+                    </button>
+                  }
+                  @if (canModerate() && job.publicationStatus !== 'REJECTED') {
+                    <button type="button" (click)="openRejectPrompt(job)" class="rounded border border-red-300 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">
+                      Reject
+                    </button>
+                  }
+                  @if (isOwner() && job.publicationStatus === 'APPROVED' && job.verificationStatus === 'VERIFIED') {
+                    <button type="button" (click)="runTransition(job, 'PUBLISH')" class="btn-accent px-2 py-1 text-xs">
+                      Publish
+                    </button>
+                  }
+                  @if (isOwner() && job.publicationStatus === 'PUBLISHED') {
+                    <button type="button" (click)="runTransition(job, 'UNPUBLISH')" class="btn-secondary px-2 py-1 text-xs">
+                      Unpublish
+                    </button>
+                  }
+                  @if (canArchive() && job.publicationStatus !== 'ARCHIVED') {
+                    <button type="button" (click)="runTransition(job, 'ARCHIVE')" class="text-xs text-slate-600 hover:underline">
+                      Archive
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadJobs($event)"
+    />
+  }
+
+  <!-- Mandatory Rejection Reason Modal -->
+  @if (rejectTargetJob(); as rJob) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Reject Job Reason">
+      <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <h3 class="text-base font-bold text-slate-900">Reject Job Listing</h3>
+        <p class="mt-1 text-xs text-slate-600">
+          Provide a mandatory reason for rejecting <span class="font-semibold">{{ rJob.title }}</span>.
+        </p>
+        <form [formGroup]="rejectForm" (ngSubmit)="confirmReject()" class="mt-4 space-y-3">
+          <div>
+            <label for="reject-reason" class="block text-xs font-semibold text-slate-700">Rejection Reason (min 5 chars) *</label>
+            <textarea id="reject-reason" rows="3" formControlName="reason" class="form-input mt-1" placeholder="Explain why this listing was rejected..."></textarea>
+            @if (rejectForm.controls.reason.touched && rejectForm.controls.reason.invalid) {
+              <p class="mt-1 text-xs text-red-600">Please enter at least 5 characters.</p>
+            }
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" (click)="cancelRejectPrompt()" class="btn-secondary text-xs">Cancel</button>
+            <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700">
+              Confirm Rejection
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Complete Job Verification Details Modal -->
+  @if (detailOpen()) {
+    <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-6" role="dialog" aria-modal="true" aria-label="Complete Job Verification Details">
+      <div class="my-4 w-full max-w-4xl rounded-xl bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <span class="badge-primary">Owner Verification Inspection</span>
+            <h3 class="mt-1 text-xl font-bold text-slate-900">
+              {{ selectedDetail()?.job?.title || 'Job Verification Details' }}
+            </h3>
+          </div>
+          <button type="button" (click)="closeDetails()" class="btn-secondary px-3 py-1 text-xs">Close</button>
+        </div>
+
+        @if (detailLoading()) {
+          <div class="py-8">
+            <app-loading-state message="Loading complete job and employer details..." />
+          </div>
+        } @else if (detailError()) {
+          <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {{ detailError() }}
+          </div>
+        } @else {
+          @if (selectedDetail(); as detail) {
+          @let j = detail.job;
+          @let emp = employerOf(j);
+
+          <div class="mt-5 space-y-6 text-sm">
+            <!-- Action Bar -->
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <span class="badge-primary">{{ j.publicationStatus }}</span>
+              <span class="badge-accent">Source: {{ j.verificationStatus }}</span>
+              <div class="ml-auto flex flex-wrap gap-2">
+                @if (canModerate() && j.verificationStatus !== 'VERIFIED') {
+                  <button type="button" (click)="runTransition(j, 'VERIFY_SOURCE')" class="btn-secondary px-3 py-1.5 text-xs">Verify Source</button>
+                }
+                @if (canModerate() && (j.publicationStatus === 'PENDING_REVIEW' || j.publicationStatus === 'DRAFT')) {
+                  <button type="button" (click)="runTransition(j, 'APPROVE')" class="btn-primary px-3 py-1.5 text-xs">Approve</button>
+                }
+                @if (canModerate() && j.publicationStatus !== 'REJECTED') {
+                  <button type="button" (click)="openRejectPrompt(j)" class="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">Reject</button>
+                }
+                @if (isOwner() && j.publicationStatus === 'APPROVED' && j.verificationStatus === 'VERIFIED') {
+                  <button type="button" (click)="runTransition(j, 'PUBLISH')" class="btn-accent px-3 py-1.5 text-xs">Publish</button>
+                }
+                @if (isOwner() && j.publicationStatus === 'PUBLISHED') {
+                  <button type="button" (click)="runTransition(j, 'UNPUBLISH')" class="btn-secondary px-3 py-1.5 text-xs">Unpublish</button>
+                }
+                @if (canArchive() && j.publicationStatus !== 'ARCHIVED') {
+                  <button type="button" (click)="runTransition(j, 'ARCHIVE')" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-100">Archive</button>
+                }
+              </div>
+            </div>
+
+            <!-- Job Structured Details -->
+            <section>
+              <h4 class="text-sm font-bold uppercase tracking-wide text-slate-700">Job Information</h4>
+              <dl class="mt-2 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                <div><dt class="font-semibold text-slate-500">Slug</dt><dd class="mt-0.5 text-slate-900">{{ j.slug }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Employment Type / Mode</dt><dd class="mt-0.5 text-slate-900">{{ j.employmentType }} &bull; {{ j.workMode }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Experience Range</dt><dd class="mt-0.5 text-slate-900">{{ j.experienceMinYears }}{{ j.experienceMaxYears !== null ? ' - ' + j.experienceMaxYears : '+' }} years</dd></div>
+                <div><dt class="font-semibold text-slate-500">Salary Range</dt><dd class="mt-0.5 text-slate-900">{{ j.salaryMin !== null ? (j.salaryCurrency || '') + ' ' + j.salaryMin + (j.salaryMax !== null ? ' - ' + j.salaryMax : '+') : 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Category</dt><dd class="mt-0.5 text-slate-900">{{ j.categoryId?.name || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Skills</dt><dd class="mt-0.5 text-slate-900">@if (j.skillIds && j.skillIds.length > 0) { @for (sk of j.skillIds; track sk._id; let last = $last) { {{ sk.name }}@if (!last) {, } } } @else { Not Provided }</dd></div>
+                <div><dt class="font-semibold text-slate-500">Country</dt><dd class="mt-0.5 text-slate-900">{{ j.countryCode }}</dd></div>
+                <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Location Hierarchy</dt><dd class="mt-0.5 text-slate-900">{{ formatLocationHierarchy(j) }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Application Method</dt><dd class="mt-0.5 text-slate-900">{{ j.applyMode }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Application URL</dt><dd class="mt-0.5 break-all text-slate-900">@if (j.externalApplyUrl) { <a [href]="j.externalApplyUrl" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">{{ j.externalApplyUrl }}</a> } @else { Not Provided }</dd></div>
+                <div><dt class="font-semibold text-slate-500">Application Deadline</dt><dd class="mt-0.5 text-slate-900">{{ j.expiresAt ? (j.expiresAt | date: 'mediumDate') : 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Submitted At</dt><dd class="mt-0.5 text-slate-900">{{ j.createdAt ? (j.createdAt | date: 'medium') : 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Last Updated</dt><dd class="mt-0.5 text-slate-900">{{ j.updatedAt ? (j.updatedAt | date: 'medium') : 'Not Provided' }}</dd></div>
+              </dl>
+
+              <div class="mt-4 space-y-3 rounded-lg border border-slate-200 p-4">
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Job Description</h5>
+                  <div class="rich-content mt-1 text-sm text-slate-800" [innerHTML]="j.description"></div>
+                </div>
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Responsibilities</h5>
+                  @if (j.responsibilities) { <div class="rich-content mt-1 text-sm text-slate-800" [innerHTML]="j.responsibilities"></div> } @else { <p class="mt-1 text-xs text-slate-500">Not Provided</p> }
+                </div>
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Requirements</h5>
+                  @if (j.requirements) { <div class="rich-content mt-1 text-sm text-slate-800" [innerHTML]="j.requirements"></div> } @else { <p class="mt-1 text-xs text-slate-500">Not Provided</p> }
+                </div>
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Qualifications</h5>
+                  @if (j.qualifications) { <div class="rich-content mt-1 text-sm text-slate-800" [innerHTML]="j.qualifications"></div> } @else { <p class="mt-1 text-xs text-slate-500">Not Provided</p> }
+                </div>
+                <div>
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Additional Information</h5>
+                  @if (j.additionalInfo) { <div class="rich-content mt-1 text-sm text-slate-800" [innerHTML]="j.additionalInfo"></div> } @else { <p class="mt-1 text-xs text-slate-500">Not Provided</p> }
+                </div>
+              </div>
+            </section>
+
+            <!-- Employer / Company Information -->
+            <section>
+              <h4 class="text-sm font-bold uppercase tracking-wide text-slate-700">Employer &amp; Company Information</h4>
+              <dl class="mt-2 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                <div><dt class="font-semibold text-slate-500">Company Name</dt><dd class="mt-0.5 text-slate-900">{{ emp?.companyName || j.companyName }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Industry</dt><dd class="mt-0.5 text-slate-900">{{ emp?.industryCategoryId?.name || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Company Size</dt><dd class="mt-0.5 text-slate-900">{{ emp?.companySize || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Website</dt><dd class="mt-0.5 break-all text-slate-900">@if (emp?.website) { <a [href]="emp!.website" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">{{ emp!.website }}</a> } @else { Not Provided }</dd></div>
+                <div><dt class="font-semibold text-slate-500">Contact Email</dt><dd class="mt-0.5 text-slate-900">{{ emp?.contactEmail || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Contact Phone</dt><dd class="mt-0.5 text-slate-900">{{ emp?.contactPhone || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Company Location</dt><dd class="mt-0.5 text-slate-900">{{ emp?.locationId?.name ? emp!.locationId!.name + ' (' + emp!.countryCode + ')' : (emp?.countryCode || 'Not Provided') }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Employer Account Name</dt><dd class="mt-0.5 text-slate-900">{{ emp?.userId?.fullName || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Employer Account Email</dt><dd class="mt-0.5 text-slate-900">{{ emp?.userId?.email || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Account Status</dt><dd class="mt-0.5 text-slate-900">{{ emp?.userId?.status || 'Not Provided' }} (Company Verification: {{ emp?.verificationStatus || 'Not Provided' }})</dd></div>
+                <div class="sm:col-span-2 lg:col-span-3"><dt class="font-semibold text-slate-500">Company Description</dt><dd class="mt-0.5 text-slate-900">{{ emp?.description || 'Not Provided' }}</dd></div>
+              </dl>
+            </section>
+
+            <!-- Verification & Audit History -->
+            <section>
+              <h4 class="text-sm font-bold uppercase tracking-wide text-slate-700">Verification &amp; Audit History</h4>
+              <dl class="mt-2 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2 text-xs">
+                <div><dt class="font-semibold text-slate-500">Source Name</dt><dd class="mt-0.5 text-slate-900">{{ j.sourceName || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Source URL</dt><dd class="mt-0.5 break-all text-slate-900">@if (j.sourceUrl) { <a [href]="j.sourceUrl" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">{{ j.sourceUrl }}</a> } @else { Not Provided }</dd></div>
+                <div><dt class="font-semibold text-slate-500">Verified By / At</dt><dd class="mt-0.5 text-slate-900">{{ j.verifiedBy ? j.verifiedBy.fullName + ' (' + j.verifiedBy.roleCode + ')' : 'Not Provided' }} {{ j.verifiedAt ? 'on ' + (j.verifiedAt | date: 'medium') : '' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Previous Rejection Reason</dt><dd class="mt-0.5 text-red-700">{{ j.rejectionReason || 'Not Provided' }}</dd></div>
+              </dl>
+
+              @if (j.auditHistory && j.auditHistory.length > 0) {
+                <div class="mt-3 rounded-lg border border-slate-200 p-4">
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Verification Workflow History</h5>
+                  <ul class="mt-2 space-y-1.5 text-xs text-slate-700">
+                    @for (entry of j.auditHistory; track $index) {
+                      <li>
+                        <span class="font-semibold text-slate-900">{{ entry.action }}</span>
+                        by {{ entry.actorRole }}
+                        on {{ entry.at | date: 'medium' }}
+                        @if (entry.note) { &mdash; "{{ entry.note }}" }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              @if (detail.canReadAudit) {
+                <div class="mt-3 rounded-lg border border-slate-200 p-4">
+                  <h5 class="text-xs font-bold uppercase text-slate-500">System Audit Log</h5>
+                  @if (detail.auditLogs.length === 0) {
+                    <p class="mt-1 text-xs text-slate-500">No system audit log entries recorded.</p>
+                  } @else {
+                    <ul class="mt-2 space-y-1.5 text-xs text-slate-700">
+                      @for (log of detail.auditLogs; track log._id) {
+                        <li>
+                          <span class="font-semibold text-slate-900">{{ log.action }}</span>
+                          ({{ log.actorRole }} &bull; {{ log.status }})
+                          on {{ log.createdAt | date: 'medium' }}
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
+            </section>
+          </div>
+          }
+        }
+      </div>
+    </div>
+  }
+</div>

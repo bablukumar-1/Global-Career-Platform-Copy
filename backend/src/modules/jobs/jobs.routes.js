@@ -1,0 +1,147 @@
+import { Router } from 'express';
+import { authenticate, optionalAuthenticate } from '../../middlewares/auth.middleware.js';
+import { authorizePermission, requireRole } from '../../middlewares/rbac.middleware.js';
+import { validateRequest } from '../../middlewares/validateRequest.js';
+import { ROLES } from '../rbac/rbac.constants.js';
+import {
+  applyInternalJobHandler,
+  archiveEmployerJobHandler,
+  createEmployerJobHandler,
+  getAdminJobDetailHandler,
+  getEmployerProfileHandler,
+  getPublicJobDetailHandler,
+  getRecommendedJobsHandler,
+  getSeekerProfileHandler,
+  listAdminJobsHandler,
+  listEmployerJobsHandler,
+  listMyApplicationsHandler,
+  listPublicJobsHandler,
+  recordJobApplyClickHandler,
+  transitionAdminJobHandler,
+  updateEmployerJobHandler,
+  upsertEmployerProfileHandler,
+  upsertSeekerProfileHandler
+} from './jobs.controller.js';
+import {
+  adminJobTransitionSchema,
+  createEmployerJobSchema,
+  internalApplySchema,
+  jobIdParamSchema,
+  jobSlugParamSchema,
+  listAdminJobsQuerySchema,
+  listPublicJobsQuerySchema,
+  myApplicationsQuerySchema,
+  recommendedJobsQuerySchema,
+  updateEmployerJobSchema,
+  upsertEmployerProfileSchema,
+  upsertSeekerProfileSchema
+} from './jobs.validation.js';
+
+const router = Router();
+
+// Public Private Jobs endpoints
+router.get('/', validateRequest({ query: listPublicJobsQuerySchema }), listPublicJobsHandler);
+router.get('/detail/:slug', validateRequest({ params: jobSlugParamSchema }), getPublicJobDetailHandler);
+router.post(
+  '/detail/:slug/apply-click',
+  optionalAuthenticate,
+  validateRequest({ params: jobSlugParamSchema }),
+  recordJobApplyClickHandler
+);
+router.post(
+  '/detail/:slug/apply',
+  authenticate,
+  validateRequest({ params: jobSlugParamSchema, body: internalApplySchema }),
+  applyInternalJobHandler
+);
+
+// Job Seeker Recommendations, Preferences & Applications (authenticated)
+router.get(
+  '/recommended',
+  authenticate,
+  validateRequest({ query: recommendedJobsQuerySchema }),
+  getRecommendedJobsHandler
+);
+router.get('/seeker/profile', authenticate, getSeekerProfileHandler);
+router.put(
+  '/seeker/profile',
+  authenticate,
+  validateRequest({ body: upsertSeekerProfileSchema }),
+  upsertSeekerProfileHandler
+);
+router.get(
+  '/applications/mine',
+  authenticate,
+  validateRequest({ query: myApplicationsQuerySchema }),
+  listMyApplicationsHandler
+);
+
+// Employer Workspace endpoints (strictly EMPLOYER role)
+router.get('/employer/profile', authenticate, requireRole([ROLES.EMPLOYER]), getEmployerProfileHandler);
+router.put(
+  '/employer/profile',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ body: upsertEmployerProfileSchema }),
+  upsertEmployerProfileHandler
+);
+router.get('/employer/mine', authenticate, requireRole([ROLES.EMPLOYER]), listEmployerJobsHandler);
+router.post(
+  '/employer/mine',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ body: createEmployerJobSchema }),
+  createEmployerJobHandler
+);
+router.patch(
+  '/employer/mine/:id',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ params: jobIdParamSchema, body: updateEmployerJobSchema }),
+  updateEmployerJobHandler
+);
+router.post(
+  '/employer/mine/:id/archive',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ params: jobIdParamSchema }),
+  archiveEmployerJobHandler
+);
+
+// Owner / Admin Management endpoints
+router.get(
+  '/admin/list',
+  authenticate,
+  authorizePermission('jobs:read', { portal: 'PRIVATE' }),
+  validateRequest({ query: listAdminJobsQuerySchema }),
+  listAdminJobsHandler
+);
+
+router.get(
+  '/admin/:id',
+  authenticate,
+  authorizePermission('jobs:read', { portal: 'PRIVATE' }),
+  validateRequest({ params: jobIdParamSchema }),
+  getAdminJobDetailHandler
+);
+
+router.post(
+  '/admin/:id/status',
+  authenticate,
+  authorizePermission('jobs:read', { portal: 'PRIVATE' }),
+  validateRequest({ params: jobIdParamSchema, body: adminJobTransitionSchema }),
+  (req, res, next) => {
+    const action = req.body.action;
+    if (action === 'APPROVE' || action === 'REJECT' || action === 'VERIFY_SOURCE') {
+      return authorizePermission('jobs:moderate', { portal: 'PRIVATE' })(req, res, next);
+    }
+    if (action === 'ARCHIVE') {
+      return authorizePermission('jobs:delete', { portal: 'PRIVATE' })(req, res, next);
+    }
+    // PUBLISH / UNPUBLISH checked inside service (OWNER only)
+    return next();
+  },
+  transitionAdminJobHandler
+);
+
+export default router;

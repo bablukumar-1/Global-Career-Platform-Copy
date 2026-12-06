@@ -68,6 +68,11 @@ export class AdminLayoutComponent {
       route: '/admin/gov/notifications',
       visible: () => this.authService.hasPermission('gov:read')
     },
+    {
+      label: 'Private Jobs',
+      route: '/admin/private-jobs',
+      visible: () => this.authService.hasPermission('jobs:read')
+    },
     { label: 'Admin Management', route: '/admin/admins', visible: () => this.authService.isOwner() },
     { label: 'Audit Logs', route: '/admin/audit-logs', visible: () => this.authService.isOwner() },
     {
