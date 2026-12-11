@@ -1,0 +1,280 @@
+<section class="space-y-6">
+  <div class="border-b border-slate-200 pb-4">
+    <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Governance &amp; Curation</p>
+    <h1 class="mt-1 text-2xl font-bold text-slate-900">Alerts Console</h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Create, edit, pin, and deactivate alerts referencing published Government Posts and Private Jobs.
+    </p>
+  </div>
+
+  @if (notice()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ notice() }}
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (canWrite()) {
+    <form
+      [formGroup]="createForm"
+      (ngSubmit)="submitCreate()"
+      class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
+      <h2 class="text-base font-semibold text-slate-900">Create Curated Alert</h2>
+      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label for="create-target-type" class="block text-xs font-semibold text-slate-700">
+            Target Portal
+          </label>
+          <select
+            id="create-target-type"
+            formControlName="targetType"
+            (change)="loadTargets()"
+            class="input-field mt-1"
+          >
+            <option value="GOV_POST">Government Post</option>
+            <option value="JOB">Private Job</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="create-target-id" class="block text-xs font-semibold text-slate-700">
+            Published Listing
+          </label>
+          <select id="create-target-id" formControlName="targetId" class="input-field mt-1">
+            @if (lookupTargets().length === 0) {
+              <option value="">No published listings available in scope</option>
+            }
+            @for (t of lookupTargets(); track t.targetId) {
+              <option [value]="t.targetId">{{ t.title }} ({{ t.countryCode }} · {{ t.organization }})</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="create-title" class="block text-xs font-semibold text-slate-700">
+            Custom Alert Title (optional)
+          </label>
+          <input
+            id="create-title"
+            type="text"
+            formControlName="title"
+            class="input-field mt-1"
+            placeholder="Defaults to listing title"
+          />
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+          <input type="checkbox" formControlName="isActive" class="h-4 w-4 rounded border-slate-300 text-indigo-600" />
+          Active immediately
+        </label>
+        <button type="submit" [disabled]="saving() || createForm.invalid" class="btn-primary text-xs">
+          {{ saving() ? 'Creating...' : 'Create Alert' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (editingAlert(); as editing) {
+    <form
+      [formGroup]="editForm"
+      (ngSubmit)="submitEdit()"
+      class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-sm"
+    >
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-900">Edit Alert</h2>
+        <button type="button" (click)="cancelEdit()" class="text-xs font-semibold text-slate-600 hover:underline">
+          Cancel
+        </button>
+      </div>
+      <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label for="edit-title" class="block text-xs font-semibold text-slate-700">Alert Title</label>
+          <input id="edit-title" type="text" formControlName="title" class="input-field mt-1" />
+        </div>
+        <div class="flex items-end">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+            <input type="checkbox" formControlName="isActive" class="h-4 w-4 rounded border-slate-300 text-indigo-600" />
+            Active
+          </label>
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" (click)="cancelEdit()" class="btn-secondary text-xs">Cancel</button>
+        <button type="submit" [disabled]="saving() || editForm.invalid" class="btn-primary text-xs">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (canRead()) {
+    <div class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+      <div>
+        <label for="admin-alert-q" class="block text-xs font-semibold uppercase text-slate-500">Search</label>
+        <input
+          id="admin-alert-q"
+          type="search"
+          class="input-field mt-1"
+          [ngModel]="filterQ()"
+          (ngModelChange)="filterQ.set($event); loadAlerts(1)"
+          placeholder="Alert title..."
+        />
+      </div>
+
+      <div>
+        <label for="admin-alert-portal" class="block text-xs font-semibold uppercase text-slate-500">Portal</label>
+        <select
+          id="admin-alert-portal"
+          class="input-field mt-1"
+          [ngModel]="filterPortal()"
+          (ngModelChange)="filterPortal.set($event); loadAlerts(1)"
+        >
+          <option value="">All Portals</option>
+          <option value="GOV">GOV</option>
+          <option value="PRIVATE">PRIVATE</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="admin-alert-country" class="block text-xs font-semibold uppercase text-slate-500">Country</label>
+        <select
+          id="admin-alert-country"
+          class="input-field mt-1"
+          [ngModel]="filterCountry()"
+          (ngModelChange)="filterCountry.set($event); loadAlerts(1)"
+        >
+          <option value="">All Countries</option>
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.code }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="admin-alert-pinned" class="block text-xs font-semibold uppercase text-slate-500">Pinned</label>
+        <select
+          id="admin-alert-pinned"
+          class="input-field mt-1"
+          [ngModel]="filterPinned()"
+          (ngModelChange)="filterPinned.set($event); loadAlerts(1)"
+        >
+          <option value="">All</option>
+          <option value="true">Pinned Only</option>
+          <option value="false">Unpinned Only</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="admin-alert-active" class="block text-xs font-semibold uppercase text-slate-500">Status</label>
+        <select
+          id="admin-alert-active"
+          class="input-field mt-1"
+          [ngModel]="filterActive()"
+          (ngModelChange)="filterActive.set($event); loadAlerts(1)"
+        >
+          <option value="">All</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-loading-state message="Loading curated alerts..." />
+    } @else if (items().length === 0) {
+      <app-empty-state
+        title="No curated alerts found"
+        message="Create an alert from any published listing to feature or pin it in the Alerts Hub."
+      />
+    } @else {
+      <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+          <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <tr>
+              <th scope="col" class="px-4 py-3">Alert</th>
+              <th scope="col" class="px-4 py-3">Portal / Country</th>
+              <th scope="col" class="px-4 py-3">State</th>
+              <th scope="col" class="px-4 py-3">Created</th>
+              <th scope="col" class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            @for (alert of items(); track alert._id) {
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3">
+                  <p class="font-medium text-slate-900">{{ alert.title }}</p>
+                  <p class="text-xs text-slate-500">{{ alert.postType }}</p>
+                </td>
+                <td class="px-4 py-3 text-xs font-semibold text-slate-700">
+                  {{ alert.portalCode }} · {{ alert.countryCode }}
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                      [ngClass]="alert.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                    >
+                      {{ alert.isActive ? 'Active' : 'Inactive' }}
+                    </span>
+                    @if (alert.isPinned) {
+                      <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                        Pinned
+                      </span>
+                    }
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-600">
+                  {{ alert.createdAt | date: 'mediumDate' }}
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <div class="inline-flex flex-wrap justify-end gap-2">
+                    @if (canWrite()) {
+                      <button
+                        type="button"
+                        (click)="startEdit(alert)"
+                        class="text-xs font-semibold text-indigo-600 hover:underline"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        (click)="toggleStatus(alert)"
+                        class="text-xs font-semibold text-slate-700 hover:underline"
+                      >
+                        {{ alert.isActive ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    }
+                    @if (canPin()) {
+                      <button
+                        type="button"
+                        (click)="togglePin(alert)"
+                        class="text-xs font-semibold text-amber-700 hover:underline"
+                      >
+                        {{ alert.isPinned ? 'Unpin' : 'Pin' }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <app-pagination
+        class="block"
+        [currentPage]="meta().page"
+        [totalPages]="meta().totalPages"
+        (pageChange)="loadAlerts($event)"
+      />
+    }
+  }
+</section>

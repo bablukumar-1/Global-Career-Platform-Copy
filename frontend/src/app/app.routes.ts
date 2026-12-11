@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
+import { portalEnabledGuard } from './core/guards/portal.guard';
 import { HomeComponent } from './features/home/home.component';
 
 const loadPortalFoundation = () =>
@@ -15,11 +16,13 @@ export const routes: Routes = [
   },
   {
     path: 'gov',
+    canActivate: [portalEnabledGuard('GOV')],
     loadChildren: () => import('./features/gov/gov.routes').then((m) => m.GOV_ROUTES),
     title: 'Government Jobs & Information — Global Career Platform'
   },
   {
     path: 'jobs',
+    canActivate: [portalEnabledGuard('PRIVATE')],
     loadChildren: () => import('./features/jobs/jobs.routes').then((m) => m.JOBS_ROUTES),
     title: 'Global Private Jobs — Global Career Platform'
   },
@@ -31,7 +34,17 @@ export const routes: Routes = [
     title: 'Employer Jobs Workspace — Global Career Platform'
   },
   {
+    path: 'employer/applicants',
+    loadComponent: () =>
+      import('./features/employer/applicants/employer-applicants.component').then(
+        (m) => m.EmployerApplicantsComponent
+      ),
+    canActivate: [authGuard, roleGuard(['EMPLOYER'])],
+    title: 'Employer Applicant Review — Global Career Platform'
+  },
+  {
     path: 'freelance',
+    canActivate: [portalEnabledGuard('FREELANCE')],
     loadComponent: loadPortalFoundation,
     data: {
       heading: 'Freelancing Marketplace',
@@ -41,6 +54,7 @@ export const routes: Routes = [
   },
   {
     path: 'tools',
+    canActivate: [portalEnabledGuard('TOOLS')],
     loadComponent: loadPortalFoundation,
     data: {
       heading: 'Career Tools',
@@ -51,6 +65,7 @@ export const routes: Routes = [
   },
   {
     path: 'blog',
+    canActivate: [portalEnabledGuard('BLOG')],
     loadComponent: loadPortalFoundation,
     data: {
       heading: 'Career Blog & Guides',
@@ -59,21 +74,23 @@ export const routes: Routes = [
     title: 'Career Blog — Global Career Platform'
   },
   {
+    path: 'portal-unavailable/:code',
+    loadComponent: () =>
+      import('./features/portal-unavailable/portal-unavailable.component').then(
+        (m) => m.PortalUnavailableComponent
+      ),
+    title: 'Portal Unavailable — Global Career Platform'
+  },
+  {
     path: 'search',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Global Search',
-      subtitle: 'Unified cross-portal search across jobs, government posts, projects, and articles.'
-    },
+    loadComponent: () =>
+      import('./features/search/global-search.component').then((m) => m.GlobalSearchComponent),
     title: 'Search — Global Career Platform'
   },
   {
     path: 'alerts',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Official Job Alerts',
-      subtitle: 'Owner-verified alerts referencing canonical listings.'
-    },
+    loadComponent: () =>
+      import('./features/alerts/alerts-hub.component').then((m) => m.AlertsHubComponent),
     title: 'Job Alerts — Global Career Platform'
   },
   {
@@ -181,6 +198,15 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard],
     title: 'My Applications — Global Career Platform'
+  },
+  {
+    path: 'dashboard/saved-items',
+    loadComponent: () =>
+      import('./features/dashboard/saved-items/dashboard-saved-items.component').then(
+        (m) => m.DashboardSavedItemsComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Saved Items — Global Career Platform'
   },
   {
     path: 'admin',

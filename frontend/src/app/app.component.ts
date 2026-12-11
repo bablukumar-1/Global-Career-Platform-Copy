@@ -23,6 +23,7 @@ export class AppComponent implements OnInit {
   readonly tickerError = signal<boolean>(false);
 
   ngOnInit(): void {
+    this.siteContext.fetchPortalStatuses().subscribe();
     this.alertService.getTicker(15).subscribe({
       next: (items) => {
         this.tickerAlerts.set(

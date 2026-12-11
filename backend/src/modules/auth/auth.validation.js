@@ -16,7 +16,14 @@ export const registerSchema = z.object({
   role: z.enum(/** @type {[string, ...string[]]} */ ([...PUBLIC_REGISTER_ROLES]), {
     error: `Role must be one of: ${PUBLIC_REGISTER_ROLES.join(', ')}`
   }),
-  phone: z.string().trim().max(30).optional()
+  phone: z.string().trim().max(30).optional(),
+  countryCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'Country code must be 2 uppercase letters')
+    .nullable()
+    .optional()
 });
 
 export const loginSchema = z.object({

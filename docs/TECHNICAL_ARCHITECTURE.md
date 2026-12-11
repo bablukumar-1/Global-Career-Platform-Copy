@@ -95,3 +95,12 @@ Shared infrastructure lives in:
   - Expiring stale job alerts and jobs
   - Archiving old records
 - **File Uploads (Resumes, Official PDFs):** Abstracted behind a storage adapter interface. Initial ₹0 mode stores validated files on local disk (outside web root) or links to official external government PDFs; cloud object storage can be plugged in later without changing callers.
+
+
+---
+
+## Phase 3 Implemented Modules Sync
+
+- **Backend Modules (`backend/src/modules/`):** `auth`, `users` (`me`, `adminUsers`), `owner` (`owner`, `ownerOverview`), `portals`, `gov`, `jobs` (including `employer/applicants` and `INTERNAL`/`EXTERNAL` application flows), `alerts` (ticker, preferences, `/hub`, `/admin*`), `saved-items`, `search`, `locations`, `taxonomy`, `audit`, `rbac`.
+- **Frontend Feature Modules (`frontend/src/app/features/`):** `home`, `auth`, `gov`, `jobs`, `employer` (`employer-jobs`, `applicants`), `dashboard` (`alerts`, `applications`, `saved-items`), `search`, `alerts`, `portal-unavailable`, `admin` (`overview`, `users`, `admins`, `portals`, `alerts`, `gov`, `jobs`, `locations`, `taxonomy`, `audit-logs`, `settings`).
+- **Component & Code Standards Verified:** All Angular components use separate `.ts`, `.html`, and `.css` files; all backend modules use JavaScript ESM with JSDoc and Zod validation under `/api/v1/`.

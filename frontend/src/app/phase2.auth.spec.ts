@@ -78,6 +78,7 @@ describe('Phase 2 Frontend Auth Suite', () => {
       fullName: 'Test User',
       email: 'tester@example.com',
       role: 'CANDIDATE',
+      countryCode: '',
       password: 'weak'
     });
     expect(component.form.controls.password.invalid).toBeTrue();

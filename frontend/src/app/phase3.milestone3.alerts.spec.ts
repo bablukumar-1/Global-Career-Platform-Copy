@@ -25,6 +25,10 @@ describe('Phase 3 Milestone 3 Ticker & Alert Preferences', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
+    httpMock.expectOne('/api/v1/portals/status').flush({
+      success: true,
+      data: { portals: {} }
+    });
     const req = httpMock.expectOne('/api/v1/alerts/ticker?limit=15');
     req.flush({
       success: true,
@@ -77,6 +81,10 @@ describe('Phase 3 Milestone 3 Ticker & Alert Preferences', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
+    httpMock.expectOne('/api/v1/portals/status').flush({
+      success: true,
+      data: { portals: {} }
+    });
     const req = httpMock.expectOne('/api/v1/alerts/ticker?limit=15');
     req.flush({}, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();

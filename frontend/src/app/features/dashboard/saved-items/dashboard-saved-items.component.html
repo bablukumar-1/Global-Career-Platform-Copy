@@ -1,0 +1,129 @@
+<section class="container-page py-8 sm:py-10">
+  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Personal Workspace</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Saved Items</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Access your bookmarked private jobs and official government updates.
+      </p>
+    </div>
+    <a routerLink="/dashboard" class="btn-secondary text-xs">Back to Dashboard</a>
+  </div>
+
+  <div class="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Filter saved items">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="selectedFilter() === ''"
+      (click)="setFilter('')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        selectedFilter() === ''
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      All Saved Items
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="selectedFilter() === 'JOB'"
+      (click)="setFilter('JOB')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        selectedFilter() === 'JOB'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      Private Jobs
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="selectedFilter() === 'GOV_POST'"
+      (click)="setFilter('GOV_POST')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        selectedFilter() === 'GOV_POST'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      Government Posts
+    </button>
+  </div>
+
+  @if (disabledPortals().length > 0) {
+    <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      Some saved items are temporarily hidden because the following portal(s) are currently disabled:
+      {{ disabledPortals().join(', ') }}. Your saved records are preserved and will reappear automatically when re-enabled.
+    </div>
+  }
+
+  @if (notice()) {
+    <div role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ notice() }}
+    </div>
+  }
+
+  <div class="mt-6">
+    @if (loading()) {
+      <app-loading-state message="Loading your saved items..." />
+    } @else if (errorMessage()) {
+      <app-error-state [message]="errorMessage()!" (retry)="loadSavedItems(meta().page)" />
+    } @else if (items().length === 0) {
+      <app-empty-state
+        title="No saved items yet"
+        message="Bookmark private jobs or official government posts to track them here."
+      />
+    } @else {
+      <div class="space-y-3">
+        @for (record of items(); track record._id) {
+          <article class="surface-card flex flex-wrap items-center justify-between gap-4 p-5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge-primary">{{ getTypeLabel(record) }}</span>
+                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-600">
+                  {{ record.listing.countryCode }}
+                </span>
+                <span class="text-xs text-slate-500">
+                  Saved {{ record.savedAt | date: 'mediumDate' }}
+                </span>
+              </div>
+              <h2 class="mt-2 text-base font-bold text-slate-900">
+                <a [routerLink]="getListingRoute(record)" class="hover:text-indigo-700">
+                  {{ record.listing.title }}
+                </a>
+              </h2>
+              <p class="mt-0.5 text-sm text-slate-600">
+                {{ record.listing.companyName || record.listing.departmentName }}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <a [routerLink]="getListingRoute(record)" class="btn-secondary text-xs">
+                View Listing &rarr;
+              </a>
+              <button
+                type="button"
+                (click)="removeItem(record)"
+                class="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                Remove
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+
+      <app-pagination
+        class="mt-6 block"
+        [currentPage]="meta().page"
+        [totalPages]="meta().totalPages"
+        (pageChange)="loadSavedItems($event)"
+      />
+    }
+  </div>
+</section>

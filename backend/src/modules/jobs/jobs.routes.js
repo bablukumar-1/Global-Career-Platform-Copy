@@ -2,36 +2,43 @@ import { Router } from 'express';
 import { authenticate, optionalAuthenticate } from '../../middlewares/auth.middleware.js';
 import { authorizePermission, requireRole } from '../../middlewares/rbac.middleware.js';
 import { validateRequest } from '../../middlewares/validateRequest.js';
+import { requirePortalEnabled } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 import {
   applyInternalJobHandler,
   archiveEmployerJobHandler,
   createEmployerJobHandler,
   getAdminJobDetailHandler,
+  getEmployerApplicantDetailHandler,
   getEmployerProfileHandler,
   getPublicJobDetailHandler,
   getRecommendedJobsHandler,
   getSeekerProfileHandler,
   listAdminJobsHandler,
+  listEmployerApplicantsHandler,
   listEmployerJobsHandler,
   listMyApplicationsHandler,
   listPublicJobsHandler,
   recordJobApplyClickHandler,
   transitionAdminJobHandler,
+  updateEmployerApplicantStatusHandler,
   updateEmployerJobHandler,
   upsertEmployerProfileHandler,
   upsertSeekerProfileHandler
 } from './jobs.controller.js';
 import {
   adminJobTransitionSchema,
+  applicationIdParamSchema,
   createEmployerJobSchema,
   internalApplySchema,
   jobIdParamSchema,
   jobSlugParamSchema,
   listAdminJobsQuerySchema,
+  listEmployerApplicantsQuerySchema,
   listPublicJobsQuerySchema,
   myApplicationsQuerySchema,
   recommendedJobsQuerySchema,
+  updateApplicationStatusSchema,
   updateEmployerJobSchema,
   upsertEmployerProfileSchema,
   upsertSeekerProfileSchema
@@ -40,16 +47,28 @@ import {
 const router = Router();
 
 // Public Private Jobs endpoints
-router.get('/', validateRequest({ query: listPublicJobsQuerySchema }), listPublicJobsHandler);
-router.get('/detail/:slug', validateRequest({ params: jobSlugParamSchema }), getPublicJobDetailHandler);
+router.get(
+  '/',
+  requirePortalEnabled('PRIVATE'),
+  validateRequest({ query: listPublicJobsQuerySchema }),
+  listPublicJobsHandler
+);
+router.get(
+  '/detail/:slug',
+  requirePortalEnabled('PRIVATE'),
+  validateRequest({ params: jobSlugParamSchema }),
+  getPublicJobDetailHandler
+);
 router.post(
   '/detail/:slug/apply-click',
+  requirePortalEnabled('PRIVATE'),
   optionalAuthenticate,
   validateRequest({ params: jobSlugParamSchema }),
   recordJobApplyClickHandler
 );
 router.post(
   '/detail/:slug/apply',
+  requirePortalEnabled('PRIVATE'),
   authenticate,
   validateRequest({ params: jobSlugParamSchema, body: internalApplySchema }),
   applyInternalJobHandler
@@ -58,6 +77,7 @@ router.post(
 // Job Seeker Recommendations, Preferences & Applications (authenticated)
 router.get(
   '/recommended',
+  requirePortalEnabled('PRIVATE'),
   authenticate,
   validateRequest({ query: recommendedJobsQuerySchema }),
   getRecommendedJobsHandler
@@ -106,6 +126,28 @@ router.post(
   requireRole([ROLES.EMPLOYER]),
   validateRequest({ params: jobIdParamSchema }),
   archiveEmployerJobHandler
+);
+
+router.get(
+  '/employer/applicants',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ query: listEmployerApplicantsQuerySchema }),
+  listEmployerApplicantsHandler
+);
+router.get(
+  '/employer/applicants/:applicationId',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ params: applicationIdParamSchema }),
+  getEmployerApplicantDetailHandler
+);
+router.patch(
+  '/employer/applicants/:applicationId/status',
+  authenticate,
+  requireRole([ROLES.EMPLOYER]),
+  validateRequest({ params: applicationIdParamSchema, body: updateApplicationStatusSchema }),
+  updateEmployerApplicantStatusHandler
 );
 
 // Owner / Admin Management endpoints

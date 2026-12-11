@@ -1,6 +1,7 @@
 # Global Career Platform (GLJobFinder)
 
-> **Current Status:** Phase 0 — Project Planning & Documentation (Complete; awaiting Owner approval for Phase 1)
+> **Current Status:** Phase 3 Complete (Auth/RBAC, Global Locations, Government Portal, Private Jobs + Employer Applicant Review, Saved Items, Global Search, Alerts Hub & Admin Console, Owner User/Permission/Overview/Portal Management)
+> **Next Phase:** Phase 4 — Freelancing Marketplace (Not Started; awaiting Owner approval)
 > **Initial Budget:** ₹0 (Zero-cost architecture; no paid services, subscriptions, APIs, or hosting)
 
 ## Overview
@@ -51,6 +52,11 @@ It unifies **five major portals** under a single modular monolith architecture:
 | [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) | Phased execution plan (Phase 0 through Production Hardening) |
 | [docs/OPEN_DECISIONS.md](docs/OPEN_DECISIONS.md) | Unresolved product, legal, and technical decisions requiring Owner sign-off |
 
-## Phase Gate Policy
+## Phase Gate & Listing Integrity Policy
 
-No application code, dependencies, or infrastructure may be created until the Owner explicitly approves **Phase 1** in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
+- Work on **Phase 4** (Freelancing Marketplace) and later phases must not begin without explicit Owner approval.
+- **Minimum Published Listing Requirement:**
+  - Government Jobs: minimum **10** genuine, officially verified and published job posts.
+  - Private Jobs: minimum **10** genuine, employer-provided, approved and published job posts.
+  - Draft, rejected, expired, and unpublished records do not count; listings must never be fabricated or bypass verification/moderation. If fewer than 10 eligible listings exist, the platform displays the actual count.
+- **Rating & Review System:** Planned for a future phase; **not implemented** in Phase 3.

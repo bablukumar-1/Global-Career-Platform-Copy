@@ -51,7 +51,7 @@ export class JobsLandingComponent implements OnInit {
 
   readonly filterForm = this.fb.nonNullable.group({
     q: [''],
-    countryCode: [this.siteContext.selectedCountryCode()],
+    countryCode: [''],
     locationId: [''],
     categoryId: [''],
     skillId: [''],
@@ -162,31 +162,47 @@ export class JobsLandingComponent implements OnInit {
         ? `Remote (${job.countryCode})`
         : job.locationIds?.map((l) => l.name).join(', ') || job.countryCode;
 
-    const tags = [
-      job.employmentType.replace('_', ' '),
-      job.workMode,
-      `${job.experienceMinYears}${job.experienceMaxYears ? '-' + job.experienceMaxYears : '+'} yrs`
-    ];
-    if (job.salaryMin !== null) {
-      tags.push(
-        `${job.salaryCurrency || ''} ${job.salaryMin}${job.salaryMax ? '-' + job.salaryMax : '+'}`.trim()
-      );
-    }
+    const salaryLabel =
+      job.salaryMin !== null && job.salaryMin !== undefined
+        ? `${job.salaryCurrency || ''} ${job.salaryMin}${job.salaryMax ? '-' + job.salaryMax : '+'}`.trim()
+        : undefined;
+
+    const workModeMap: Record<string, string> = {
+      REMOTE: 'Remote',
+      HYBRID: 'Hybrid',
+      ONSITE: 'On-site'
+    };
+    const employmentTypeMap: Record<string, string> = {
+      FULL_TIME: 'Full-time',
+      PART_TIME: 'Part-time',
+      CONTRACT: 'Contract',
+      INTERNSHIP: 'Internship'
+    };
 
     return {
+      itemType: 'JOB',
+      itemId: job._id,
       title: job.title,
       organization: job.companyName,
+      companyLogoUrl:
+        typeof job.employerId === 'object' && job.employerId !== null
+          ? (job.employerId.logoUrl ?? null)
+          : null,
       portalLabel: 'Private Jobs',
       countryCode: job.countryCode,
       locationLabel: loc,
-      dateLabel: job.publishedAt
-        ? `Published ${new Date(job.publishedAt).toLocaleDateString()}`
+      publishedLabel: job.publishedAt
+        ? `Posted ${new Date(job.publishedAt).toLocaleDateString()}`
         : undefined,
+      employmentTypeLabel: employmentTypeMap[job.employmentType] || job.employmentType.replace('_', ' '),
+      workModeLabel: workModeMap[job.workMode] || job.workMode,
+      experienceLabel: `${job.experienceMinYears}${job.experienceMaxYears ? '-' + job.experienceMaxYears : '+'} yrs exp`,
+      salaryLabel,
+      skills: job.skillIds?.map((s) => s.name) || [],
       verified: job.verificationStatus === 'VERIFIED',
       verifiedAt: null,
-      tags,
       route: `/jobs/detail/${job.slug}`,
-      actionLabel: 'View job details'
+      actionLabel: 'View Details / Apply'
     };
   }
 }

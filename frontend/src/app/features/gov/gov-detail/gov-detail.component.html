@@ -34,6 +34,14 @@
         </div>
 
         <div class="flex flex-wrap gap-3">
+          <button
+            type="button"
+            (click)="onToggleSave(item._id)"
+            [disabled]="saveBusy()"
+            class="btn-secondary"
+          >
+            {{ isSaved(item._id) ? 'Saved' : 'Save Post' }}
+          </button>
           @if (item.officialNotificationUrl) {
             <a
               [href]="item.officialNotificationUrl"
@@ -56,6 +64,17 @@
           }
         </div>
       </div>
+
+      @if (saveGuestPrompt()) {
+        <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          Please <a routerLink="/auth/login" class="font-semibold text-indigo-700 underline">sign in</a> to save this government post.
+        </div>
+      }
+      @if (saveMessage()) {
+        <div role="status" class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+          {{ saveMessage() }}
+        </div>
+      }
 
       <!-- Structured Details Grid -->
       <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

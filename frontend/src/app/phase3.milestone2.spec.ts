@@ -91,6 +91,9 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
     authService.setSession('t1', ownerUser);
     const ownerFixture = TestBed.createComponent(AdminLayoutComponent);
     ownerFixture.detectChanges();
+    httpMock
+      .expectOne('/api/v1/owner/notifications/unread-count')
+      .flush({ success: true, data: { unreadCount: 0 } });
     const ownerNav = ownerFixture.componentInstance.visibleNavItems().map((n) => n.label);
     expect(ownerNav).toEqual([
       'Overview',
@@ -104,11 +107,14 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
       'Exam Calendar',
       'Notifications',
       'Private Jobs',
+      'Alerts Console',
       'Admin Management',
+      'User Management',
       'Audit Logs',
       'Locations',
       'Categories',
       'Skills',
+      'Portal Management',
       'Platform Settings'
     ]);
 

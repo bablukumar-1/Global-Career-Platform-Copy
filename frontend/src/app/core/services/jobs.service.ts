@@ -78,10 +78,56 @@ export interface RecommendedJobItem {
   matchReasons: string[];
 }
 
+export type JobApplicationReviewStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'SHORTLISTED'
+  | 'REJECTED'
+  | 'HIRED';
+
+export interface EmployerApplicantRecord {
+  _id: string;
+  applyMode: 'INTERNAL';
+  status: JobApplicationReviewStatus;
+  coverNote: string | null;
+  employerNote: string | null;
+  appliedAt: string;
+  lastActionAt: string;
+  reviewedAt: string | null;
+  statusHistory?: Array<{
+    status: string;
+    actorRole: string;
+    note?: string;
+    at: string;
+  }>;
+  __v: number;
+  jobId: {
+    _id: string;
+    title: string;
+    slug: string;
+    countryCode: string;
+    employmentType: JobEmploymentType;
+    workMode: JobWorkMode;
+  } | null;
+  userId: {
+    _id: string;
+    fullName: string;
+    email: string;
+    countryCode?: string | null;
+    isEmailVerified: boolean;
+  } | null;
+  candidateProfile: {
+    qualifications: string | null;
+    experienceYears: number | null;
+    preferredCountries: string[];
+    skillIds: Array<{ _id: string; name: string }>;
+  } | null;
+}
+
 export interface JobApplicationRecord {
   _id: string;
   applyMode: 'EXTERNAL' | 'INTERNAL';
-  status: 'SUBMITTED' | 'APPLICATION_LINK_OPENED' | 'WITHDRAWN';
+  status: JobApplicationReviewStatus | 'APPLICATION_LINK_OPENED' | 'WITHDRAWN';
   coverNote: string | null;
   appliedAt: string;
   lastActionAt: string;
@@ -144,6 +190,7 @@ export interface PrivateJobRecord {
   updatedAt?: string;
   auditHistory?: JobAuditHistoryEntry[];
   applyClickCount: number;
+  applicantCount?: number;
   __v: number;
 }
 
@@ -338,6 +385,50 @@ export class JobsService {
         {}
       )
       .pipe(map((res) => res.data.job));
+  }
+
+  listEmployerApplicants(options: {
+    jobId?: string;
+    status?: JobApplicationReviewStatus | '';
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: EmployerApplicantRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', options.page ?? 1)
+      .set('limit', options.limit ?? 20);
+    if (options.jobId) params = params.set('jobId', options.jobId);
+    if (options.status) params = params.set('status', options.status);
+
+    return this.http
+      .get<{ success: boolean; data: { items: EmployerApplicantRecord[] }; meta: PaginationMeta }>(
+        `${this.apiBaseUrl}/jobs/employer/applicants`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  getEmployerApplicantDetail(applicationId: string): Observable<EmployerApplicantRecord> {
+    return this.http
+      .get<{ success: boolean; data: { application: EmployerApplicantRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/applicants/${applicationId}`
+      )
+      .pipe(map((res) => res.data.application));
+  }
+
+  updateEmployerApplicantStatus(
+    applicationId: string,
+    payload: {
+      status: Exclude<JobApplicationReviewStatus, 'SUBMITTED'>;
+      employerNote?: string | null;
+      version?: number;
+    }
+  ): Observable<EmployerApplicantRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { application: EmployerApplicantRecord } }>(
+        `${this.apiBaseUrl}/jobs/employer/applicants/${applicationId}/status`,
+        payload
+      )
+      .pipe(map((res) => res.data.application));
   }
 
   listAdminJobs(options: {

@@ -1,0 +1,162 @@
+<section class="page-hero">
+  <div class="container-page">
+    <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Unified Discovery</p>
+    <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Global Search</h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Search published Government Posts and verified Private Jobs across countries.
+    </p>
+  </div>
+</section>
+
+<section class="container-page py-8">
+  <form
+    [formGroup]="filterForm"
+    (ngSubmit)="runSearch(1)"
+    class="surface-card grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4"
+  >
+    <div class="sm:col-span-2">
+      <label for="search-q" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Keyword
+      </label>
+      <input
+        id="search-q"
+        type="search"
+        formControlName="q"
+        class="input-field mt-1"
+        placeholder="Job title, department, company, or qualification..."
+      />
+    </div>
+
+    <div>
+      <label for="search-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Portal
+      </label>
+      <select
+        id="search-portal"
+        formControlName="portal"
+        (change)="onPortalChange()"
+        class="input-field mt-1"
+      >
+        <option value="">All Portals</option>
+        @if (siteContext.isPortalEnabled('GOV')) {
+          <option value="GOV">Government Portal</option>
+        }
+        @if (siteContext.isPortalEnabled('PRIVATE')) {
+          <option value="PRIVATE">Private Jobs</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="search-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Country
+      </label>
+      <select
+        id="search-country"
+        formControlName="countryCode"
+        (change)="onCountryChange()"
+        class="input-field mt-1"
+      >
+        <option value="">All Countries</option>
+        @for (country of siteContext.countries(); track country.code) {
+          <option [value]="country.code">{{ country.name }} ({{ country.code }})</option>
+        }
+      </select>
+    </div>
+
+    @if (locations().length > 0) {
+      <div>
+        <label for="search-location" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Location
+        </label>
+        <select id="search-location" formControlName="locationId" (change)="runSearch(1)" class="input-field mt-1">
+          <option value="">All Locations</option>
+          @for (loc of locations(); track loc._id) {
+            <option [value]="loc._id">{{ loc.name }} ({{ loc.levelKey }})</option>
+          }
+        </select>
+      </div>
+    }
+
+    @if (filterForm.controls.portal.value !== 'PRIVATE') {
+      <div>
+        <label for="search-post-type" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Gov Post Type
+        </label>
+        <select id="search-post-type" formControlName="postType" (change)="runSearch(1)" class="input-field mt-1">
+          <option value="">All Gov Types</option>
+          @for (sec of govSections; track sec.postType) {
+            <option [value]="sec.postType">{{ sec.label }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    @if (filterForm.controls.portal.value !== 'GOV') {
+      <div>
+        <label for="search-category" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Job Category
+        </label>
+        <select id="search-category" formControlName="categoryId" (change)="runSearch(1)" class="input-field mt-1">
+          <option value="">All Categories</option>
+          @for (cat of categories(); track cat._id) {
+            <option [value]="cat._id">{{ cat.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="search-work-mode" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Work Mode
+        </label>
+        <select id="search-work-mode" formControlName="workMode" (change)="runSearch(1)" class="input-field mt-1">
+          <option value="">Any Work Mode</option>
+          <option value="ONSITE">Onsite</option>
+          <option value="HYBRID">Hybrid</option>
+          <option value="REMOTE">Remote</option>
+        </select>
+      </div>
+    }
+
+    <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
+      <button type="submit" class="btn-primary">Search</button>
+      <button type="button" (click)="resetFilters()" class="btn-secondary">Reset</button>
+    </div>
+  </form>
+
+  @if (disabledPortals().length > 0) {
+    <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      Notice: The following portal(s) are currently disabled and excluded from search results:
+      {{ disabledPortals().join(', ') }}.
+    </div>
+  }
+
+  <div class="mt-6">
+    @if (loading()) {
+      <app-loading-state message="Searching published listings..." />
+    } @else if (errorMessage()) {
+      <app-error-state [message]="errorMessage()!" (retry)="runSearch(meta().page)" />
+    } @else if (cards().length === 0) {
+      <app-empty-state
+        title="No matching listings found"
+        message="Try broadening your keyword, country, or portal filters."
+      />
+    } @else {
+      <p class="mb-4 text-xs font-medium text-slate-600">
+        Showing {{ cards().length }} of {{ meta().total }} published result(s)
+      </p>
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        @for (card of cards(); track card.route) {
+          <app-listing-card [item]="card" />
+        }
+      </div>
+
+      <app-pagination
+        class="mt-6 block"
+        [currentPage]="meta().page"
+        [totalPages]="meta().totalPages"
+        (pageChange)="runSearch($event)"
+      />
+    }
+  </div>
+</section>

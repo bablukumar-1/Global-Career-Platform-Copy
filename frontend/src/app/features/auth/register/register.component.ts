@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PublicRegisterRole } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { SiteContextService } from '../../../core/services/site-context.service';
 
 @Component({
   selector: 'app-register',
@@ -16,6 +17,7 @@ export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  readonly siteContext = inject(SiteContextService);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -31,6 +33,7 @@ export class RegisterComponent {
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email]],
     role: ['CANDIDATE' as PublicRegisterRole, [Validators.required]],
+    countryCode: [''],
     password: [
       '',
       [
@@ -50,7 +53,16 @@ export class RegisterComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.authService.register(this.form.getRawValue()).subscribe({
+    const raw = this.form.getRawValue();
+    this.authService
+      .register({
+        fullName: raw.fullName,
+        email: raw.email,
+        role: raw.role,
+        password: raw.password,
+        countryCode: raw.countryCode ? raw.countryCode : null
+      })
+      .subscribe({
       next: () => {
         this.loading.set(false);
         void this.router.navigate(['/dashboard']);

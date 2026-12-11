@@ -1,0 +1,310 @@
+<section class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Owner Activity Alerts</p>
+      <h2 class="mt-1 text-2xl font-bold text-slate-900">Notification Center</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        Authoritative activity alerts for important Admin and Employer mutations sourced from immutable AuditLogs.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="markAllAsRead()"
+      [disabled]="counts().unread === 0 || markingAll()"
+      class="btn-primary text-xs"
+    >
+      {{ markingAll() ? 'Marking...' : 'Mark All as Read' }}
+    </button>
+  </div>
+
+  <!-- Summary Counts -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="kpi-card">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Alerts</p>
+      <p class="mt-1 text-2xl font-extrabold text-slate-900" data-testid="total-alerts-count">
+        {{ counts().total }}
+      </p>
+    </div>
+    <div class="kpi-card">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unread Alerts</p>
+      <p class="mt-1 text-2xl font-extrabold text-orange-600" data-testid="unread-alerts-count">
+        {{ counts().unread }}
+      </p>
+    </div>
+  </div>
+
+  <!-- Views (All / Unread) -->
+  <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Notification views">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="view() === 'all'"
+      (click)="setView('all')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        view() === 'all'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      All ({{ counts().total }})
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="view() === 'unread'"
+      (click)="setView('unread')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        view() === 'unread'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      Unread ({{ counts().unread }})
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <label for="notif-q" class="block text-xs font-semibold uppercase text-slate-500">Search</label>
+      <input
+        id="notif-q"
+        type="search"
+        class="input-field mt-1"
+        [ngModel]="q()"
+        (ngModelChange)="q.set($event); loadNotifications(1)"
+        placeholder="Actor, action, resource..."
+      />
+    </div>
+
+    <div>
+      <label for="notif-role" class="block text-xs font-semibold uppercase text-slate-500">Actor Role</label>
+      <select
+        id="notif-role"
+        class="input-field mt-1"
+        [ngModel]="actorRole()"
+        (ngModelChange)="actorRole.set($event); loadNotifications(1)"
+      >
+        <option value="">Admin &amp; Employer</option>
+        <option value="ADMIN">Admin</option>
+        <option value="EMPLOYER">Employer</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="notif-portal" class="block text-xs font-semibold uppercase text-slate-500">Portal</label>
+      <select
+        id="notif-portal"
+        class="input-field mt-1"
+        [ngModel]="portalCode()"
+        (ngModelChange)="portalCode.set($event); loadNotifications(1)"
+      >
+        <option value="">All Portals</option>
+        <option value="GOV">GOV</option>
+        <option value="PRIVATE">PRIVATE</option>
+        <option value="ALERTS">ALERTS</option>
+        <option value="USERS">USERS</option>
+        <option value="LOCATIONS">LOCATIONS</option>
+        <option value="TAXONOMY">TAXONOMY</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="notif-country" class="block text-xs font-semibold uppercase text-slate-500">Country</label>
+      <select
+        id="notif-country"
+        class="input-field mt-1"
+        [ngModel]="countryCode()"
+        (ngModelChange)="countryCode.set($event); loadNotifications(1)"
+      >
+        <option value="">All Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="notif-action" class="block text-xs font-semibold uppercase text-slate-500">Action</label>
+      <input
+        id="notif-action"
+        type="text"
+        class="input-field mt-1"
+        [ngModel]="actionFilter()"
+        (ngModelChange)="actionFilter.set($event); loadNotifications(1)"
+        placeholder="e.g. PRIVATE_JOB_CREATED"
+      />
+    </div>
+
+    <div>
+      <label for="notif-from" class="block text-xs font-semibold uppercase text-slate-500">From Date</label>
+      <input
+        id="notif-from"
+        type="date"
+        class="input-field mt-1"
+        [ngModel]="fromDate()"
+        (ngModelChange)="fromDate.set($event); loadNotifications(1)"
+      />
+    </div>
+
+    <div>
+      <label for="notif-to" class="block text-xs font-semibold uppercase text-slate-500">To Date</label>
+      <input
+        id="notif-to"
+        type="date"
+        class="input-field mt-1"
+        [ngModel]="toDate()"
+        (ngModelChange)="toDate.set($event); loadNotifications(1)"
+      />
+    </div>
+
+    <div class="flex items-end">
+      <button type="button" (click)="resetFilters()" class="btn-secondary text-xs">Reset Filters</button>
+    </div>
+  </div>
+
+  @if (notice()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ notice() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-state message="Loading Owner activity notifications..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadNotifications(meta().page)" />
+  } @else if (items().length === 0) {
+    <app-empty-state
+      title="No activity alerts found"
+      message="Eligible Admin and Employer mutations will appear here automatically."
+    />
+  } @else {
+    <div class="space-y-3">
+      @for (item of items(); track item._id) {
+        <article
+          class="surface-card flex flex-wrap items-center justify-between gap-4 p-4 transition-colors"
+          [ngClass]="!item.isRead ? 'border-indigo-300 bg-indigo-50/30' : ''"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              @if (!item.isRead) {
+                <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-800">
+                  Unread
+                </span>
+              } @else {
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  Read
+                </span>
+              }
+              <span class="badge-primary">{{ item.actorRole }}</span>
+              <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                {{ item.portalCode }}{{ item.countryCode ? ' · ' + item.countryCode : '' }}
+              </span>
+              <span class="text-xs text-slate-500">{{ item.occurredAt | date: 'medium' }}</span>
+            </div>
+
+            <p class="mt-2 text-sm font-bold text-slate-900">
+              {{ item.actorName }} &mdash; {{ item.action }}
+            </p>
+            <p class="mt-0.5 text-xs text-slate-600">
+              {{ item.resourceType }}{{ item.resourceTitle ? ': ' + item.resourceTitle : '' }}{{ item.reason ? ' · Reason: ' + item.reason : '' }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" (click)="openDetail(item)" class="btn-secondary text-xs">
+              Details
+            </button>
+            @if (item.targetRoute) {
+              <a [routerLink]="item.targetRoute" class="btn-secondary text-xs">
+                Open Record &rarr;
+              </a>
+            }
+            @if (!item.isRead) {
+              <button type="button" (click)="markAsRead(item)" class="btn-primary text-xs">
+                Mark as Read
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    <app-pagination
+      class="block"
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadNotifications($event)"
+    />
+  }
+
+  @if (selectedNotification(); as detail) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notif-detail-title"
+    >
+      <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+              {{ detail.actorRole }} · {{ detail.portalCode }}{{ detail.countryCode ? ' · ' + detail.countryCode : '' }}
+            </p>
+            <h3 id="notif-detail-title" class="mt-1 text-lg font-bold text-slate-900">
+              {{ detail.action }}
+            </h3>
+            <p class="text-xs text-slate-600">
+              By {{ detail.actorName }} · {{ detail.occurredAt | date: 'medium' }}
+            </p>
+          </div>
+          <button type="button" (click)="closeDetail()" class="btn-secondary text-xs">Close</button>
+        </div>
+
+        <div class="mt-4 space-y-4 text-sm">
+          <div>
+            <p class="text-xs font-semibold uppercase text-slate-500">Affected Resource</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ detail.resourceType }}{{ detail.resourceTitle ? ' — ' + detail.resourceTitle : '' }}{{ detail.resourceId ? ' (' + detail.resourceId + ')' : '' }}
+            </p>
+          </div>
+
+          @if (detail.reason) {
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">Reason</p>
+              <p class="mt-1 rounded-lg bg-slate-50 p-3 text-slate-700">{{ detail.reason }}</p>
+            </div>
+          }
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">Before</p>
+              <pre class="mt-1 max-h-48 overflow-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{{ detail.beforeSnapshot ? (detail.beforeSnapshot | json) : '—' }}</pre>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">After</p>
+              <pre class="mt-1 max-h-48 overflow-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{{ detail.afterSnapshot ? (detail.afterSnapshot | json) : '—' }}</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4">
+          @if (detail.targetRoute) {
+            <a [routerLink]="detail.targetRoute" (click)="closeDetail()" class="btn-secondary text-xs">
+              Open Affected Record &rarr;
+            </a>
+          }
+          @if (!detail.isRead) {
+            <button type="button" (click)="markAsRead(detail)" class="btn-primary text-xs">
+              Mark as Read
+            </button>
+          }
+          <button type="button" (click)="closeDetail()" class="btn-secondary text-xs">Close</button>
+        </div>
+      </div>
+    </div>
+  }
+</section>

@@ -1,55 +1,64 @@
-<section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-  <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Account Dashboard</h1>
-        <p class="text-sm text-slate-600">Authenticated session state foundation</p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <a routerLink="/jobs/recommended" class="btn-secondary px-4 py-2 text-xs">
-          Recommended Jobs
-        </a>
-        <a routerLink="/dashboard/applications" class="btn-secondary px-4 py-2 text-xs">
-          My Applications
-        </a>
-        <a routerLink="/dashboard/alerts" class="btn-primary px-4 py-2 text-xs">
-          Alert Preferences
-        </a>
-        <button
-          type="button"
-          (click)="onLogout()"
-          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-        >
-          Sign out
-        </button>
-      </div>
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Personal Workspace</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Account Dashboard</h1>
+      <p class="mt-1 text-sm text-slate-600">Manage your applications, saved opportunities, and alert preferences.</p>
     </div>
 
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a routerLink="/jobs/recommended" class="btn-secondary px-3.5 py-2 text-xs">
+        Recommended Jobs
+      </a>
+      <a routerLink="/dashboard/applications" class="btn-secondary px-3.5 py-2 text-xs">
+        My Applications
+      </a>
+      <a routerLink="/dashboard/saved-items" class="btn-secondary px-3.5 py-2 text-xs">
+        Saved Items
+      </a>
+      <a routerLink="/dashboard/alerts" class="btn-primary px-3.5 py-2 text-xs">
+        Alert Preferences
+      </a>
+      <button
+        type="button"
+        (click)="onLogout()"
+        class="btn-secondary px-3.5 py-2 text-xs"
+      >
+        Sign out
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="container-page py-8 sm:py-10">
+  <div class="surface-card p-6 sm:p-8">
+    <h2 class="text-base font-bold text-slate-900">Profile Summary</h2>
     @if (user(); as current) {
-      <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="rounded-lg bg-slate-50 p-4">
-          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Full Name</dt>
-          <dd class="mt-1 text-sm font-semibold text-slate-900">{{ current.fullName }}</dd>
+      <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Full Name</dt>
+          <dd class="mt-1.5 text-sm font-bold text-slate-900">{{ current.fullName }}</dd>
         </div>
 
-        <div class="rounded-lg bg-slate-50 p-4">
-          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Email</dt>
-          <dd class="mt-1 text-sm font-semibold text-slate-900">{{ current.email }}</dd>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Email</dt>
+          <dd class="mt-1.5 truncate text-sm font-semibold text-slate-900">{{ current.email }}</dd>
         </div>
 
-        <div class="rounded-lg bg-slate-50 p-4">
-          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Role</dt>
-          <dd class="mt-1">
-            <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Role</dt>
+          <dd class="mt-1.5">
+            <span class="badge-primary">
               {{ current.roleCode }}
             </span>
           </dd>
         </div>
 
-        <div class="rounded-lg bg-slate-50 p-4">
-          <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Account Status</dt>
-          <dd class="mt-1 text-sm font-semibold text-emerald-700">{{ current.status }}</dd>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Account Status</dt>
+          <dd class="mt-1.5">
+            <span class="badge-verified">{{ current.status }}</span>
+          </dd>
         </div>
       </dl>
     }

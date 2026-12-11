@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { AuditLog } from '../../models/auditLog.model.js';
 import { Employer } from '../../models/employer.model.js';
 import { Job, JOB_PUBLICATION_STATUSES } from '../../models/job.model.js';
@@ -10,6 +11,7 @@ import { sanitizeJobHtml, stripHtmlToText } from '../../utils/htmlSanitizer.js';
 import { slugify } from '../../utils/slugify.js';
 import { createAuditLog } from '../audit/audit.service.js';
 import { getHierarchiesMap } from '../locations/locations.service.js';
+import { assertPortalPublishingAllowed, getPortalAvailability } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 
 /**
@@ -144,6 +146,15 @@ export async function upsertEmployerProfile(userId, input, context = {}) {
  * Employer creates a job as DRAFT or PENDING_REVIEW (never auto-approved or auto-published).
  */
 export async function createEmployerJob(userId, input, context = {}) {
+  const { enabled: privateEnabled } = await getPortalAvailability('PRIVATE');
+  if (!privateEnabled) {
+    throw new AppError(
+      'Creating new jobs is blocked while Global Private Jobs is disabled',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
   const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
   if (!employer) {
     throw new AppError(
@@ -236,8 +247,26 @@ export async function listEmployerJobs(userId, filters = {}) {
     Job.countDocuments(query)
   ]);
 
+  let countMap = new Map();
+  if (items.length > 0) {
+    const counts = await JobApplication.aggregate([
+      {
+        $match: {
+          jobId: { $in: items.map((j) => j._id) },
+          applyMode: 'INTERNAL',
+          isDeleted: false
+        }
+      },
+      { $group: { _id: '$jobId', count: { $sum: 1 } } }
+    ]);
+    countMap = new Map(counts.map((c) => [c._id.toString(), c.count]));
+  }
+
   return {
-    items,
+    items: items.map((j) => ({
+      ...j,
+      applicantCount: countMap.get(j._id.toString()) ?? 0
+    })),
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
   };
 }
@@ -271,6 +300,28 @@ export async function updateEmployerJob(userId, jobId, input, context = {}) {
 
   if (typeof input.version === 'number' && job.__v !== input.version) {
     throw new AppError('Job was modified concurrently', 409, 'CONFLICT');
+  }
+
+  if (input.submitForReview) {
+    const { enabled: privateEnabled } = await getPortalAvailability('PRIVATE');
+    if (!privateEnabled) {
+      throw new AppError(
+        'Submitting jobs for review is blocked while Global Private Jobs is disabled',
+        503,
+        'PORTAL_DISABLED'
+      );
+    }
+  }
+
+  const effectiveApplyMode = input.applyMode ?? job.applyMode;
+  const effectiveApplyUrl =
+    input.externalApplyUrl !== undefined ? input.externalApplyUrl : job.externalApplyUrl;
+  if (effectiveApplyMode === 'EXTERNAL' && !effectiveApplyUrl) {
+    throw new AppError(
+      'externalApplyUrl is required when applyMode is EXTERNAL',
+      400,
+      'EXTERNAL_APPLY_URL_REQUIRED'
+    );
   }
 
   const targetCountry = input.countryCode || job.countryCode;
@@ -539,7 +590,7 @@ export async function recordJobApplyClick(slug, userId = null) {
     { $inc: { applyClickCount: 1 } },
     { new: true }
   )
-    .select('_id slug applyMode applyClickCount')
+    .select('_id slug employerId applyMode applyClickCount')
     .lean();
 
   if (!updated) {
@@ -549,13 +600,14 @@ export async function recordJobApplyClick(slug, userId = null) {
   let applicationStatus = null;
   if (userId) {
     const existing = await JobApplication.findOne({ userId, jobId: updated._id, isDeleted: false });
-    if (existing && existing.status === 'SUBMITTED') {
+    if (existing && existing.status !== 'APPLICATION_LINK_OPENED' && existing.status !== 'WITHDRAWN') {
       applicationStatus = existing.status;
     } else {
       const saved = await JobApplication.findOneAndUpdate(
         { userId, jobId: updated._id },
         {
           $set: {
+            employerId: updated.employerId,
             applyMode: updated.applyMode,
             status: 'APPLICATION_LINK_OPENED',
             lastActionAt: now,
@@ -575,9 +627,18 @@ export async function recordJobApplyClick(slug, userId = null) {
 }
 
 /**
- * Submits a real internal application for an INTERNAL-mode published job.
+ * Submits a real internal application for an INTERNAL-mode published job inside a transaction.
+ * Enforces CANDIDATE role and duplicate-application protection (409 ALREADY_APPLIED).
  */
-export async function applyInternalJob(slug, userId, input = {}, context = {}) {
+export async function applyInternalJob(slug, actor, input = {}, context = {}) {
+  if (actor.roleCode !== ROLES.CANDIDATE) {
+    throw new AppError(
+      'Only authenticated Candidate accounts can submit internal applications',
+      403,
+      'CANDIDATE_ONLY'
+    );
+  }
+
   const now = new Date();
   const job = await Job.findOne({
     slug: slug.toLowerCase(),
@@ -586,7 +647,7 @@ export async function applyInternalJob(slug, userId, input = {}, context = {}) {
     verificationStatus: 'VERIFIED',
     $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
   })
-    .select('_id slug title applyMode')
+    .select('_id slug title employerId applyMode')
     .lean();
 
   if (!job) {
@@ -600,44 +661,78 @@ export async function applyInternalJob(slug, userId, input = {}, context = {}) {
     );
   }
 
-  const existing = await JobApplication.findOne({ userId, jobId: job._id, isDeleted: false });
-  const isFirstSubmission = !existing || existing.status !== 'SUBMITTED';
+  const dbSession = await mongoose.startSession();
+  let application;
 
-  const application = await JobApplication.findOneAndUpdate(
-    { userId, jobId: job._id },
-    {
-      $set: {
-        applyMode: 'INTERNAL',
-        status: 'SUBMITTED',
-        coverNote: input.coverNote ?? null,
-        appliedAt: existing?.status === 'SUBMITTED' ? existing.appliedAt : now,
-        lastActionAt: now,
+  try {
+    await dbSession.withTransaction(async () => {
+      const existing = await JobApplication.findOne({
+        userId: actor.id,
+        jobId: job._id,
         isDeleted: false
+      }).session(dbSession);
+
+      if (existing && existing.applyMode === 'INTERNAL' && existing.status !== 'WITHDRAWN') {
+        throw new AppError('You have already applied to this job', 409, 'ALREADY_APPLIED');
       }
-    },
-    { upsert: true, new: true }
-  ).lean();
 
-  if (isFirstSubmission) {
-    await Job.updateOne({ _id: job._id }, { $inc: { applyClickCount: 1 } });
+      const historyEntry = {
+        status: 'SUBMITTED',
+        actorId: actor.id,
+        actorRole: actor.roleCode,
+        note: 'Candidate submitted application',
+        at: now
+      };
+
+      const saved = await JobApplication.findOneAndUpdate(
+        { userId: actor.id, jobId: job._id },
+        {
+          $set: {
+            employerId: job.employerId,
+            applyMode: 'INTERNAL',
+            status: 'SUBMITTED',
+            coverNote: input.coverNote ?? null,
+            appliedAt: now,
+            lastActionAt: now,
+            isDeleted: false
+          },
+          $push: {
+            statusHistory: historyEntry
+          }
+        },
+        { upsert: true, new: true, session: dbSession }
+      ).lean();
+
+      await Job.updateOne(
+        { _id: job._id },
+        { $inc: { applyClickCount: 1 } },
+        { session: dbSession }
+      );
+
+      await createAuditLog({
+        actorId: actor.id,
+        actorRole: actor.roleCode,
+        action: 'PRIVATE_JOB_APPLICATION_SUBMITTED',
+        resourceType: 'JobApplication',
+        resourceId: saved._id.toString(),
+        metadata: { jobId: job._id.toString(), slug: job.slug },
+        ipAddress: context.ipAddress ?? null,
+        userAgent: context.userAgent ?? null,
+        session: dbSession
+      });
+
+      application = saved;
+    });
+  } finally {
+    await dbSession.endSession();
   }
-
-  await createAuditLog({
-    actorId: userId,
-    actorRole: ROLES.CANDIDATE,
-    action: 'PRIVATE_JOB_APPLICATION_SUBMITTED',
-    resourceType: 'JobApplication',
-    resourceId: application._id.toString(),
-    metadata: { jobId: job._id.toString(), slug: job.slug },
-    ipAddress: context.ipAddress ?? null,
-    userAgent: context.userAgent ?? null
-  });
 
   return application;
 }
 
 /**
  * Lists the authenticated user's own job applications & external link tracking records.
+ * Excludes employer-only internal review notes.
  */
 export async function listMyApplications(userId, filters = {}) {
   const page = Math.max(1, Number(filters.page) || 1);
@@ -647,6 +742,7 @@ export async function listMyApplications(userId, filters = {}) {
   const query = { userId, isDeleted: false };
   const [items, total] = await Promise.all([
     JobApplication.find(query)
+      .select('-employerNote -reviewedBy -statusHistory')
       .populate(
         'jobId',
         'title slug companyName countryCode employmentType workMode publicationStatus applyMode externalApplyUrl expiresAt'
@@ -662,6 +758,202 @@ export async function listMyApplications(userId, filters = {}) {
     items,
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
   };
+}
+
+/**
+ * Lists INTERNAL applicants across the authenticated Employer's jobs (or a single owned job).
+ * Strictly enforces Employer ownership and never exposes password hashes or secrets.
+ */
+export async function listEmployerApplicants(userId, filters = {}) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    return { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } };
+  }
+
+  let targetJobIds = [];
+  if (filters.jobId) {
+    const job = await Job.findOne({ _id: filters.jobId, isDeleted: false })
+      .select('_id employerId')
+      .lean();
+    if (!job) {
+      throw new AppError('Job not found', 404, 'JOB_NOT_FOUND');
+    }
+    if (job.employerId.toString() !== employer._id.toString()) {
+      throw new AppError('You do not own this job listing', 403, 'FORBIDDEN');
+    }
+    targetJobIds = [job._id];
+  } else {
+    const ownJobs = await Job.find({ employerId: employer._id, isDeleted: false })
+      .select('_id')
+      .lean();
+    targetJobIds = ownJobs.map((j) => j._id);
+  }
+
+  if (targetJobIds.length === 0) {
+    return { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } };
+  }
+
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const query = {
+    jobId: { $in: targetJobIds },
+    applyMode: 'INTERNAL',
+    isDeleted: false
+  };
+  if (filters.status) {
+    query.status = filters.status;
+  }
+
+  const [apps, total] = await Promise.all([
+    JobApplication.find(query)
+      .populate('jobId', 'title slug countryCode employmentType workMode publicationStatus')
+      .populate('userId', 'fullName email countryCode isEmailVerified')
+      .sort({ appliedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    JobApplication.countDocuments(query)
+  ]);
+
+  const userIds = apps.map((a) => a.userId?._id).filter(Boolean);
+  const profiles =
+    userIds.length > 0
+      ? await JobSeekerProfile.find({ userId: { $in: userIds } })
+          .select('userId qualifications experienceYears preferredCountries skillIds')
+          .populate('skillIds', 'name')
+          .lean()
+      : [];
+  const profileMap = new Map(profiles.map((p) => [p.userId.toString(), p]));
+
+  const items = apps.map((app) => ({
+    ...app,
+    candidateProfile: app.userId?._id ? profileMap.get(app.userId._id.toString()) || null : null
+  }));
+
+  return {
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Returns full safe applicant details for an Employer-owned job application.
+ */
+export async function getEmployerApplicantDetail(userId, applicationId) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    throw new AppError('Employer profile not found', 404, 'EMPLOYER_PROFILE_REQUIRED');
+  }
+
+  const app = await JobApplication.findOne({
+    _id: applicationId,
+    applyMode: 'INTERNAL',
+    isDeleted: false
+  })
+    .populate('jobId', 'title slug employerId countryCode employmentType workMode')
+    .populate('userId', 'fullName email countryCode isEmailVerified')
+    .lean();
+
+  if (!app || !app.jobId) {
+    throw new AppError('Application not found', 404, 'APPLICATION_NOT_FOUND');
+  }
+
+  if (app.jobId.employerId.toString() !== employer._id.toString()) {
+    throw new AppError('You do not own this application', 403, 'FORBIDDEN');
+  }
+
+  const candidateProfile = app.userId?._id
+    ? await JobSeekerProfile.findOne({ userId: app.userId._id })
+        .select('qualifications experienceYears preferredCountries skillIds')
+        .populate('skillIds', 'name')
+        .lean()
+    : null;
+
+  return {
+    application: {
+      ...app,
+      candidateProfile
+    }
+  };
+}
+
+/**
+ * Updates an INTERNAL application's review status and optional employer-only note.
+ * Preserves original `appliedAt` and appends to `statusHistory` + `AuditLog`.
+ */
+export async function updateEmployerApplicantStatus(
+  userId,
+  applicationId,
+  input,
+  context = {}
+) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    throw new AppError('Employer profile not found', 404, 'EMPLOYER_PROFILE_REQUIRED');
+  }
+
+  const app = await JobApplication.findOne({
+    _id: applicationId,
+    applyMode: 'INTERNAL',
+    isDeleted: false
+  }).populate('jobId', 'employerId title slug');
+
+  if (!app || !app.jobId) {
+    throw new AppError('Application not found', 404, 'APPLICATION_NOT_FOUND');
+  }
+
+  if (app.jobId.employerId.toString() !== employer._id.toString()) {
+    throw new AppError('You do not own this application', 403, 'FORBIDDEN');
+  }
+
+  if (app.status === 'WITHDRAWN' || app.status === 'APPLICATION_LINK_OPENED') {
+    throw new AppError(
+      `Cannot review application in ${app.status} status`,
+      400,
+      'INVALID_APPLICATION_STATUS'
+    );
+  }
+
+  if (typeof input.version === 'number' && app.__v !== input.version) {
+    throw new AppError('Application was modified concurrently', 409, 'CONFLICT');
+  }
+
+  const now = new Date();
+  const beforeSnapshot = { status: app.status };
+
+  app.status = input.status;
+  if (input.employerNote !== undefined) {
+    app.employerNote = input.employerNote;
+  }
+  app.reviewedAt = now;
+  app.reviewedBy = userId;
+  app.lastActionAt = now;
+  app.statusHistory.push({
+    status: input.status,
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    note: input.employerNote || '',
+    at: now
+  });
+
+  await app.save();
+
+  await createAuditLog({
+    actorId: userId,
+    actorRole: ROLES.EMPLOYER,
+    action: 'PRIVATE_JOB_APPLICATION_STATUS_UPDATED',
+    resourceType: 'JobApplication',
+    resourceId: app._id.toString(),
+    beforeSnapshot,
+    afterSnapshot: { status: app.status },
+    metadata: { jobId: app.jobId._id.toString() },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return app.toObject();
 }
 
 /**
@@ -1010,6 +1302,7 @@ export async function transitionAdminJob(jobId, input, actor, context = {}) {
     if (actor.roleCode !== ROLES.OWNER) {
       throw new AppError('Only Owner has final publishing authority', 403, 'OWNER_PUBLISH_ONLY');
     }
+    await assertPortalPublishingAllowed('PRIVATE');
     if (job.verificationStatus !== 'VERIFIED' || !['APPROVED', 'PUBLISHED'].includes(job.publicationStatus)) {
       throw new AppError(
         'Job must be VERIFIED and APPROVED before publishing',

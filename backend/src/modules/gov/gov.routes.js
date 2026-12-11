@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middlewares/auth.middleware.js';
 import { authorizePermission } from '../../middlewares/rbac.middleware.js';
 import { validateRequest } from '../../middlewares/validateRequest.js';
+import { requirePortalEnabled } from '../portals/portals.service.js';
 import {
   createGovPostHandler,
   getPublicGovPostDetailHandler,
@@ -23,9 +24,15 @@ import {
 const router = Router();
 
 // Public Government Portal endpoints (published & non-expired only)
-router.get('/posts', validateRequest({ query: listPublicGovQuerySchema }), listPublicGovPostsHandler);
+router.get(
+  '/posts',
+  requirePortalEnabled('GOV'),
+  validateRequest({ query: listPublicGovQuerySchema }),
+  listPublicGovPostsHandler
+);
 router.get(
   '/posts/:countryCode/:postType/:slug',
+  requirePortalEnabled('GOV'),
   validateRequest({ params: govDetailParamSchema }),
   getPublicGovPostDetailHandler
 );

@@ -139,6 +139,8 @@ export class GovListComponent implements OnInit {
       : post.locationIds?.map((l) => l.name).join(', ') || post.countryCode;
 
     return {
+      itemType: 'GOV_POST',
+      itemId: post._id,
       title: post.title,
       organization: post.departmentName,
       portalLabel: sec.label,

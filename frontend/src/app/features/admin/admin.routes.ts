@@ -79,11 +79,34 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Private Jobs Management — Admin'
       },
       {
+        path: 'alerts',
+        loadComponent: () =>
+          import('./alerts/admin-alerts.component').then((m) => m.AdminAlertsComponent),
+        title: 'Alerts Console — Admin'
+      },
+      {
         path: 'admins',
         canActivate: [roleGuard(['OWNER'])],
         loadComponent: () =>
           import('./admins/admin-management.component').then((m) => m.AdminManagementComponent),
         title: 'Admin Management — Global Career Platform'
+      },
+      {
+        path: 'notifications',
+        canActivate: [roleGuard(['OWNER'])],
+        loadComponent: () =>
+          import('./notifications/owner-notifications.component').then(
+            (m) => m.OwnerNotificationsComponent
+          ),
+        title: 'Owner Notification Center — Global Career Platform'
+      },
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./users/admin-users-management.component').then(
+            (m) => m.AdminUsersManagementComponent
+          ),
+        title: 'User Management — Global Career Platform'
       },
       {
         path: 'audit-logs',
@@ -120,6 +143,15 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./settings/admin-settings.component').then((m) => m.AdminSettingsComponent),
         title: 'Platform Settings — Global Career Platform'
+      },
+      {
+        path: 'portals',
+        canActivate: [roleGuard(['OWNER'])],
+        loadComponent: () =>
+          import('./portals/admin-portals-management.component').then(
+            (m) => m.AdminPortalsManagementComponent
+          ),
+        title: 'Portal Management — Global Career Platform'
       }
     ]
   }

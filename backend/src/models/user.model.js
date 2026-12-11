@@ -54,6 +54,13 @@ const userSchema = new mongoose.Schema(
       maxlength: 30,
       default: null
     },
+    countryCode: {
+      type: String,
+      uppercase: true,
+      trim: true,
+      match: /^[A-Z]{2}$/,
+      default: null
+    },
     roleId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Role',
@@ -123,6 +130,8 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ roleCode: 1, status: 1, isDeleted: 1 });
+userSchema.index({ isDeleted: 1, createdAt: -1 });
+userSchema.index({ countryCode: 1, isDeleted: 1 });
 // Enforces at most one active OWNER account at the database level (prevents concurrent bootstrap races)
 userSchema.index(
   { roleCode: 1 },
@@ -145,6 +154,7 @@ export function toSafeUser(userDoc) {
     email: userDoc.email,
     fullName: userDoc.fullName,
     phone: userDoc.phone ?? null,
+    countryCode: userDoc.countryCode ?? null,
     roleCode: userDoc.roleCode,
     delegatedPermissions: userDoc.roleCode === 'ADMIN' ? userDoc.delegatedPermissions || [] : [],
     delegatedScope:

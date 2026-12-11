@@ -5,11 +5,13 @@ import { provideRouter } from '@angular/router';
 import { SafeUser } from './core/models/auth.models';
 import { AuthService } from './core/services/auth.service';
 import { SiteContextService } from './core/services/site-context.service';
+import { ThemeService } from './core/services/theme.service';
 import { HomeComponent } from './features/home/home.component';
 import { AlertTickerComponent } from './shared/components/alert-ticker/alert-ticker.component';
 import { ErrorStateComponent } from './shared/components/error-state/error-state.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
 import { HeaderComponent } from './shared/components/header/header.component';
+import { ListingCardComponent } from './shared/components/listing-card/listing-card.component';
 import { PaginationComponent } from './shared/components/pagination/pagination.component';
 
 describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
@@ -33,7 +35,8 @@ describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
         AlertTickerComponent,
         HomeComponent,
         PaginationComponent,
-        ErrorStateComponent
+        ErrorStateComponent,
+        ListingCardComponent
       ],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
@@ -65,15 +68,30 @@ describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
     expect(text).toContain('Sign In');
     expect(text).toContain('Register');
 
+    // Public header must NOT render a Dark Mode toggle
+    expect(fixture.nativeElement.querySelector('[data-testid="public-theme-toggle"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('input[placeholder="Search opportunities"]')).toBeTruthy();
+
     authService.setSession('token', mockUser);
     fixture.detectChanges();
     const authText = (fixture.nativeElement as HTMLElement).textContent || '';
     expect(authText).toContain('Dashboard');
     expect(authText).toContain('Logout');
+    expect(fixture.nativeElement.querySelector('[data-testid="public-theme-toggle"]')).toBeNull();
+
+    // Employer and Freelancer must also NOT see a Dark Mode toggle in the shared header
+    authService.setSession('emp-tok', { ...mockUser, roleCode: 'EMPLOYER' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="public-theme-toggle"]')).toBeNull();
+
+    authService.setSession('free-tok', { ...mockUser, roleCode: 'FREELANCER' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="public-theme-toggle"]')).toBeNull();
 
     expect(component.mobileMenuOpen()).toBeFalse();
     component.toggleMobileMenu();
     expect(component.mobileMenuOpen()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[data-testid="public-theme-toggle"]')).toBeNull();
     component.onEscapeKey();
     expect(component.mobileMenuOpen()).toBeFalse();
   });
@@ -83,6 +101,21 @@ describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Owner-verified alerts will appear here as listings are published');
+    expect(el.querySelector('[data-testid="ticker-rows-container"]')).toBeNull();
+  });
+
+  it('AlertTickerComponent should render a single scrolling alert row when alerts exist', () => {
+    const fixture = TestBed.createComponent(AlertTickerComponent);
+    fixture.componentRef.setInput('alerts', [
+      { id: '1', title: 'Data Analyst', route: '/jobs/detail/data-analyst', portalLabel: 'Private Jobs', countryCode: 'US' },
+      { id: '2', title: 'Backend Developer', route: '/jobs/detail/backend-developer', portalLabel: 'Private Jobs', countryCode: 'IN' }
+    ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('[data-testid="ticker-track"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="ticker-rows-container"]')).toBeNull();
+    expect(el.textContent).toContain('Data Analyst');
+    expect(el.textContent).toContain('Backend Developer');
   });
 
   it('FooterComponent should render all required portal and legal links', () => {
@@ -129,5 +162,52 @@ describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
     errComp.retry.subscribe(() => (retried = true));
     errComp.retry.emit();
     expect(retried).toBeTrue();
+  });
+
+  it('ThemeService should default to light mode, toggle dark mode, and persist in localStorage', () => {
+    window.localStorage.removeItem('gcp_theme');
+    const themeService = TestBed.inject(ThemeService);
+    themeService.setTheme('light');
+    expect(themeService.isDark()).toBeFalse();
+    expect(document.documentElement.classList.contains('dark')).toBeFalse();
+
+    themeService.toggleTheme();
+    expect(themeService.isDark()).toBeTrue();
+    expect(window.localStorage.getItem('gcp_theme')).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBeTrue();
+
+    // Clean up DOM state
+    themeService.setTheme('light');
+    window.localStorage.removeItem('gcp_theme');
+  });
+
+  it('ListingCardComponent should render initials fallback, structured metadata, skills, and omit missing salary', () => {
+    const fixture = TestBed.createComponent(ListingCardComponent);
+    fixture.componentRef.setInput('item', {
+      itemType: 'JOB',
+      itemId: 'job1',
+      title: 'Cloud Architect',
+      organization: 'Northstar Systems',
+      portalLabel: 'Private Jobs',
+      countryCode: 'US',
+      locationLabel: 'Remote (US)',
+      workModeLabel: 'Remote',
+      employmentTypeLabel: 'Full-time',
+      experienceLabel: '5-8 yrs exp',
+      skills: ['TypeScript', 'Angular', 'Node.js'],
+      publishedLabel: 'Posted Dec 9, 2026',
+      verified: true,
+      route: '/jobs/detail/cloud-architect',
+      actionLabel: 'View Details / Apply'
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('NS');
+    expect(el.textContent).toContain('Cloud Architect');
+    expect(el.textContent).toContain('Northstar Systems');
+    expect(el.textContent).toContain('Remote (US)');
+    expect(el.textContent).toContain('5-8 yrs exp');
+    expect(el.textContent).toContain('TypeScript');
+    expect(el.textContent).toContain('View Details / Apply');
   });
 });

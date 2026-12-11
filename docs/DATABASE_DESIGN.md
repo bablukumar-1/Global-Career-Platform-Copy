@@ -166,3 +166,24 @@ Covers Government Jobs, Results, Admit Cards, Answer Keys, Exam Calendars, Sylla
 | **Simultaneous edits overwriting each other** | Optimistic Concurrency Control (`__v` version check on `findOneAndUpdate` with `{ _id, __v }` filter). Stale writes return `409 Conflict`. |
 | **Race condition on accepting a freelance proposal** | MongoDB ACID transaction checks `project.status === 'OPEN'`, updates `project.status = 'IN_PROGRESS'`, marks winning proposal `ACCEPTED`, and rejects competing proposals atomically. |
 | **Counter drift on concurrent views/clicks** | Atomic `$inc` updates (`{ $inc: { viewCount: 1 } }`), never read-modify-write in application memory. |
+
+
+---
+
+## Phase 3 Schema & Index Sync
+
+### Added / Extended Collections in Phase 3
+1. **`SavedItem` (`backend/src/models/savedItem.model.js`):**
+   - Fields: `userId`, `itemType` (`JOB` | `GOV_POST`), `itemId` (`refPath: 'itemModel'`), `itemModel`, `portalCode` (`PRIVATE` | `GOV`), `savedAt`, `isDeleted`, `deletedAt`.
+   - Indexes: `{ userId: 1, itemType: 1, itemId: 1 }` (`unique: true` — duplicate saves prevented even under concurrent requests; soft-deleted records reactivated in place), `{ userId: 1, isDeleted: 1, itemType: 1, savedAt: -1 }`.
+2. **`Alert` (`backend/src/models/alert.model.js`):**
+   - Fields: `title`, `targetType` (`GOV_POST` | `JOB`), `targetId` (`refPath: 'targetModel'`), `targetModel`, `portalCode` (`GOV` | `PRIVATE`), `countryCode`, `postType`, `isPinned`, `pinnedAt`, `isActive`, `expiresAt`, `createdBy`, `updatedBy`, `isDeleted`, `deletedAt`, OCC `__v`.
+   - Indexes: `{ isActive: 1, isDeleted: 1, isPinned: -1, pinnedAt: -1, createdAt: -1 }`, `{ countryCode: 1, portalCode: 1, isDeleted: 1 }`, `{ targetType: 1, targetId: 1, isDeleted: 1 }`.
+3. **`JobApplication` (`backend/src/models/jobApplication.model.js`):**
+   - Extended with `employerId`, `employerNote` (never returned to candidates), `reviewedAt`, `reviewedBy`, and `statusHistory`.
+   - Indexes: `{ userId: 1, jobId: 1 }` (`unique: true`), `{ userId: 1, lastActionAt: -1, isDeleted: 1 }`, `{ jobId: 1, applyMode: 1, status: 1, appliedAt: -1, isDeleted: 1 }`, `{ employerId: 1, applyMode: 1, appliedAt: -1, isDeleted: 1 }`.
+4. **`User` (`backend/src/models/user.model.js`):**
+   - Added optional `countryCode` (`OD-11`) and index `{ countryCode: 1, isDeleted: 1 }`.
+5. **`GovernmentPost` (`backend/src/models/governmentPost.model.js`):**
+   - Added `{ verificationStatus: 1, isDeleted: 1, publishedAt: -1 }` for cross-country/cross-type Global Search and Alerts Hub queries.
+6. **Production Index Sync Note:** Ensure `syncIndexes()` (or explicit index migration) runs on deployment when `autoIndex` is disabled in production.

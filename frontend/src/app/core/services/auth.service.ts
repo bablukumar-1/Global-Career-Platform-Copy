@@ -62,6 +62,7 @@ export class AuthService {
     fullName: string;
     role: PublicRegisterRole;
     phone?: string;
+    countryCode?: string | null;
   }): Observable<SafeUser> {
     return this.http
       .post<AuthResponse>(`${this.apiBaseUrl}/auth/register`, payload, { withCredentials: true })

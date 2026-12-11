@@ -1,0 +1,258 @@
+<div class="space-y-6">
+  <div class="surface-card p-5">
+    <h2 class="text-lg font-bold text-slate-900">User Management</h2>
+    <p class="mt-1 text-xs text-slate-600">
+      Search, inspect, suspend, and reactivate platform user accounts. Owner accounts are strictly protected.
+    </p>
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <form [formGroup]="filterForm" (ngSubmit)="loadUsers(1)" class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+    <div class="lg:col-span-2">
+      <label for="um-q" class="block text-xs font-semibold text-slate-700">Search (Name / Email)</label>
+      <input id="um-q" type="search" formControlName="q" class="form-input mt-1" placeholder="Search users..." />
+    </div>
+
+    <div>
+      <label for="um-role" class="block text-xs font-semibold text-slate-700">Role</label>
+      <select id="um-role" formControlName="roleCode" class="form-input mt-1">
+        <option value="">All Roles</option>
+        @for (r of availableRoles(); track r) {
+          <option [value]="r">{{ r }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="um-status" class="block text-xs font-semibold text-slate-700">Status</label>
+      <select id="um-status" formControlName="status" class="form-input mt-1">
+        <option value="">All Statuses</option>
+        <option value="ACTIVE">ACTIVE</option>
+        <option value="SUSPENDED">SUSPENDED</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="um-country" class="block text-xs font-semibold text-slate-700">Country</label>
+      <select id="um-country" formControlName="countryCode" class="form-input mt-1">
+        <option value="">All Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+
+    <div class="flex gap-2">
+      <button type="submit" class="btn-primary flex-1 text-xs">Filter</button>
+      <button type="button" (click)="resetFilters()" class="btn-secondary text-xs">Reset</button>
+    </div>
+
+    <div>
+      <label for="um-from" class="block text-xs font-semibold text-slate-700">Registered From</label>
+      <input id="um-from" type="date" formControlName="registeredFrom" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="um-to" class="block text-xs font-semibold text-slate-700">Registered To</label>
+      <input id="um-to" type="date" formControlName="registeredTo" class="form-input mt-1" />
+    </div>
+  </form>
+
+  @if (loading()) {
+    <app-loading-state message="Loading users..." />
+  } @else if (errorMessage() && items().length === 0) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadUsers(meta().page)" />
+  } @else if (items().length === 0) {
+    <app-empty-state title="No users found" description="No user accounts match the selected filters." />
+  } @else {
+    <div class="surface-card overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+          <tr>
+            <th class="px-4 py-3">User</th>
+            <th class="px-4 py-3">Role / Country</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (u of items(); track u.id) {
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">{{ u.fullName }}</div>
+                <div class="text-xs text-slate-500">{{ u.email }}</div>
+              </td>
+              <td class="px-4 py-3 text-xs">
+                <span class="badge-primary">{{ u.roleCode }}</span>
+                <span class="ml-1 text-slate-600">{{ u.countryCode || 'N/A' }}</span>
+              </td>
+              <td class="px-4 py-3 text-xs">
+                @if (u.status === 'ACTIVE') {
+                  <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">ACTIVE</span>
+                } @else {
+                  <span class="rounded-full bg-red-50 px-2.5 py-0.5 font-semibold text-red-800">{{ u.status }}</span>
+                }
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="openDetails(u)" class="btn-secondary px-2.5 py-1 text-xs">
+                    View Details
+                  </button>
+                  @if (canManageTarget(u)) {
+                    @if (u.status === 'ACTIVE') {
+                      <button
+                        type="button"
+                        (click)="openStatusConfirm(u, 'SUSPENDED')"
+                        class="rounded border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Suspend
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="openStatusConfirm(u, 'ACTIVE')"
+                        class="btn-primary px-2.5 py-1 text-xs"
+                      >
+                        Reactivate
+                      </button>
+                    }
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadUsers($event)"
+    />
+  }
+
+  <!-- Suspend / Reactivate Confirmation Modal -->
+  @if (confirmAction(); as act) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Confirm Account Status Change">
+      <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <h3 class="text-base font-bold text-slate-900">
+          {{ act.nextStatus === 'SUSPENDED' ? 'Suspend User Account' : 'Reactivate User Account' }}
+        </h3>
+        <p class="mt-1 text-xs text-slate-600">
+          Target: <span class="font-semibold">{{ act.user.fullName }}</span> ({{ act.user.email }}).
+          @if (act.nextStatus === 'SUSPENDED') {
+            All active sessions for this user will be immediately revoked.
+          }
+        </p>
+        <form [formGroup]="reasonForm" (ngSubmit)="confirmStatusUpdate()" class="mt-4 space-y-3">
+          <div>
+            <label for="um-reason" class="block text-xs font-semibold text-slate-700">
+              Reason {{ act.nextStatus === 'SUSPENDED' ? '(required, min 5 chars) *' : '(optional)' }}
+            </label>
+            <textarea id="um-reason" rows="3" formControlName="reason" class="form-input mt-1" placeholder="Enter reason for audit log..."></textarea>
+            @if (act.nextStatus === 'SUSPENDED' && reasonForm.controls.reason.touched && reasonForm.controls.reason.value.trim().length < 5) {
+              <p class="mt-1 text-xs text-red-600">Please enter at least 5 characters.</p>
+            }
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" (click)="cancelStatusConfirm()" class="btn-secondary text-xs">Cancel</button>
+            <button type="submit" [disabled]="submitting()" class="btn-primary text-xs">
+              Confirm {{ act.nextStatus === 'SUSPENDED' ? 'Suspension' : 'Reactivation' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- User Detail Modal -->
+  @if (detailOpen()) {
+    <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-6" role="dialog" aria-modal="true" aria-label="User Details">
+      <div class="my-4 w-full max-w-3xl rounded-xl bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <span class="badge-primary">Account Inspection</span>
+            <h3 class="mt-1 text-xl font-bold text-slate-900">
+              {{ selectedDetail()?.user?.fullName || 'User Details' }}
+            </h3>
+          </div>
+          <button type="button" (click)="closeDetails()" class="btn-secondary px-3 py-1 text-xs">Close</button>
+        </div>
+
+        @if (detailLoading()) {
+          <div class="py-8">
+            <app-loading-state message="Loading user account details..." />
+          </div>
+        } @else if (detailError()) {
+          <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {{ detailError() }}
+          </div>
+        } @else {
+          @if (selectedDetail(); as detail) {
+            @let u = detail.user;
+            <div class="mt-5 space-y-5 text-sm">
+              <dl class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                <div><dt class="font-semibold text-slate-500">Email</dt><dd class="mt-0.5 text-slate-900">{{ u.email }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Role</dt><dd class="mt-0.5 text-slate-900">{{ u.roleCode }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Status</dt><dd class="mt-0.5 text-slate-900">{{ u.status }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Country</dt><dd class="mt-0.5 text-slate-900">{{ u.countryCode || 'Not Provided' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Email Verified</dt><dd class="mt-0.5 text-slate-900">{{ u.isEmailVerified ? 'Yes' : 'No' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Active Sessions</dt><dd class="mt-0.5 text-slate-900">{{ detail.activeSessionCount }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Last Login</dt><dd class="mt-0.5 text-slate-900">{{ u.lastLoginAt ? (u.lastLoginAt | date: 'medium') : 'Never' }}</dd></div>
+                <div><dt class="font-semibold text-slate-500">Registered</dt><dd class="mt-0.5 text-slate-900">{{ u.createdAt ? (u.createdAt | date: 'medium') : 'Not Provided' }}</dd></div>
+              </dl>
+
+              @if (isOwner() || canManageTarget(u)) {
+                <div class="flex flex-wrap gap-2">
+                  @if (canManageTarget(u)) {
+                    @if (u.status === 'ACTIVE') {
+                      <button type="button" (click)="openStatusConfirm(u, 'SUSPENDED')" class="rounded border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                        Suspend Account
+                      </button>
+                    } @else {
+                      <button type="button" (click)="openStatusConfirm(u, 'ACTIVE')" class="btn-primary px-3 py-1.5 text-xs">
+                        Reactivate Account
+                      </button>
+                    }
+                  }
+                  @if (isOwner() && detail.activeSessionCount > 0) {
+                    <button type="button" (click)="revokeSessions(u)" class="btn-secondary px-3 py-1.5 text-xs">
+                      Revoke Active Sessions
+                    </button>
+                  }
+                </div>
+              }
+
+              <div class="rounded-lg border border-slate-200 p-4">
+                <h4 class="text-xs font-bold uppercase text-slate-500">Relevant Audit History</h4>
+                @if (detail.auditLogs.length === 0) {
+                  <p class="mt-2 text-xs text-slate-500">No audit history recorded for this user.</p>
+                } @else {
+                  <ul class="mt-2 space-y-1.5 text-xs text-slate-700">
+                    @for (log of detail.auditLogs; track log._id) {
+                      <li>
+                        <span class="font-semibold text-slate-900">{{ log.action }}</span>
+                        ({{ log.actorRole }} &bull; {{ log.status }})
+                        on {{ log.createdAt | date: 'medium' }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+</div>

@@ -85,15 +85,10 @@ describe('Phase 3 Milestone 4 Private Jobs Portal', () => {
     httpMock.verify();
   });
 
-  it('JobsLandingComponent should fetch lookups and render published job cards', () => {
+  it('JobsLandingComponent should fetch lookups and render published job cards across all countries by default', () => {
     const fixture = TestBed.createComponent(JobsLandingComponent);
     fixture.detectChanges();
 
-    httpMock.expectOne('/api/v1/locations/IN/nodes?page=1&limit=100').flush({
-      success: true,
-      data: { items: [] },
-      meta: { page: 1, limit: 100, total: 0, totalPages: 1 }
-    });
     httpMock.expectOne('/api/v1/categories?page=1&limit=50&portal=PRIVATE').flush({
       success: true,
       data: { items: [] },
@@ -104,7 +99,7 @@ describe('Phase 3 Milestone 4 Private Jobs Portal', () => {
       data: { items: [] },
       meta: { page: 1, limit: 50, total: 0, totalPages: 1 }
     });
-    httpMock.expectOne('/api/v1/jobs?page=1&limit=12&countryCode=IN').flush({
+    httpMock.expectOne('/api/v1/jobs?page=1&limit=12').flush({
       success: true,
       data: { items: [{ ...sampleJob, publicationStatus: 'PUBLISHED' }] },
       meta: { page: 1, limit: 12, total: 1, totalPages: 1 }
@@ -137,6 +132,10 @@ describe('Phase 3 Milestone 4 Private Jobs Portal', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
+    httpMock.expectOne('/api/v1/portals/status').flush({
+      success: true,
+      data: { portals: {} }
+    });
     httpMock.expectOne('/api/v1/alerts/ticker?limit=15').flush({
       success: true,
       data: {

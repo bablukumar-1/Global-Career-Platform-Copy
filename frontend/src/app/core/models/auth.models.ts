@@ -13,6 +13,7 @@ export interface SafeUser {
   email: string;
   fullName: string;
   phone: string | null;
+  countryCode?: string | null;
   roleCode: UserRole;
   delegatedPermissions: string[];
   delegatedScope: {

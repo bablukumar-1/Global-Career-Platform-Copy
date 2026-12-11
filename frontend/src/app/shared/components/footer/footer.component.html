@@ -16,11 +16,9 @@
       <div>
         <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Portals</h2>
         <ul class="mt-3 space-y-2 text-sm">
-          <li><a routerLink="/gov" class="hover:text-white">Government Jobs</a></li>
-          <li><a routerLink="/jobs" class="hover:text-white">Private Jobs</a></li>
-          <li><a routerLink="/freelance" class="hover:text-white">Freelancing</a></li>
-          <li><a routerLink="/tools" class="hover:text-white">Career Tools</a></li>
-          <li><a routerLink="/blog" class="hover:text-white">Career Blog</a></li>
+          @for (item of visiblePortalLinks(); track item.path) {
+            <li><a [routerLink]="item.path" class="hover:text-white">{{ item.label }}</a></li>
+          }
         </ul>
       </div>
 

@@ -1,4 +1,5 @@
 import { AuditLog } from '../../models/auditLog.model.js';
+import { maybeCreateOwnerNotificationFromAudit } from '../owner/ownerNotifications.service.js';
 
 const SENSITIVE_KEYS = new Set([
   'password',
@@ -78,11 +79,20 @@ export async function createAuditLog(entry) {
     userAgent: entry.userAgent ? String(entry.userAgent).slice(0, 512) : null
   };
 
+  let created;
   if (entry.session) {
-    const [created] = await AuditLog.create([doc], { session: entry.session });
-    return created;
+    const [inserted] = await AuditLog.create([doc], { session: entry.session });
+    created = inserted;
+  } else {
+    created = await AuditLog.create(doc);
   }
-  return AuditLog.create(doc);
+
+  try {
+    await maybeCreateOwnerNotificationFromAudit(created, entry.session ?? null);
+  } catch (err) {
+    console.error('OwnerNotification hook error:', err?.message || err);
+  }
+  return created;
 }
 
 /**

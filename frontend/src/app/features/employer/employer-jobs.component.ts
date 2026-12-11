@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   EmployerProfile,
   JobEmploymentType,
@@ -19,6 +20,7 @@ import { RichTextEditorComponent } from '../../shared/components/rich-text-edito
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     LoadingStateComponent,
     EmptyStateComponent,
     RichTextEditorComponent
@@ -62,12 +64,26 @@ export class EmployerJobsComponent implements OnInit {
     salaryMin: [''],
     salaryMax: [''],
     salaryCurrency: ['INR'],
+    applyMode: ['EXTERNAL' as 'EXTERNAL' | 'INTERNAL', [Validators.required]],
     externalApplyUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/i)]],
     submitForReview: [true]
   });
 
   ngOnInit(): void {
+    this.jobForm.controls.applyMode.valueChanges.subscribe((mode) => {
+      this.syncApplyUrlValidator(mode);
+    });
     this.loadWorkspace();
+  }
+
+  private syncApplyUrlValidator(mode: 'EXTERNAL' | 'INTERNAL'): void {
+    const ctrl = this.jobForm.controls.externalApplyUrl;
+    if (mode === 'EXTERNAL') {
+      ctrl.setValidators([Validators.required, Validators.pattern(/^https?:\/\/.+/i)]);
+    } else {
+      ctrl.setValidators([Validators.pattern(/^https?:\/\/.+/i)]);
+    }
+    ctrl.updateValueAndValidity({ emitEvent: false });
   }
 
   loadWorkspace(): void {
@@ -154,9 +170,11 @@ export class EmployerJobsComponent implements OnInit {
       salaryMin: job.salaryMin !== null ? String(job.salaryMin) : '',
       salaryMax: job.salaryMax !== null ? String(job.salaryMax) : '',
       salaryCurrency: job.salaryCurrency || 'INR',
+      applyMode: job.applyMode,
       externalApplyUrl: job.externalApplyUrl || '',
       submitForReview: job.publicationStatus === 'PENDING_REVIEW'
     });
+    this.syncApplyUrlValidator(job.applyMode);
   }
 
   cancelEdit(): void {
@@ -175,9 +193,11 @@ export class EmployerJobsComponent implements OnInit {
       salaryMin: '',
       salaryMax: '',
       salaryCurrency: 'INR',
+      applyMode: 'EXTERNAL',
       externalApplyUrl: '',
       submitForReview: true
     });
+    this.syncApplyUrlValidator('EXTERNAL');
   }
 
   onCreateJob(): void {
@@ -204,8 +224,8 @@ export class EmployerJobsComponent implements OnInit {
       salaryMin: raw.salaryMin !== '' ? Number(raw.salaryMin) : null,
       salaryMax: raw.salaryMax !== '' ? Number(raw.salaryMax) : null,
       salaryCurrency: raw.salaryCurrency.trim() || null,
-      applyMode: 'EXTERNAL',
-      externalApplyUrl: raw.externalApplyUrl,
+      applyMode: raw.applyMode,
+      externalApplyUrl: raw.applyMode === 'EXTERNAL' ? raw.externalApplyUrl.trim() : null,
       submitForReview: raw.submitForReview
     };
 

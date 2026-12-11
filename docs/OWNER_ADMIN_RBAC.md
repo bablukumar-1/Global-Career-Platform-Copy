@@ -65,3 +65,17 @@ Request → authenticate (verify JWT + load user status)
 - The initial `OWNER` account is provisioned strictly via a one-time CLI/seed script during initial setup, never via public HTTP registration.
 - `ADMIN`s cannot grant permissions they hold to other users; only `OWNER` can assign permissions.
 - All permission grants/revocations write immutable `Before`/`After` snapshots to `audit_logs`.
+
+
+---
+
+## Phase 3 RBAC Implementation Sync
+
+- **Owner-Only Governance:**
+  - Admin management (`/api/v1/owner/admins*`): Create, inspect, grant/edit/delete permissions & scopes, revoke full access.
+  - Live Platform Overview (`/api/v1/owner/overview`): `OWNER`-only per `OD-12`.
+  - Portal Management (`/api/v1/owner/portals*`): `OWNER`-only per `OD-13`.
+- **User Management (`users:read`, `users:suspend`):** Delegated `ADMIN`s cannot view, suspend, or reactivate `OWNER` or other `ADMIN` accounts; self-suspension is blocked (`400 CANNOT_SUSPEND_SELF`); suspension revokes all active `Session` records inside a MongoDB transaction.
+- **Admin Alerts Console (`alerts:read`, `alerts:write`, `alerts:pin`):** Enforced individually per endpoint and scoped by `delegatedScope.portals` and `delegatedScope.countries` for `ADMIN` (`OWNER` bypasses scope restrictions).
+
+- **Planned Enhancement — Owner Activity Alerts & Notification Center (Not Yet Implemented):** `OWNER`-only Bell icon with unread badge in desktop/mobile Owner navigation (navigates directly to `/admin/notifications`, no dropdown/popover) and full `/admin/notifications` page (`Total Alerts` / `Unread Alerts`, `All` / `Unread` views, `Admin` & `Employer` + country/portal/date/action filters, `Mark as Read` / `Mark All as Read`, safe before/after diffs, affected-record links). Reuses immutable `AuditLog` with separate read/unread state (`OD-20`), zero audit duplication, zero secret exposure, and strict `OWNER`-only backend/frontend enforcement.

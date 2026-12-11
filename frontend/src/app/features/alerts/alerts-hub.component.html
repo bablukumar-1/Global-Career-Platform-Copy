@@ -1,0 +1,157 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Live Platform Feed</p>
+      <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Official Job Alerts</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Verified alerts sourced directly from published Government Posts and Private Jobs.
+      </p>
+    </div>
+    @if (authService.isAuthenticated()) {
+      <a routerLink="/dashboard/alerts" class="btn-secondary text-xs">
+        Manage Alert Preferences
+      </a>
+    }
+  </div>
+</section>
+
+<section class="container-page py-8">
+  <div class="surface-card grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <label for="alerts-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Portal
+      </label>
+      <select
+        id="alerts-portal"
+        class="input-field mt-1"
+        [ngModel]="selectedPortal()"
+        (ngModelChange)="selectedPortal.set($event); loadAlerts(1)"
+      >
+        <option value="">All Portals</option>
+        @if (siteContext.isPortalEnabled('GOV')) {
+          <option value="GOV">Government Portal</option>
+        }
+        @if (siteContext.isPortalEnabled('PRIVATE')) {
+          <option value="PRIVATE">Private Jobs</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="alerts-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Country
+      </label>
+      <select
+        id="alerts-country"
+        class="input-field mt-1"
+        [ngModel]="selectedCountry()"
+        (ngModelChange)="selectedCountry.set($event); loadAlerts(1)"
+      >
+        <option value="">All Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="alerts-category" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Category
+      </label>
+      <select
+        id="alerts-category"
+        class="input-field mt-1"
+        [ngModel]="selectedPostType()"
+        (ngModelChange)="selectedPostType.set($event); loadAlerts(1)"
+      >
+        <option value="">All Categories</option>
+        @for (sec of govSections; track sec.postType) {
+          <option [value]="sec.postType">{{ sec.label }}</option>
+        }
+        <option value="PRIVATE_JOB">Private Jobs</option>
+      </select>
+    </div>
+
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      @if (authService.isAuthenticated()) {
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            [ngModel]="usePreferences()"
+            (ngModelChange)="usePreferences.set($event); loadAlerts(1)"
+          />
+          Match my preferences
+        </label>
+      }
+      <button type="button" (click)="resetFilters()" class="btn-secondary text-xs">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  @if (disabledPortals().length > 0) {
+    <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      Notice: Alerts from disabled portal(s) ({{ disabledPortals().join(', ') }}) are temporarily hidden.
+    </div>
+  }
+
+  @if (preferencesApplied()) {
+    <div role="status" class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+      Filtered using your active Alert Preferences.
+    </div>
+  }
+
+  <div class="mt-6">
+    @if (loading()) {
+      <app-loading-state message="Loading latest alerts..." />
+    } @else if (errorMessage()) {
+      <app-error-state [message]="errorMessage()!" (retry)="loadAlerts(meta().page)" />
+    } @else if (items().length === 0) {
+      <app-empty-state
+        title="No alerts match your filters"
+        message="Try clearing filters or updating your alert preferences."
+      />
+    } @else {
+      <div class="space-y-3">
+        @for (item of items(); track item.id + item.targetType) {
+          <article class="surface-card flex flex-wrap items-center justify-between gap-4 p-5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                @if (item.isPinned) {
+                  <span class="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+                    Pinned
+                  </span>
+                }
+                <span class="badge-primary">{{ item.categoryLabel }}</span>
+                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-600">
+                  {{ item.countryCode }} · {{ item.locationLabel }}
+                </span>
+                @if (item.publishedAt) {
+                  <span class="text-xs text-slate-500">
+                    {{ item.publishedAt | date: 'mediumDate' }}
+                  </span>
+                }
+              </div>
+              <h2 class="mt-2 text-base font-bold text-slate-900">
+                <a [routerLink]="item.route" class="hover:text-indigo-700">{{ item.title }}</a>
+              </h2>
+              <p class="mt-0.5 text-sm text-slate-600">{{ item.organization }}</p>
+            </div>
+
+            <a [routerLink]="item.route" class="btn-secondary text-xs">
+              View Listing &rarr;
+            </a>
+          </article>
+        }
+      </div>
+
+      <app-pagination
+        class="mt-6 block"
+        [currentPage]="meta().page"
+        [totalPages]="meta().totalPages"
+        (pageChange)="loadAlerts($event)"
+      />
+    }
+  </div>
+</section>

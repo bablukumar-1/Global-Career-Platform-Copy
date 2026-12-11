@@ -64,3 +64,27 @@ The **Global Career Platform** is an all-in-one career ecosystem connecting job 
 6. **Accurate Portal-Wise & Country-Wise Analytics:** Distinct tracking of page views, sessions, unique visitors, registered users, new vs. returning users, apply clicks, searches, and traffic sources.
 7. **SEO from Day 1:** Architecture designed for crawlability, structured data, and fast mobile rendering.
 8. **Zero-Cost Start (₹0):** All Phase 1–N components must run without paid external services.
+
+
+---
+
+## Phase 3 Implementation Status & Product Guardrails
+
+### Implemented in Phase 3 (Complete)
+- **Government Jobs & Information Portal:** All 8 post types (`JOB`, `RESULT`, `ADMIT_CARD`, `ANSWER_KEY`, `SCHOLARSHIP`, `ADMISSION`, `EXAM_CALENDAR`, `NOTIFICATION`), official source verification, Owner-only publish, expiry filtering, and country/location subtree filtering.
+- **Global Private Jobs & Employer Workspace:** Employer profile verification, selectable `INTERNAL` / `EXTERNAL` application modes, candidate `INTERNAL` applications (`coverNote`, duplicate protection) and `EXTERNAL` link-open tracking, plus Employer Applicant Review (`/employer/applicants`).
+- **Saved Jobs & Government Posts:** User-specific bookmarking for published Private Jobs and all Government Post types, with `/dashboard/saved-items` and portal-disabled preservation.
+- **Global Search & Alerts:** Unified Global Search (`/search`), centralized Alerts Hub (`/alerts`), Top Rotating Alert Ticker, User Alert Preferences (`/dashboard/alerts`), and Admin Alerts Console (`/admin/alerts`).
+- **Owner Control Center:** User Management (`/admin/users`), Admin Permission Management (`/admin/admins`), Live Platform Overview (`/admin`), and Portal Management (`/admin/portals`).
+
+### Planned / Deferred (Not Implemented in Phase 3)
+- **Freelancing Marketplace** (Phase 4 — portal route currently shows placeholder foundation).
+- **Career Tools & Career Blog** (Phase 5 — portal routes currently show placeholder foundations).
+- **Rating & Review System** (Planned for a future phase — **not implemented**).
+- **Full `AnalyticsEvents` & `DailyAnalytics` Rollups** (Phase 6 — Live Owner Overview provides real-time MongoDB `$facet` counts in Phase 3).
+- **SSR, XML Sitemaps & Full SEO Hardening** (Phase 7).
+
+### Minimum Published Listing Requirement
+- **Government Jobs:** Minimum **10** genuine, officially verified and published job posts.
+- **Private Jobs:** Minimum **10** genuine, employer-provided, approved and published job posts.
+- Draft, rejected, expired, and unpublished records do not count; listings must never be fabricated or bypass verification/moderation. If fewer than 10 eligible listings exist, the platform displays the actual count.

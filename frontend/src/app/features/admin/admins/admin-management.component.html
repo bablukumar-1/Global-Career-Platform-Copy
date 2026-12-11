@@ -88,8 +88,15 @@
                 Portals: {{ admin.delegatedScope.portals.join(', ') || 'None' }}
               </td>
               <td class="px-4 py-3">
-                @if (confirmRevokeId() === admin.id) {
-                  <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="openManagePermissions(admin)"
+                    class="btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    Manage Permissions
+                  </button>
+                  @if (confirmRevokeId() === admin.id) {
                     <button
                       type="button"
                       (click)="confirmRevoke(admin.id)"
@@ -105,21 +112,201 @@
                     >
                       Cancel
                     </button>
-                  </div>
-                } @else {
-                  <button
-                    type="button"
-                    (click)="requestRevoke(admin.id)"
-                    class="rounded border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-                  >
-                    Revoke Access
-                  </button>
-                }
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="requestRevoke(admin.id)"
+                      class="rounded border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Revoke Access
+                    </button>
+                  }
+                </div>
               </td>
             </tr>
           }
         </tbody>
       </table>
+    </div>
+  }
+
+  <!-- Manage Admin Permissions Modal -->
+  @if (manageOpen()) {
+    <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-6" role="dialog" aria-modal="true" aria-label="Manage Admin Permissions">
+      <div class="my-4 w-full max-w-4xl rounded-xl bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <span class="badge-accent">Owner Only</span>
+            <h3 class="mt-1 text-xl font-bold text-slate-900">
+              Manage Permissions &mdash; {{ selectedAdminDetail()?.admin?.fullName || 'Admin' }}
+            </h3>
+            @if (selectedAdminDetail()?.admin; as adm) {
+              <p class="text-xs text-slate-500">{{ adm.email }} &bull; Status: {{ adm.status }}</p>
+            }
+          </div>
+          <button type="button" (click)="closeManagePermissions()" class="btn-secondary px-3 py-1 text-xs">Close</button>
+        </div>
+
+        @if (manageLoading()) {
+          <div class="py-8">
+            <app-loading-state message="Loading Admin permissions..." />
+          </div>
+        } @else {
+          @if (manageError()) {
+            <div role="alert" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              {{ manageError() }}
+            </div>
+          }
+
+          @if (selectedAdminDetail(); as detail) {
+            <div class="mt-5 space-y-6 text-sm">
+              <!-- Current Assigned Permissions (View & Delete) -->
+              <section class="rounded-lg border border-slate-200 p-4">
+                <h4 class="text-xs font-bold uppercase text-slate-600">Assigned Permissions</h4>
+                @if (detail.admin.delegatedPermissions.length === 0) {
+                  <p class="mt-2 text-xs text-slate-500">No permissions currently assigned.</p>
+                } @else {
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    @for (perm of detail.admin.delegatedPermissions; track perm) {
+                      <div class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">
+                        <span>{{ perm }}</span>
+                        @if (confirmDeletePermission() === perm) {
+                          <button type="button" (click)="confirmRemovePermission(perm)" [disabled]="submitting()" class="rounded bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+                            Confirm Remove
+                          </button>
+                          <button type="button" (click)="cancelDeletePermission()" class="text-[10px] text-slate-600 underline">
+                            Cancel
+                          </button>
+                        } @else {
+                          <button type="button" (click)="requestDeletePermission(perm)" title="Remove permission" class="text-red-600 hover:text-red-800">
+                            &times;
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </section>
+
+              <!-- Add Single Permission -->
+              <section class="rounded-lg border border-slate-200 p-4">
+                <h4 class="text-xs font-bold uppercase text-slate-600">Add Permission</h4>
+                @if (unassignedPermissions().length === 0) {
+                  <p class="mt-2 text-xs text-slate-500">All supported permissions are already assigned.</p>
+                } @else {
+                  <form [formGroup]="addPermissionForm" (ngSubmit)="onAddPermission()" class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
+                    <div>
+                      <label for="add-perm-select" class="block text-xs font-semibold text-slate-700">Permission</label>
+                      <select id="add-perm-select" formControlName="permission" class="form-input mt-1">
+                        @for (p of unassignedPermissions(); track p) {
+                          <option [value]="p">{{ p }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div>
+                      <label for="add-perm-reason" class="block text-xs font-semibold text-slate-700">Reason (optional)</label>
+                      <input id="add-perm-reason" type="text" formControlName="reason" class="form-input mt-1" placeholder="Audit reason..." />
+                    </div>
+                    <button type="submit" [disabled]="submitting()" class="btn-primary text-xs">
+                      Add Permission
+                    </button>
+                  </form>
+                }
+              </section>
+
+              <!-- Edit Full Permissions & Country/Portal Scope -->
+              <section class="rounded-lg border border-slate-200 p-4 space-y-4">
+                <h4 class="text-xs font-bold uppercase text-slate-600">Edit Permissions &amp; Scopes</h4>
+                <div>
+                  <span class="block text-xs font-semibold text-slate-700">Permissions</span>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    @for (p of detail.availablePermissions; track p) {
+                      <button
+                        type="button"
+                        (click)="toggleSelection(editPermissions, p)"
+                        class="rounded border px-2 py-1 text-xs font-medium"
+                        [class.border-indigo-600]="editPermissions().includes(p)"
+                        [class.bg-indigo-600]="editPermissions().includes(p)"
+                        [class.text-white]="editPermissions().includes(p)"
+                        [class.border-slate-300]="!editPermissions().includes(p)"
+                      >
+                        {{ p }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <span class="block text-xs font-semibold text-slate-700">Country Scope</span>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      @for (c of siteContext.countries(); track c.code) {
+                        <button
+                          type="button"
+                          (click)="toggleSelection(editCountries, c.code)"
+                          class="rounded border px-2 py-1 text-xs font-medium"
+                          [class.border-indigo-600]="editCountries().includes(c.code)"
+                          [class.bg-indigo-600]="editCountries().includes(c.code)"
+                          [class.text-white]="editCountries().includes(c.code)"
+                          [class.border-slate-300]="!editCountries().includes(c.code)"
+                        >
+                          {{ c.name }} ({{ c.code }})
+                        </button>
+                      }
+                    </div>
+                  </div>
+                  <div>
+                    <span class="block text-xs font-semibold text-slate-700">Portal Scope</span>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      @for (portal of detail.availablePortals; track portal) {
+                        <button
+                          type="button"
+                          (click)="toggleSelection(editPortals, portal)"
+                          class="rounded border px-2 py-1 text-xs font-medium"
+                          [class.border-indigo-600]="editPortals().includes(portal)"
+                          [class.bg-indigo-600]="editPortals().includes(portal)"
+                          [class.text-white]="editPortals().includes(portal)"
+                          [class.border-slate-300]="!editPortals().includes(portal)"
+                        >
+                          {{ portal }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <form [formGroup]="editScopeForm" (ngSubmit)="onSaveEditedPermissions()" class="flex flex-wrap items-end gap-3">
+                  <div class="flex-1 min-w-[200px]">
+                    <label for="edit-perm-reason" class="block text-xs font-semibold text-slate-700">Reason (optional)</label>
+                    <input id="edit-perm-reason" type="text" formControlName="reason" class="form-input mt-1" placeholder="Audit note for permission/scope update..." />
+                  </div>
+                  <button type="submit" [disabled]="submitting()" class="btn-primary text-xs">
+                    Save Changes
+                  </button>
+                </form>
+              </section>
+
+              <!-- Audit History -->
+              <section class="rounded-lg border border-slate-200 p-4">
+                <h4 class="text-xs font-bold uppercase text-slate-600">Permission Audit History</h4>
+                @if (detail.auditLogs.length === 0) {
+                  <p class="mt-2 text-xs text-slate-500">No permission audit entries recorded.</p>
+                } @else {
+                  <ul class="mt-2 space-y-1.5 text-xs text-slate-700">
+                    @for (log of detail.auditLogs; track log._id) {
+                      <li>
+                        <span class="font-semibold text-slate-900">{{ log.action }}</span>
+                        ({{ log.actorRole }} &bull; {{ log.status }})
+                        on {{ log.createdAt | date: 'medium' }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            </div>
+          }
+        }
+      </div>
     </div>
   }
 </div>

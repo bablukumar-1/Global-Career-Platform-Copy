@@ -1,7 +1,10 @@
 import { queryAuditLogs } from '../audit/audit.service.js';
 import {
   createOrPromoteAdmin,
+  getAdminPermissionsDetail,
+  grantAdminPermissions,
   listAdmins,
+  removeAdminPermission,
   revokeUserSessions,
   updateAdminPermissions
 } from './owner.service.js';
@@ -39,6 +42,62 @@ export async function createAdminHandler(req, res, next) {
   try {
     const admin = await createOrPromoteAdmin(req.body, req.user, getRequestContext(req));
     res.status(201).json({
+      success: true,
+      data: { admin }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/v1/owner/admins/:id/permissions
+ */
+export async function getAdminPermissionsDetailHandler(req, res, next) {
+  try {
+    const detail = await getAdminPermissionsDetail(req.params.id);
+    res.status(200).json({
+      success: true,
+      data: detail
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/owner/admins/:id/permissions/grant
+ */
+export async function grantAdminPermissionsHandler(req, res, next) {
+  try {
+    const admin = await grantAdminPermissions(
+      req.params.id,
+      req.body,
+      req.user,
+      getRequestContext(req)
+    );
+    res.status(200).json({
+      success: true,
+      data: { admin }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * DELETE /api/v1/owner/admins/:id/permissions/:permission
+ */
+export async function removeAdminPermissionHandler(req, res, next) {
+  try {
+    const admin = await removeAdminPermission(
+      req.params.id,
+      req.params.permission,
+      req.body,
+      req.user,
+      getRequestContext(req)
+    );
+    res.status(200).json({
       success: true,
       data: { admin }
     });

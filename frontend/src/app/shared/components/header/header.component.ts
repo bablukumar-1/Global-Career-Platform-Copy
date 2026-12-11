@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { SiteContextService } from '../../../core/services/site-context.service';
+import { PortalCode, SiteContextService } from '../../../core/services/site-context.service';
 
 @Component({
   selector: 'app-header',
@@ -20,13 +20,19 @@ export class HeaderComponent {
 
   readonly mobileMenuOpen = signal(false);
 
-  readonly portalLinks = [
-    { label: 'Government Jobs', path: '/gov' },
-    { label: 'Private Jobs', path: '/jobs' },
-    { label: 'Freelancing', path: '/freelance' },
-    { label: 'Career Tools', path: '/tools' },
-    { label: 'Career Blog', path: '/blog' }
-  ] as const;
+  readonly portalLinks: ReadonlyArray<{ label: string; path: string; portal: PortalCode }> = [
+    { label: 'Government Jobs', path: '/gov', portal: 'GOV' },
+    { label: 'Private Jobs', path: '/jobs', portal: 'PRIVATE' },
+    { label: 'Freelancing', path: '/freelance', portal: 'FREELANCE' },
+    { label: 'Career Tools', path: '/tools', portal: 'TOOLS' },
+    { label: 'Career Blog', path: '/blog', portal: 'BLOG' }
+  ];
+
+  readonly visiblePortalLinks = computed(() =>
+    this.portalLinks.filter(
+      (item) => this.authService.isOwner() || this.siteContext.isPortalEnabled(item.portal)
+    )
+  );
 
   readonly searchForm = this.fb.nonNullable.group({
     q: ['']

@@ -3,6 +3,7 @@ import { Location } from '../../models/location.model.js';
 import { AppError } from '../../utils/appError.js';
 import { slugify } from '../../utils/slugify.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { assertPortalPublishingAllowed } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 
 /**
@@ -437,6 +438,7 @@ export async function transitionGovPostStatus(id, input, actor, context = {}) {
     if (actor.roleCode !== ROLES.OWNER) {
       throw new AppError('Only Owner has final publishing authority', 403, 'OWNER_PUBLISH_ONLY');
     }
+    await assertPortalPublishingAllowed('GOV');
     if (post.verificationStatus !== 'VERIFIED') {
       throw new AppError('Only VERIFIED posts can be published', 400, 'MUST_BE_VERIFIED');
     }

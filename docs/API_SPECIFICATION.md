@@ -136,3 +136,19 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 | `GET` | `/owner/settings` | Read global platform settings | `OWNER` ONLY |
 | `PATCH` | `/owner/settings/:key` | Update global platform settings (`__v` OCC) | `OWNER` ONLY |
 | `GET` | `/owner/audit-logs` | Query immutable audit logs | `OWNER` ONLY |
+
+
+---
+
+## Phase 3 Implemented Endpoints Sync
+
+- **Search:** `GET /api/v1/search` (keyword, `portal`, `countryCode`, `locationId`, `categoryId`, `postType`, `employmentType`, `workMode`, pagination).
+- **Saved Items (Authenticated):** `GET /api/v1/saved-items`, `GET /api/v1/saved-items/ids`, `POST /api/v1/saved-items`, `DELETE /api/v1/saved-items`, `DELETE /api/v1/saved-items/:id`.
+- **Alerts Hub & Admin Console:**
+  - Public: `GET /api/v1/alerts/ticker`, `GET /api/v1/alerts/hub` (`optionalAuthenticate`, supports `usePreferences=true`).
+  - User Preferences: `GET /api/v1/alerts/preferences`, `PUT /api/v1/alerts/preferences`, `PATCH /api/v1/alerts/preferences/status`.
+  - Admin Console: `GET /api/v1/alerts/admin`, `GET /api/v1/alerts/admin/:id`, `GET /api/v1/alerts/admin/lookup-targets`, `POST /api/v1/alerts/admin`, `PATCH /api/v1/alerts/admin/:id`, `PATCH /api/v1/alerts/admin/:id/status`, `PATCH /api/v1/alerts/admin/:id/pin`.
+- **Employer Applicants (`EMPLOYER`):** `GET /api/v1/jobs/employer/applicants`, `GET /api/v1/jobs/employer/applicants/:applicationId`, `PATCH /api/v1/jobs/employer/applicants/:applicationId/status`.
+- **Owner Governance (`OWNER`):** `GET /api/v1/owner/overview`, `GET /api/v1/owner/portals`, `PATCH /api/v1/owner/portals/:code/status`, `GET/POST /api/v1/owner/admins*`, `PATCH/DELETE /api/v1/owner/admins/:id/permissions`.
+- **User Management (`OWNER` / scoped `ADMIN`):** `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:id`, `PATCH /api/v1/admin/users/:id/status`.
+- **Public Portal Status:** `GET /api/v1/portals/status`.

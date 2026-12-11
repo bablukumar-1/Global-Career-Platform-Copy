@@ -235,3 +235,20 @@ export const myApplicationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20)
 });
+
+export const applicationIdParamSchema = z.object({
+  applicationId: objectIdSchema
+});
+
+export const listEmployerApplicantsQuerySchema = z.object({
+  jobId: objectIdSchema.optional(),
+  status: z.enum(['SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED', 'REJECTED', 'HIRED']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20)
+});
+
+export const updateApplicationStatusSchema = z.object({
+  status: z.enum(['UNDER_REVIEW', 'SHORTLISTED', 'REJECTED', 'HIRED']),
+  employerNote: z.string().trim().max(1000).nullable().optional(),
+  version: z.number().int().min(0).optional()
+});

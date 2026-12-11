@@ -1,9 +1,13 @@
+import { Alert } from '../../models/alert.model.js';
 import { AlertSubscription } from '../../models/alertSubscription.model.js';
 import { GovernmentPost } from '../../models/governmentPost.model.js';
 import { Job } from '../../models/job.model.js';
 import { Location } from '../../models/location.model.js';
 import { AppError } from '../../utils/appError.js';
+import { createAuditLog } from '../audit/audit.service.js';
 import { getHierarchiesMap } from '../locations/locations.service.js';
+import { getAllPortalConfigs } from '../portals/portals.service.js';
+import { ROLES } from '../rbac/rbac.constants.js';
 
 const POST_TYPE_TO_SECTION = Object.freeze({
   JOB: { segment: 'jobs', label: 'Government Jobs', portal: 'GOV', portalLabel: 'Gov Portal' },
@@ -55,17 +59,25 @@ export async function getTickerAlerts(filters = {}) {
     jobQuery.countryCode = code;
   }
 
+  const { portals } = await getAllPortalConfigs();
+  const govEnabled = Boolean(portals.GOV?.enabled);
+  const privateEnabled = Boolean(portals.PRIVATE?.enabled);
+
   const [posts, jobs] = await Promise.all([
-    GovernmentPost.find(govQuery)
-      .populate('locationIds', 'name levelKey')
-      .sort({ publishedAt: -1, createdAt: -1 })
-      .limit(limit)
-      .lean(),
-    Job.find(jobQuery)
-      .populate('locationIds', 'name levelKey')
-      .sort({ publishedAt: -1, createdAt: -1 })
-      .limit(limit)
-      .lean()
+    govEnabled
+      ? GovernmentPost.find(govQuery)
+          .populate('locationIds', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(limit)
+          .lean()
+      : Promise.resolve([]),
+    privateEnabled
+      ? Job.find(jobQuery)
+          .populate('locationIds', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(limit)
+          .lean()
+      : Promise.resolve([])
   ]);
 
   const govAlerts = posts.map((post) => {
@@ -271,4 +283,688 @@ export async function toggleUserAlertStatus(userId, isActive) {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
   return getUserAlertPreferences(userId);
+}
+
+/**
+ * Escapes regex special characters for safe keyword filtering.
+ *
+ * @param {string} value - Raw search input.
+ * @returns {string}
+ */
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Enforces delegated portal and country scope for ADMINs; OWNER bypasses scope restrictions.
+ *
+ * @param {{ roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {'GOV' | 'PRIVATE'} portalCode
+ * @param {string} countryCode
+ * @throws {AppError} 403 FORBIDDEN when actor is outside delegated scope.
+ */
+function assertAlertScope(actor, portalCode, countryCode) {
+  if (actor.roleCode === ROLES.OWNER) {
+    return;
+  }
+  const portals = actor.delegatedScope?.portals || [];
+  const countries = actor.delegatedScope?.countries || [];
+
+  if (portals.length > 0 && !portals.includes(portalCode)) {
+    throw new AppError(`Access denied outside delegated ${portalCode} portal scope`, 403, 'FORBIDDEN');
+  }
+  if (countryCode && countries.length > 0 && !countries.includes(countryCode.toUpperCase())) {
+    throw new AppError(
+      `Access denied outside delegated country scope for ${countryCode}`,
+      403,
+      'FORBIDDEN'
+    );
+  }
+}
+
+/**
+ * Maps a published GovernmentPost into a standardized public alert item.
+ *
+ * @param {Record<string, any>} post - GovernmentPost lean document.
+ * @param {{ isPinned?: boolean, overrideTitle?: string }} [options]
+ * @returns {Record<string, unknown>}
+ */
+function mapGovPostToAlert(post, options = {}) {
+  const section = POST_TYPE_TO_SECTION[post.postType] || {
+    segment: 'jobs',
+    label: 'Government Jobs',
+    portal: 'GOV',
+    portalLabel: 'Gov Portal'
+  };
+  const countryLower = post.countryCode.toLowerCase();
+  const locationLabel = post.isNational
+    ? 'National'
+    : post.locationIds?.map((l) => l.name).join(', ') || post.countryCode;
+
+  return {
+    id: post._id.toString(),
+    targetType: 'GOV_POST',
+    title: options.overrideTitle || post.title,
+    organization: post.departmentName,
+    postType: post.postType,
+    portal: 'GOV',
+    portalLabel: 'Government Portal',
+    categoryLabel: section.label,
+    countryCode: post.countryCode,
+    locationLabel,
+    isPinned: Boolean(options.isPinned),
+    publishedAt: post.publishedAt,
+    route: `/gov/${countryLower}/${section.segment}/${post.slug}`
+  };
+}
+
+/**
+ * Maps a published Private Job into a standardized public alert item.
+ *
+ * @param {Record<string, any>} job - Job lean document.
+ * @param {{ isPinned?: boolean, overrideTitle?: string }} [options]
+ * @returns {Record<string, unknown>}
+ */
+function mapJobToAlert(job, options = {}) {
+  const locationLabel =
+    job.workMode === 'REMOTE'
+      ? `Remote (${job.countryCode})`
+      : job.locationIds?.map((l) => l.name).join(', ') || job.countryCode;
+
+  return {
+    id: job._id.toString(),
+    targetType: 'JOB',
+    title: options.overrideTitle || job.title,
+    organization: job.companyName,
+    postType: 'PRIVATE_JOB',
+    portal: 'PRIVATE',
+    portalLabel: 'Private Jobs',
+    categoryLabel: 'Private Jobs',
+    countryCode: job.countryCode,
+    locationLabel,
+    isPinned: Boolean(options.isPinned),
+    publishedAt: job.publishedAt,
+    route: `/jobs/detail/${job.slug}`
+  };
+}
+
+/**
+ * Retrieves paginated public alerts for `/alerts` combining active curated/pinned alerts
+ * (referencing live published listings) with live published Government Posts and Private Jobs.
+ * Respects disabled portals and optional authenticated user alert preferences.
+ *
+ * @param {{
+ *   portal?: 'GOV' | 'PRIVATE',
+ *   countryCode?: string,
+ *   postType?: string,
+ *   usePreferences?: boolean,
+ *   page?: number,
+ *   limit?: number
+ * }} filters
+ * @param {string | null} [userId]
+ * @returns {Promise<{
+ *   items: Array<Record<string, unknown>>,
+ *   meta: { page: number, limit: number, total: number, totalPages: number },
+ *   disabledPortals: string[],
+ *   preferencesApplied: boolean
+ * }>}
+ * @throws {AppError} 503 PORTAL_DISABLED if filtering specifically for a disabled portal.
+ */
+export async function getAlertsHub(filters = {}, userId = null) {
+  const { portals } = await getAllPortalConfigs();
+  const govEnabled = Boolean(portals.GOV?.enabled);
+  const privateEnabled = Boolean(portals.PRIVATE?.enabled);
+
+  const disabledPortals = [];
+  if (!govEnabled) disabledPortals.push('GOV');
+  if (!privateEnabled) disabledPortals.push('PRIVATE');
+
+  if (filters.portal === 'GOV' && !govEnabled) {
+    throw new AppError(
+      portals.GOV?.maintenanceMessage || 'Government Jobs & Information is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+  if (filters.portal === 'PRIVATE' && !privateEnabled) {
+    throw new AppError(
+      portals.PRIVATE?.maintenanceMessage || 'Global Private Jobs is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
+  let preferencesApplied = false;
+  let prefCountries = [];
+  let prefPostTypes = [];
+  let prefKeywordRegex = null;
+
+  if (filters.usePreferences && userId) {
+    const sub = await AlertSubscription.findOne({ userId, isActive: true }).lean();
+    if (sub) {
+      preferencesApplied = true;
+      prefCountries = sub.countries || [];
+      prefPostTypes = sub.postTypes || [];
+      if (sub.keywords?.trim()) {
+        prefKeywordRegex = new RegExp(escapeRegex(sub.keywords.trim()), 'i');
+      }
+    }
+  }
+
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(30, Math.max(1, Number(filters.limit) || 15));
+  const now = new Date();
+
+  const includeGov =
+    govEnabled &&
+    (!filters.portal || filters.portal === 'GOV') &&
+    filters.postType !== 'PRIVATE_JOB';
+  const includePrivate =
+    privateEnabled &&
+    (!filters.portal || filters.portal === 'PRIVATE') &&
+    (!filters.postType || filters.postType === 'PRIVATE_JOB');
+
+  if (!includeGov && !includePrivate) {
+    return {
+      items: [],
+      meta: { page, limit, total: 0, totalPages: 1 },
+      disabledPortals,
+      preferencesApplied
+    };
+  }
+
+  const enabledPortalCodes = [];
+  if (includeGov) enabledPortalCodes.push('GOV');
+  if (includePrivate) enabledPortalCodes.push('PRIVATE');
+
+  // 1. Curated / Pinned alerts (active, non-deleted, non-expired, within enabled portals)
+  const curatedQuery = {
+    isDeleted: false,
+    isActive: true,
+    portalCode: { $in: enabledPortalCodes },
+    $and: [{ $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] }]
+  };
+  if (filters.countryCode) {
+    curatedQuery.countryCode = filters.countryCode;
+  } else if (prefCountries.length > 0) {
+    curatedQuery.countryCode = { $in: prefCountries };
+  }
+  if (filters.postType) {
+    curatedQuery.postType = filters.postType;
+  }
+  if (prefKeywordRegex) {
+    curatedQuery.title = prefKeywordRegex;
+  }
+
+  const curatedAlertsRaw = await Alert.find(curatedQuery)
+    .populate({
+      path: 'targetId',
+      populate: { path: 'locationIds', select: 'name levelKey' }
+    })
+    .sort({ isPinned: -1, pinnedAt: -1, createdAt: -1 })
+    .limit(50)
+    .lean();
+
+  const seenTargets = new Set();
+  const curatedItems = [];
+
+  for (const row of curatedAlertsRaw) {
+    const target = row.targetId;
+    if (!target || target.isDeleted) continue;
+    if (target.expiresAt && new Date(target.expiresAt) <= now) continue;
+
+    if (row.targetType === 'GOV_POST') {
+      if (target.verificationStatus !== 'PUBLISHED') continue;
+      const key = `GOV_POST:${target._id.toString()}`;
+      if (seenTargets.has(key)) continue;
+      seenTargets.add(key);
+      curatedItems.push(mapGovPostToAlert(target, { isPinned: row.isPinned, overrideTitle: row.title }));
+    } else {
+      if (target.publicationStatus !== 'PUBLISHED' || target.verificationStatus !== 'VERIFIED') continue;
+      const key = `JOB:${target._id.toString()}`;
+      if (seenTargets.has(key)) continue;
+      seenTargets.add(key);
+      curatedItems.push(mapJobToAlert(target, { isPinned: row.isPinned, overrideTitle: row.title }));
+    }
+  }
+
+  // 2. Live published listings
+  const govQuery = {
+    isDeleted: false,
+    verificationStatus: 'PUBLISHED',
+    $and: [{ $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] }]
+  };
+  const jobQuery = {
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    $and: [{ $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] }]
+  };
+
+  if (filters.countryCode) {
+    govQuery.countryCode = filters.countryCode;
+    jobQuery.countryCode = filters.countryCode;
+  } else if (prefCountries.length > 0) {
+    govQuery.countryCode = { $in: prefCountries };
+    jobQuery.countryCode = { $in: prefCountries };
+  }
+
+  if (filters.postType && filters.postType !== 'PRIVATE_JOB') {
+    govQuery.postType = filters.postType;
+  } else if (prefPostTypes.length > 0) {
+    govQuery.postType = { $in: prefPostTypes };
+  }
+
+  if (prefKeywordRegex) {
+    govQuery.$and.push({ $or: [{ title: prefKeywordRegex }, { departmentName: prefKeywordRegex }] });
+    jobQuery.$and.push({ $or: [{ title: prefKeywordRegex }, { companyName: prefKeywordRegex }] });
+  }
+
+  const fetchLimit = page * limit + curatedItems.length;
+
+  const [govPosts, govTotal, jobs, jobTotal] = await Promise.all([
+    includeGov
+      ? GovernmentPost.find(govQuery)
+          .populate('locationIds', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includeGov ? GovernmentPost.countDocuments(govQuery) : Promise.resolve(0),
+    includePrivate
+      ? Job.find(jobQuery)
+          .populate('locationIds', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includePrivate ? Job.countDocuments(jobQuery) : Promise.resolve(0)
+  ]);
+
+  const liveItems = [];
+  for (const post of govPosts) {
+    const key = `GOV_POST:${post._id.toString()}`;
+    if (!seenTargets.has(key)) {
+      liveItems.push(mapGovPostToAlert(post));
+    }
+  }
+  for (const job of jobs) {
+    const key = `JOB:${job._id.toString()}`;
+    if (!seenTargets.has(key)) {
+      liveItems.push(mapJobToAlert(job));
+    }
+  }
+
+  liveItems.sort((a, b) => {
+    const tA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+    const tB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+    return tB - tA;
+  });
+
+  const combined = [...curatedItems, ...liveItems];
+  const skip = (page - 1) * limit;
+  const total = govTotal + jobTotal;
+
+  return {
+    items: combined.slice(skip, skip + limit),
+    meta: {
+      page,
+      limit,
+      total: Math.max(total, combined.length),
+      totalPages: Math.max(1, Math.ceil(Math.max(total, combined.length) / limit))
+    },
+    disabledPortals,
+    preferencesApplied
+  };
+}
+
+/**
+ * Lists curated alerts for the Admin Alerts Console, scoped by Admin's delegated portals/countries.
+ *
+ * @param {{ roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {Record<string, any>} filters
+ * @returns {Promise<{ items: Array<Record<string, unknown>>, meta: Record<string, number> }>}
+ */
+export async function listAdminAlerts(actor, filters = {}) {
+  const query = { isDeleted: false };
+
+  if (actor.roleCode !== ROLES.OWNER) {
+    const portals = actor.delegatedScope?.portals || [];
+    const countries = actor.delegatedScope?.countries || [];
+    if (portals.length > 0) {
+      query.portalCode = { $in: portals };
+    }
+    if (countries.length > 0) {
+      query.countryCode = { $in: countries };
+    }
+  }
+
+  if (filters.portalCode) {
+    assertAlertScope(actor, filters.portalCode, filters.countryCode || '');
+    query.portalCode = filters.portalCode;
+  }
+  if (filters.countryCode) {
+    if (actor.roleCode !== ROLES.OWNER) {
+      const countries = actor.delegatedScope?.countries || [];
+      if (countries.length > 0 && !countries.includes(filters.countryCode)) {
+        throw new AppError(
+          `Access denied outside delegated country scope for ${filters.countryCode}`,
+          403,
+          'FORBIDDEN'
+        );
+      }
+    }
+    query.countryCode = filters.countryCode;
+  }
+  if (filters.isPinned === 'true' || filters.isPinned === 'false') {
+    query.isPinned = filters.isPinned === 'true';
+  }
+  if (filters.isActive === 'true' || filters.isActive === 'false') {
+    query.isActive = filters.isActive === 'true';
+  }
+  if (filters.q) {
+    query.title = new RegExp(escapeRegex(filters.q), 'i');
+  }
+
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const [items, total] = await Promise.all([
+    Alert.find(query)
+      .populate('targetId', 'title slug countryCode postType companyName departmentName')
+      .populate('createdBy', 'fullName roleCode')
+      .sort({ isPinned: -1, pinnedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Alert.countDocuments(query)
+  ]);
+
+  return {
+    items,
+    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+  };
+}
+
+/**
+ * Returns a single curated alert for Admin/Owner inspection, enforcing delegated scope.
+ *
+ * @param {{ roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {string} alertId
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function getAdminAlertDetail(actor, alertId) {
+  const alert = await Alert.findOne({ _id: alertId, isDeleted: false })
+    .populate('targetId', 'title slug countryCode postType companyName departmentName')
+    .populate('createdBy', 'fullName roleCode')
+    .populate('updatedBy', 'fullName roleCode')
+    .lean();
+
+  if (!alert) {
+    throw new AppError('Alert not found', 404, 'ALERT_NOT_FOUND');
+  }
+
+  assertAlertScope(actor, alert.portalCode, alert.countryCode);
+  return alert;
+}
+
+/**
+ * Looks up published Government Posts or Private Jobs within the Admin's scope for alert creation.
+ *
+ * @param {{ roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {{ targetType: 'GOV_POST' | 'JOB', q?: string, limit?: number }} queryInput
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+export async function lookupAlertTargets(actor, queryInput) {
+  const portalCode = queryInput.targetType === 'GOV_POST' ? 'GOV' : 'PRIVATE';
+  assertAlertScope(actor, portalCode, '');
+
+  const countries = actor.roleCode === ROLES.OWNER ? [] : actor.delegatedScope?.countries || [];
+  const limit = Math.min(25, Math.max(1, Number(queryInput.limit) || 15));
+  const keywordRegex = queryInput.q ? new RegExp(escapeRegex(queryInput.q), 'i') : null;
+
+  if (queryInput.targetType === 'GOV_POST') {
+    const query = { isDeleted: false, verificationStatus: 'PUBLISHED' };
+    if (countries.length > 0) query.countryCode = { $in: countries };
+    if (keywordRegex) query.title = keywordRegex;
+
+    const posts = await GovernmentPost.find(query)
+      .select('title slug countryCode postType departmentName publishedAt')
+      .sort({ publishedAt: -1 })
+      .limit(limit)
+      .lean();
+
+    return posts.map((p) => ({
+      targetType: 'GOV_POST',
+      targetId: p._id.toString(),
+      title: p.title,
+      organization: p.departmentName,
+      countryCode: p.countryCode,
+      postType: p.postType
+    }));
+  }
+
+  const query = {
+    isDeleted: false,
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED'
+  };
+  if (countries.length > 0) query.countryCode = { $in: countries };
+  if (keywordRegex) query.title = keywordRegex;
+
+  const jobs = await Job.find(query)
+    .select('title slug countryCode companyName publishedAt')
+    .sort({ publishedAt: -1 })
+    .limit(limit)
+    .lean();
+
+  return jobs.map((j) => ({
+    targetType: 'JOB',
+    targetId: j._id.toString(),
+    title: j.title,
+    organization: j.companyName,
+    countryCode: j.countryCode,
+    postType: 'PRIVATE_JOB'
+  }));
+}
+
+/**
+ * Creates a curated alert referencing a published GovernmentPost or Job.
+ *
+ * @param {{ id: string, roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {{ targetType: 'GOV_POST' | 'JOB', targetId: string, title?: string, isActive?: boolean, expiresAt?: Date | null }} input
+ * @param {{ ipAddress?: string | null, userAgent?: string | null }} [context]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function createAdminAlert(actor, input, context = {}) {
+  const portalCode = input.targetType === 'GOV_POST' ? 'GOV' : 'PRIVATE';
+  const targetModel = input.targetType === 'GOV_POST' ? 'GovernmentPost' : 'Job';
+
+  const target =
+    input.targetType === 'GOV_POST'
+      ? await GovernmentPost.findOne({
+          _id: input.targetId,
+          isDeleted: false,
+          verificationStatus: 'PUBLISHED'
+        }).lean()
+      : await Job.findOne({
+          _id: input.targetId,
+          isDeleted: false,
+          publicationStatus: 'PUBLISHED',
+          verificationStatus: 'VERIFIED'
+        }).lean();
+
+  if (!target) {
+    throw new AppError('Published target listing not found', 404, 'LISTING_NOT_FOUND');
+  }
+
+  assertAlertScope(actor, portalCode, target.countryCode);
+
+  const created = await Alert.create({
+    title: input.title || target.title,
+    targetType: input.targetType,
+    targetId: target._id,
+    targetModel,
+    portalCode,
+    countryCode: target.countryCode,
+    postType: input.targetType === 'GOV_POST' ? target.postType : 'PRIVATE_JOB',
+    isActive: input.isActive ?? true,
+    expiresAt: input.expiresAt ?? target.expiresAt ?? null,
+    createdBy: actor.id
+  });
+
+  await createAuditLog({
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    action: 'ALERT_CREATED',
+    resourceType: 'Alert',
+    resourceId: created._id.toString(),
+    afterSnapshot: {
+      title: created.title,
+      portalCode: created.portalCode,
+      countryCode: created.countryCode,
+      isActive: created.isActive
+    },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return getAdminAlertDetail(actor, created._id.toString());
+}
+
+/**
+ * Updates a curated alert's title, expiry, or active state.
+ *
+ * @param {{ id: string, roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {string} alertId
+ * @param {{ title?: string, isActive?: boolean, expiresAt?: Date | null, version?: number }} input
+ * @param {{ ipAddress?: string | null, userAgent?: string | null }} [context]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function updateAdminAlert(actor, alertId, input, context = {}) {
+  const alert = await Alert.findOne({ _id: alertId, isDeleted: false });
+  if (!alert) {
+    throw new AppError('Alert not found', 404, 'ALERT_NOT_FOUND');
+  }
+
+  assertAlertScope(actor, alert.portalCode, alert.countryCode);
+
+  if (typeof input.version === 'number' && alert.__v !== input.version) {
+    throw new AppError('Alert was modified concurrently', 409, 'CONFLICT');
+  }
+
+  const beforeSnapshot = {
+    title: alert.title,
+    isActive: alert.isActive,
+    expiresAt: alert.expiresAt
+  };
+
+  if (input.title !== undefined) alert.title = input.title;
+  if (input.isActive !== undefined) alert.isActive = input.isActive;
+  if (input.expiresAt !== undefined) alert.expiresAt = input.expiresAt;
+  alert.updatedBy = actor.id;
+
+  await alert.save();
+
+  await createAuditLog({
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    action: 'ALERT_UPDATED',
+    resourceType: 'Alert',
+    resourceId: alert._id.toString(),
+    beforeSnapshot,
+    afterSnapshot: {
+      title: alert.title,
+      isActive: alert.isActive,
+      expiresAt: alert.expiresAt
+    },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return getAdminAlertDetail(actor, alert._id.toString());
+}
+
+/**
+ * Activates or deactivates a curated alert.
+ *
+ * @param {{ id: string, roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {string} alertId
+ * @param {{ isActive: boolean, version?: number }} input
+ * @param {{ ipAddress?: string | null, userAgent?: string | null }} [context]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function toggleAdminAlertStatus(actor, alertId, input, context = {}) {
+  const alert = await Alert.findOne({ _id: alertId, isDeleted: false });
+  if (!alert) {
+    throw new AppError('Alert not found', 404, 'ALERT_NOT_FOUND');
+  }
+
+  assertAlertScope(actor, alert.portalCode, alert.countryCode);
+
+  if (typeof input.version === 'number' && alert.__v !== input.version) {
+    throw new AppError('Alert was modified concurrently', 409, 'CONFLICT');
+  }
+
+  const beforeSnapshot = { isActive: alert.isActive };
+  alert.isActive = input.isActive;
+  alert.updatedBy = actor.id;
+  await alert.save();
+
+  await createAuditLog({
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    action: 'ALERT_STATUS_UPDATED',
+    resourceType: 'Alert',
+    resourceId: alert._id.toString(),
+    beforeSnapshot,
+    afterSnapshot: { isActive: alert.isActive },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return getAdminAlertDetail(actor, alert._id.toString());
+}
+
+/**
+ * Pins or unpins a curated alert (requires `alerts:pin`).
+ *
+ * @param {{ id: string, roleCode: string, delegatedScope?: { portals?: string[], countries?: string[] } }} actor
+ * @param {string} alertId
+ * @param {{ isPinned: boolean, version?: number }} input
+ * @param {{ ipAddress?: string | null, userAgent?: string | null }} [context]
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function pinAdminAlert(actor, alertId, input, context = {}) {
+  const alert = await Alert.findOne({ _id: alertId, isDeleted: false });
+  if (!alert) {
+    throw new AppError('Alert not found', 404, 'ALERT_NOT_FOUND');
+  }
+
+  assertAlertScope(actor, alert.portalCode, alert.countryCode);
+
+  if (typeof input.version === 'number' && alert.__v !== input.version) {
+    throw new AppError('Alert was modified concurrently', 409, 'CONFLICT');
+  }
+
+  const beforeSnapshot = { isPinned: alert.isPinned };
+  alert.isPinned = input.isPinned;
+  alert.pinnedAt = input.isPinned ? new Date() : null;
+  alert.updatedBy = actor.id;
+  await alert.save();
+
+  await createAuditLog({
+    actorId: actor.id,
+    actorRole: actor.roleCode,
+    action: 'ALERT_PIN_UPDATED',
+    resourceType: 'Alert',
+    resourceId: alert._id.toString(),
+    beforeSnapshot,
+    afterSnapshot: { isPinned: alert.isPinned },
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return getAdminAlertDetail(actor, alert._id.toString());
 }

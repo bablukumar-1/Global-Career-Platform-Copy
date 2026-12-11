@@ -100,3 +100,20 @@ Supports country-scoped browsing (`/gov/:countryCode/...`) as well as global/mul
 | `/admin/admins` | Delegated Admin creation & permission matrix | **`OWNER` ONLY** |
 | `/admin/settings` | Global platform settings & feature flags | **`OWNER` ONLY** |
 | `/admin/audit-logs` | Immutable audit trail viewer | **`OWNER` ONLY** (or read-only if explicitly delegated) |
+
+
+---
+
+## Phase 3 Implemented Routes Sync
+
+| Route | Component / Scope | Access | Status |
+| :--- | :--- | :--- | :--- |
+| `/gov`, `/gov/:country`, `/gov/:country/:section`, `/gov/:country/:section/:slug` | Government Portal | Public (gated by `GOV` portal status) | Implemented |
+| `/jobs`, `/jobs/detail/:slug`, `/jobs/recommended` | Private Jobs & Recommendations | Public / Auth (`PRIVATE` portal gated) | Implemented |
+| `/employer/jobs`, `/employer/applicants` | Employer Workspace & Applicant Review | `EMPLOYER` | Implemented |
+| `/dashboard`, `/dashboard/alerts`, `/dashboard/applications`, `/dashboard/saved-items` | Candidate / User Dashboard | Authenticated | Implemented |
+| `/search` | Unified Global Search | Public (filters out disabled portals) | Implemented |
+| `/alerts` | Centralized Alerts Hub | Public (optional preference matching) | Implemented |
+| `/portal-unavailable/:code` | Disabled Portal Notice | Public | Implemented |
+| `/admin`, `/admin/users`, `/admin/admins`, `/admin/portals`, `/admin/alerts`, `/admin/gov/*`, `/admin/private-jobs`, `/admin/locations`, `/admin/categories`, `/admin/skills`, `/admin/audit-logs`, `/admin/settings` | Owner / Admin Console | `OWNER` / scoped `ADMIN` | Implemented |
+| `/freelance`, `/tools`, `/blog` | Future Portals | Public (portal gated) | Placeholder (Phase 4–5) |

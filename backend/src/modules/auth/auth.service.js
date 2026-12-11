@@ -8,6 +8,7 @@ import { Session } from '../../models/session.model.js';
 import { User, toSafeUser } from '../../models/user.model.js';
 import { AppError } from '../../utils/appError.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { getHierarchiesMap } from '../locations/locations.service.js';
 import { deliverPasswordResetToken } from './passwordResetDelivery.service.js';
 import { generateOpaqueToken, hashToken, signAccessToken } from './token.service.js';
 
@@ -61,6 +62,14 @@ export async function registerUser(input, context = {}) {
   const tokenFamilyId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + env.refreshTokenTtlDays * 24 * 60 * 60 * 1000);
 
+  const normalizedCountry = input.countryCode ? input.countryCode.trim().toUpperCase() : null;
+  if (normalizedCountry) {
+    const hierarchies = await getHierarchiesMap();
+    if (!hierarchies[normalizedCountry]) {
+      throw new AppError(`Country ${normalizedCountry} is not configured`, 400, 'COUNTRY_NOT_CONFIGURED');
+    }
+  }
+
   const dbSession = await mongoose.startSession();
   let createdUser;
 
@@ -75,6 +84,7 @@ export async function registerUser(input, context = {}) {
             passwordHash,
             fullName: input.fullName.trim(),
             phone: input.phone?.trim() || null,
+            countryCode: normalizedCountry,
             roleId: roleDoc?._id ?? null,
             roleCode: input.role,
             delegatedPermissions: [],

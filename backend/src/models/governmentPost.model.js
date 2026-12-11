@@ -241,6 +241,7 @@ governmentPostSchema.index({
   publishedAt: -1
 });
 governmentPostSchema.index({ verificationStatus: 1, lastDate: 1 });
+governmentPostSchema.index({ verificationStatus: 1, isDeleted: 1, publishedAt: -1 });
 governmentPostSchema.index({ locationIds: 1 });
 
 /**

@@ -52,3 +52,32 @@ When a user clicks an alert, the frontend navigates directly to the canonical li
 ### 3. Owner-Controlled Management & Personalized User Alerts
 - **Owner/Permitted Admin:** Can create, pin, set priority, schedule `startsAt`/`expiresAt`, and pause/archive ticker alerts from `/admin/alerts`.
 - **Personalized User Alerts:** Authenticated users configure alert preferences (portals, countries, locations, categories, keywords) in `/dashboard/alerts`. When new verified Government Posts or Private Jobs match a user's preferences, the backend generates in-app `notifications` (and optional email digests if free SMTP is configured—see [OPEN_DECISIONS.md](OPEN_DECISIONS.md)).
+
+
+---
+
+## Phase 3 Implementation Sync (Live Overview & Alerts)
+
+- **Live Owner Overview (`GET /api/v1/owner/overview`):** Implemented via bounded MongoDB `$facet` aggregations (`User`, `GovernmentPost`, `Job`, `JobApplication`, `AuditLog`). External apply clicks (`Job.applyClickCount` and `APPLICATION_LINK_OPENED`) are reported separately from confirmed `INTERNAL` `SUBMITTED` applications.
+- **Alerts Hub (`/api/v1/alerts/hub`) & Curated `Alert` Model:** Combines active curated/pinned `Alert` documents (referencing published `GovernmentPost` or `Job` records) with live published listings, deduplicated and filtered by enabled portals and optional user `AlertSubscription` preferences.
+- **Deferred to Phase 6:** Full `AnalyticsEvents` ingestion, bot filtering, and `DailyAnalytics` rollups remain deferred to Phase 6.
+
+
+---
+
+## Country-Wise Analytics & Owner Activity Alerts (Planning Classification)
+
+### 1. Existing Implemented Metrics (Phase 3.5A-2)
+- **Registered Users (`User.countryCode`):** Live Owner Overview (`GET /api/v1/owner/overview`) reports registered-user counts separately for India (`IN`), USA (`US`), UAE (`AE`), UK (`GB`), Russia (`RU`), `Other`, and `Unknown`.
+
+### 2. Planned Phase 6 Expansion — Country-Wise Visitor Analytics (Not Yet Implemented)
+- **Strict Separation:** Registered users (`User.countryCode`) and website visitors must remain **strictly separate** metrics (never mixed or double-counted).
+- **Visitor Metrics:** Country-wise visitors, unique visitors, sessions, page views, and portal-wise breakdown.
+- **Date Filters:** `Today`, `7 days`, `30 days`, `90 days`, and custom date range.
+- **Privacy & ₹0 Budget:** Uses privacy-conscious country-level GeoIP detection (`OD-21`, e.g., local zero-cost GeoIP DB or proxy country header) without storing raw IP addresses or using paid analytics APIs.
+
+### 3. Planned Phase 3 Enhancement — Owner Activity Alerts & Notification Center (Not Yet Implemented)
+- **`OWNER`-Only Header Bell & `/admin/notifications`:**
+  - Notification **Bell icon** with live **unread badge** on desktop and mobile Owner Dashboard navigation/header; clicking navigates directly to `/admin/notifications` (no dropdown or popover).
+  - Full `/admin/notifications` page showing separate **Total Alerts** and **Unread Alerts** counts, **All** / **Unread** views, **Admin** & **Employer** role filters, **country / portal / date / action** filters, safe before/after diffs with affected-record navigation, and **Mark as Read** / **Mark All as Read**.
+- **Architecture:** Reuses immutable `AuditLog` for `ADMIN` and `EMPLOYER` mutations only (never `CANDIDATE`, `FREELANCER`, or `CLIENT`), keeping read/unread state separate (`OD-20`), without duplicating audit history, exposing secrets, or using paid notification APIs.

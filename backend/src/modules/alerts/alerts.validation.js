@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALERT_PORTAL_CODES, ALERT_TARGET_TYPES } from '../../models/alert.model.js';
 import { GOV_POST_TYPES } from '../../models/governmentPost.model.js';
 
 const countryCodeSchema = z
@@ -7,11 +8,20 @@ const countryCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z]{2}$/, 'Country code must be 2 uppercase letters');
 
-const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid location ID format');
+const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID format');
 const postTypeEnum = z.enum(/** @type {[string, ...string[]]} */ ([...GOV_POST_TYPES]));
 
 export const tickerQuerySchema = z.object({
   countryCode: countryCodeSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(30).default(15)
+});
+
+export const alertsHubQuerySchema = z.object({
+  portal: z.enum(ALERT_PORTAL_CODES).optional(),
+  countryCode: countryCodeSchema.optional(),
+  postType: z.enum(/** @type {[string, ...string[]]} */ ([...GOV_POST_TYPES, 'PRIVATE_JOB'])).optional(),
+  usePreferences: z.coerce.boolean().default(false),
+  page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(30).default(15)
 });
 
@@ -27,4 +37,49 @@ export const upsertAlertPreferencesSchema = z.object({
 
 export const toggleAlertStatusSchema = z.object({
   isActive: z.boolean()
+});
+
+export const alertIdParamSchema = z.object({
+  id: objectIdSchema
+});
+
+export const adminAlertsQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  portalCode: z.enum(ALERT_PORTAL_CODES).optional(),
+  countryCode: countryCodeSchema.optional(),
+  isPinned: z.enum(['true', 'false']).optional(),
+  isActive: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20)
+});
+
+export const lookupAlertTargetsQuerySchema = z.object({
+  targetType: z.enum(ALERT_TARGET_TYPES),
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(25).default(15)
+});
+
+export const createAdminAlertSchema = z.object({
+  targetType: z.enum(ALERT_TARGET_TYPES),
+  targetId: objectIdSchema,
+  title: z.string().trim().min(3).max(220).optional(),
+  isActive: z.boolean().default(true),
+  expiresAt: z.coerce.date().nullable().optional()
+});
+
+export const updateAdminAlertSchema = z.object({
+  title: z.string().trim().min(3).max(220).optional(),
+  isActive: z.boolean().optional(),
+  expiresAt: z.coerce.date().nullable().optional(),
+  version: z.number().int().min(0).optional()
+});
+
+export const toggleAdminAlertStatusSchema = z.object({
+  isActive: z.boolean(),
+  version: z.number().int().min(0).optional()
+});
+
+export const pinAdminAlertSchema = z.object({
+  isPinned: z.boolean(),
+  version: z.number().int().min(0).optional()
 });

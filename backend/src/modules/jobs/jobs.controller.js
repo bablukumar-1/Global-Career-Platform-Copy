@@ -3,16 +3,19 @@ import {
   archiveEmployerJob,
   createEmployerJob,
   getAdminJobDetail,
+  getEmployerApplicantDetail,
   getOwnEmployerProfile,
   getPublicJobDetail,
   getRecommendedJobs,
   getSeekerProfile,
   listAdminJobs,
+  listEmployerApplicants,
   listEmployerJobs,
   listMyApplications,
   listPublicJobs,
   recordJobApplyClick,
   transitionAdminJob,
+  updateEmployerApplicantStatus,
   updateEmployerJob,
   upsertEmployerProfile,
   upsertSeekerProfile
@@ -56,11 +59,43 @@ export async function applyInternalJobHandler(req, res, next) {
   try {
     const application = await applyInternalJob(
       req.params.slug,
-      req.user.id,
+      req.user,
       req.body,
       getRequestContext(req)
     );
     res.status(201).json({ success: true, data: { application } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listEmployerApplicantsHandler(req, res, next) {
+  try {
+    const result = await listEmployerApplicants(req.user.id, req.query);
+    res.status(200).json({ success: true, data: { items: result.items }, meta: result.meta });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getEmployerApplicantDetailHandler(req, res, next) {
+  try {
+    const detail = await getEmployerApplicantDetail(req.user.id, req.params.applicationId);
+    res.status(200).json({ success: true, data: detail });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateEmployerApplicantStatusHandler(req, res, next) {
+  try {
+    const application = await updateEmployerApplicantStatus(
+      req.user.id,
+      req.params.applicationId,
+      req.body,
+      getRequestContext(req)
+    );
+    res.status(200).json({ success: true, data: { application } });
   } catch (err) {
     next(err);
   }

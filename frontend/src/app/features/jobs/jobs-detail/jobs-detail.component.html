@@ -29,6 +29,14 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              (click)="onToggleSave(item._id)"
+              [disabled]="saveBusy()"
+              class="btn-secondary"
+            >
+              {{ isSaved(item._id) ? 'Saved' : 'Save Job' }}
+            </button>
             @if (item.applyMode === 'EXTERNAL' && item.externalApplyUrl) {
               <a
                 [href]="item.externalApplyUrl"
@@ -40,12 +48,45 @@
                 Apply on Company Site &nearr;
               </a>
             } @else {
-              <button type="button" (click)="onApplyClick(item)" class="btn-primary">
-                Apply Now
+              <button
+                type="button"
+                (click)="onApplyClick(item)"
+                [disabled]="submittingApplication()"
+                class="btn-primary"
+              >
+                {{ submittingApplication() ? 'Submitting...' : 'Apply Now' }}
               </button>
             }
           </div>
         </div>
+
+        @if (saveGuestPrompt()) {
+          <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            Please <a routerLink="/auth/login" class="font-semibold text-indigo-700 underline">sign in</a> to save this job.
+          </div>
+        }
+        @if (saveMessage()) {
+          <div role="status" class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+            {{ saveMessage() }}
+          </div>
+        }
+
+        @if (item.applyMode === 'INTERNAL' && authService.isAuthenticated() && authService.hasRole(['CANDIDATE'])) {
+          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <label for="internal-cover-note" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Optional Cover Note
+            </label>
+            <textarea
+              id="internal-cover-note"
+              rows="2"
+              maxlength="1500"
+              class="input-field mt-1.5"
+              [ngModel]="coverNote()"
+              (ngModelChange)="coverNote.set($event)"
+              placeholder="Briefly share why you are a strong fit for this role..."
+            ></textarea>
+          </div>
+        }
 
         @if (applyClickMessage()) {
           <div role="status" class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
