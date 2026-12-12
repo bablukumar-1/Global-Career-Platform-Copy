@@ -48,3 +48,19 @@ export function createAuthRateLimiter(options = {}) {
     handler: rateLimitHandler
   });
 }
+
+/**
+ * Rate limiter for user-initiated content creation/submission endpoints (e.g. project posting).
+ *
+ * @param {{ windowMs?: number, max?: number }} [options]
+ * @returns {import('express').RequestHandler}
+ */
+export function createContentMutationRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs ?? 15 * 60 * 1000,
+    max: options.max ?? 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: rateLimitHandler
+  });
+}

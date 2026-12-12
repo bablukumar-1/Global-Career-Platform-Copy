@@ -1,0 +1,227 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <nav class="text-xs font-medium text-slate-500">
+        <a routerLink="/client/projects" class="hover:text-indigo-700">Client Projects</a>
+        <span class="mx-1.5">/</span>
+        <span class="text-slate-800">{{ projectId() ? 'Edit Project' : 'Post Project' }}</span>
+      </nav>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        {{ projectId() ? 'Edit Freelance Project' : 'Post a Freelance Project' }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Submitted projects enter OD-15 pre-moderation before appearing in public discovery.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" (click)="previewMode.set(!previewMode())" class="btn-secondary text-xs">
+        {{ previewMode() ? 'Back to Editor' : 'Preview' }}
+      </button>
+      <a routerLink="/client/projects" class="btn-secondary text-xs">Back to Projects</a>
+    </div>
+  </div>
+</section>
+
+<section class="container-page py-8">
+  @if (loading()) {
+    <app-loading-state message="Loading project..." />
+  } @else {
+    @if (existingProject(); as ep) {
+      @if (ep.moderationStatus === 'REJECTED' && ep.rejectionReason) {
+        <div class="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          <p class="font-bold">Moderation Rejection Feedback</p>
+          <p class="mt-1">{{ ep.rejectionReason }}</p>
+        </div>
+      }
+      @if (ep.moderationStatus === 'APPROVED') {
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          Note: Editing an approved project automatically returns it to <strong>PENDING_REVIEW</strong> for OD-15 re-moderation.
+        </div>
+      }
+    }
+
+    @if (successMessage()) {
+      <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        {{ successMessage() }}
+      </div>
+    }
+    @if (errorMessage()) {
+      <div class="mb-6">
+        <app-error-state [message]="errorMessage()!" />
+      </div>
+    }
+
+    @if (previewMode()) {
+      <div class="surface-card space-y-4 p-6">
+        <div class="flex flex-wrap gap-2">
+          <span class="badge-primary">{{ form.controls.pricingType.value }}</span>
+          <span class="badge-neutral">{{ form.controls.workMode.value }}</span>
+          <span class="badge-neutral">{{ form.controls.experienceLevel.value }}</span>
+          <span class="badge-neutral">{{ form.controls.countryCode.value }}</span>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">{{ form.controls.title.value || 'Untitled Project' }}</h2>
+        <p class="text-sm font-semibold text-slate-700">
+          Budget: {{ form.controls.currency.value }} {{ form.controls.budgetMin.value }}–{{ form.controls.budgetMax.value }}
+        </p>
+        <p class="whitespace-pre-line text-sm text-slate-700">{{ form.controls.description.value }}</p>
+        @if (form.controls.requirements.value) {
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Requirements</h3>
+            <p class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ form.controls.requirements.value }}</p>
+          </div>
+        }
+        @if (form.controls.deliverables.value) {
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Deliverables</h3>
+            <p class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ form.controls.deliverables.value }}</p>
+          </div>
+        }
+      </div>
+    } @else {
+      <form [formGroup]="form" class="surface-card space-y-6 p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label for="cpe-title" class="block text-xs font-semibold uppercase text-slate-600">Project Title *</label>
+            <input id="cpe-title" type="text" formControlName="title" class="form-input mt-1" placeholder="e.g., Build Angular + Node.js Job Analytics Dashboard" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="cpe-desc" class="block text-xs font-semibold uppercase text-slate-600">Description (min 50 chars) *</label>
+            <textarea id="cpe-desc" rows="5" formControlName="description" class="form-input mt-1" placeholder="Describe project goals, architecture, and timeline..."></textarea>
+          </div>
+
+          <div>
+            <label for="cpe-req" class="block text-xs font-semibold uppercase text-slate-600">Requirements</label>
+            <textarea id="cpe-req" rows="3" formControlName="requirements" class="form-input mt-1"></textarea>
+          </div>
+
+          <div>
+            <label for="cpe-deliv" class="block text-xs font-semibold uppercase text-slate-600">Expected Deliverables</label>
+            <textarea id="cpe-deliv" rows="3" formControlName="deliverables" class="form-input mt-1"></textarea>
+          </div>
+
+          <div>
+            <label for="cpe-cat" class="block text-xs font-semibold uppercase text-slate-600">Category *</label>
+            <select id="cpe-cat" formControlName="categoryId" class="form-input mt-1">
+              <option value="">Select Freelance Category</option>
+              @for (c of categories(); track c._id) {
+                <option [value]="c._id">{{ c.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-pricing" class="block text-xs font-semibold uppercase text-slate-600">Pricing Type *</label>
+            <select id="cpe-pricing" formControlName="pricingType" class="form-input mt-1">
+              <option value="FIXED">Fixed Price</option>
+              <option value="HOURLY">Hourly</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-bmin" class="block text-xs font-semibold uppercase text-slate-600">Min Budget *</label>
+            <input id="cpe-bmin" type="number" min="0" formControlName="budgetMin" class="form-input mt-1" />
+          </div>
+
+          <div>
+            <label for="cpe-bmax" class="block text-xs font-semibold uppercase text-slate-600">Max Budget *</label>
+            <input id="cpe-bmax" type="number" min="0" formControlName="budgetMax" class="form-input mt-1" />
+          </div>
+
+          <div>
+            <label for="cpe-curr" class="block text-xs font-semibold uppercase text-slate-600">Currency *</label>
+            <select id="cpe-curr" formControlName="currency" class="form-input mt-1">
+              <option value="USD">USD</option>
+              <option value="INR">INR</option>
+              <option value="AED">AED</option>
+              <option value="GBP">GBP</option>
+              <option value="EUR">EUR</option>
+              <option value="RUB">RUB</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-exp" class="block text-xs font-semibold uppercase text-slate-600">Experience Level *</label>
+            <select id="cpe-exp" formControlName="experienceLevel" class="form-input mt-1">
+              <option value="ENTRY">Entry</option>
+              <option value="INTERMEDIATE">Intermediate</option>
+              <option value="EXPERT">Expert</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-dur" class="block text-xs font-semibold uppercase text-slate-600">Estimated Duration *</label>
+            <select id="cpe-dur" formControlName="estimatedDuration" class="form-input mt-1">
+              <option value="LESS_THAN_1_MONTH">Less than 1 month</option>
+              <option value="1_TO_3_MONTHS">1 to 3 months</option>
+              <option value="3_TO_6_MONTHS">3 to 6 months</option>
+              <option value="MORE_THAN_6_MONTHS">More than 6 months</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-dead" class="block text-xs font-semibold uppercase text-slate-600">Deadline (Optional)</label>
+            <input id="cpe-dead" type="date" formControlName="deadlineAt" class="form-input mt-1" />
+          </div>
+
+          <div>
+            <label for="cpe-wm" class="block text-xs font-semibold uppercase text-slate-600">Work Mode *</label>
+            <select id="cpe-wm" formControlName="workMode" class="form-input mt-1">
+              <option value="REMOTE">Remote</option>
+              <option value="HYBRID">Hybrid</option>
+              <option value="ONSITE">On-site</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-country" class="block text-xs font-semibold uppercase text-slate-600">Country *</label>
+            <select
+              id="cpe-country"
+              formControlName="countryCode"
+              (change)="onCountryChange(form.controls.countryCode.value)"
+              class="form-input mt-1"
+            >
+              @for (c of siteContext.countries(); track c.code) {
+                <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label for="cpe-loc" class="block text-xs font-semibold uppercase text-slate-600">Location (Optional)</label>
+            <select id="cpe-loc" formControlName="locationId" class="form-input mt-1">
+              <option value="">Any / Remote</option>
+              @for (loc of locations(); track loc._id) {
+                <option [value]="loc._id">{{ loc.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <p class="block text-xs font-semibold uppercase text-slate-600">Required Skills (1–15) *</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            @for (sk of skills(); track sk._id) {
+              <button
+                type="button"
+                (click)="toggleSkill(sk._id)"
+                [class]="selectedSkillIds().includes(sk._id) ? 'badge-primary cursor-pointer' : 'badge-neutral cursor-pointer'"
+              >
+                {{ sk.name }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-4">
+          <button type="button" [disabled]="saving()" (click)="saveProject(false)" class="btn-secondary text-xs">
+            {{ saving() ? 'Saving...' : 'Save Draft' }}
+          </button>
+          <button type="button" [disabled]="saving()" (click)="saveProject(true)" class="btn-primary text-xs">
+            {{ saving() ? 'Submitting...' : (existingProject()?.moderationStatus === 'REJECTED' ? 'Save & Resubmit' : 'Save & Submit for Review') }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</section>

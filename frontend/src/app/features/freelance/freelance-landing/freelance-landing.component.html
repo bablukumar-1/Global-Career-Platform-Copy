@@ -12,12 +12,20 @@
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <a routerLink="/freelance/freelancers" class="btn-primary text-xs">
+        <a routerLink="/freelance/projects" class="btn-primary text-xs">
+          Browse Open Projects
+        </a>
+        <a routerLink="/freelance/freelancers" class="btn-secondary text-xs">
           Browse Freelancer Directory
         </a>
         @if (authService.hasRole(['FREELANCER'])) {
           <a routerLink="/freelancer/profile" class="btn-secondary text-xs">
             My Freelancer Profile
+          </a>
+        }
+        @if (authService.hasRole(['CLIENT'])) {
+          <a routerLink="/client/projects" class="btn-secondary text-xs">
+            Client Projects Workspace
           </a>
         }
       </div>
@@ -90,11 +98,34 @@
     </div>
   }
 
-  <div class="surface-card p-6">
-    <span class="badge-accent">Upcoming Milestone 4.2</span>
-    <h3 class="mt-2 text-base font-bold text-slate-900">Client Freelance Projects</h3>
-    <p class="mt-1 text-sm text-slate-600">
-      Client project posting, pre-moderation, and proposal bidding will launch in Milestone 4.2–4.3 at ₹0 budget.
-    </p>
+  <div class="flex flex-wrap items-center justify-between gap-4 pt-4">
+    <div>
+      <h2 class="text-xl font-bold text-slate-900">Open Freelance Projects</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        Pre-moderated client projects open for discovery across global markets.
+      </p>
+    </div>
+    <a routerLink="/freelance/projects" class="text-sm font-semibold text-indigo-700 hover:underline">
+      Browse All Projects &rarr;
+    </a>
   </div>
+
+  @if (projectsLoading()) {
+    <app-loading-state message="Loading open freelance projects..." />
+  } @else if (projectsError()) {
+    <app-error-state [message]="projectsError()!" (retry)="loadFeaturedProjects()" />
+  } @else if (projectCards().length === 0) {
+    <app-empty-state
+      title="No approved open projects yet"
+      description="Client projects appear here once submitted and approved by platform moderators."
+      actionLabel="Open Project Discovery"
+      actionRoute="/freelance/projects"
+    />
+  } @else {
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      @for (card of projectCards(); track card.route) {
+        <app-listing-card [item]="card" />
+      }
+    </div>
+  }
 </section>

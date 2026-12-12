@@ -3,7 +3,11 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { FreelanceService, PublicFreelancerRecord } from '../../../core/services/freelance.service';
+import {
+  FreelanceService,
+  PublicFreelancerRecord,
+  PublicProjectRecord
+} from '../../../core/services/freelance.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -38,6 +42,10 @@ export class FreelanceLandingComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly cards = signal<ListingCardData[]>([]);
 
+  readonly projectsLoading = signal(true);
+  readonly projectsError = signal<string | null>(null);
+  readonly projectCards = signal<ListingCardData[]>([]);
+
   readonly searchForm = this.fb.nonNullable.group({
     q: [''],
     countryCode: ['']
@@ -50,6 +58,7 @@ export class FreelanceLandingComponent implements OnInit {
       canonicalPath: '/freelance'
     });
     this.loadFeaturedFreelancers();
+    this.loadFeaturedProjects();
   }
 
   onSearchSubmit(): void {
@@ -76,6 +85,40 @@ export class FreelanceLandingComponent implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  loadFeaturedProjects(): void {
+    this.projectsLoading.set(true);
+    this.projectsError.set(null);
+
+    this.freelanceService.listPublicProjects({ limit: 6, sort: 'newest' }).subscribe({
+      next: (res) => {
+        this.projectCards.set(res.items.map((p) => this.toProjectCard(p)));
+        this.projectsLoading.set(false);
+      },
+      error: (err) => {
+        this.projectsError.set(err?.error?.error?.message || 'Unable to load freelance projects.');
+        this.projectsLoading.set(false);
+      }
+    });
+  }
+
+  private toProjectCard(p: PublicProjectRecord): ListingCardData {
+    const budget = `${p.currency} ${p.budgetMin.toLocaleString()}–${p.budgetMax.toLocaleString()}${p.pricingType === 'HOURLY' ? '/hr' : ''}`;
+    return {
+      title: p.title,
+      organization: p.clientSummary.companyName || p.clientSummary.displayName,
+      portalLabel: p.pricingType === 'HOURLY' ? 'Hourly Project' : 'Fixed-Price Project',
+      countryCode: p.countryCode,
+      locationLabel: p.location ? `${p.location.name}, ${p.countryCode}` : p.countryCode,
+      workModeLabel: p.workMode,
+      experienceLabel: p.experienceLevel,
+      salaryLabel: budget,
+      skills: p.skills.map((s) => s.name),
+      verified: true,
+      route: `/freelance/projects/${p.slug}`,
+      actionLabel: 'View Project'
+    };
   }
 
   private toCard(f: PublicFreelancerRecord): ListingCardData {

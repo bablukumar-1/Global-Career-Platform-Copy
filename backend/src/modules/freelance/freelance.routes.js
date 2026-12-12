@@ -4,10 +4,39 @@
 
 import { Router } from 'express';
 import { authenticate } from '../../middlewares/auth.middleware.js';
+import { createContentMutationRateLimiter } from '../../middlewares/rateLimiter.middleware.js';
 import { authorizePermission, requireRole } from '../../middlewares/rbac.middleware.js';
 import { validateRequest } from '../../middlewares/validateRequest.js';
 import { requirePortalEnabled } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
+import {
+  closeClientProjectHandler,
+  createClientProjectHandler,
+  deleteFreelanceProjectHandler,
+  getClientProjectDetailHandler,
+  getOwnClientProfileHandler,
+  getPublicProjectDetailHandler,
+  listAdminProjectsHandler,
+  listClientProjectsHandler,
+  listPublicProjectsHandler,
+  moderateFreelanceProjectHandler,
+  submitClientProjectHandler,
+  updateClientProjectHandler,
+  updateOwnClientProfileHandler
+} from './freelanceProject.controller.js';
+import {
+  closeFreelanceProjectSchema,
+  createFreelanceProjectSchema,
+  listAdminProjectsQuerySchema,
+  listClientProjectsQuerySchema,
+  listPublicProjectsQuerySchema,
+  moderateFreelanceProjectSchema,
+  projectIdParamSchema,
+  projectSlugParamSchema,
+  submitFreelanceProjectSchema,
+  updateFreelanceProjectSchema,
+  upsertClientProfileSchema
+} from './freelanceProject.validation.js';
 import {
   checkUsernameHandler,
   deleteFreelancerProfileHandler,
@@ -102,6 +131,104 @@ router.delete(
   authorizePermission('freelance:delete', 'FREELANCE'),
   validateRequest({ params: profileIdParamSchema }),
   deleteFreelancerProfileHandler
+);
+
+const projectMutationLimiter = createContentMutationRateLimiter({ max: 60 });
+
+// Phase 4.2: Public Freelance Project Discovery & Detail (gated by FREELANCE portal)
+router.get(
+  '/projects',
+  requirePortalEnabled('FREELANCE'),
+  validateRequest({ query: listPublicProjectsQuerySchema }),
+  listPublicProjectsHandler
+);
+router.get(
+  '/projects/:slug',
+  requirePortalEnabled('FREELANCE'),
+  validateRequest({ params: projectSlugParamSchema }),
+  getPublicProjectDetailHandler
+);
+
+// Phase 4.2: Authenticated CLIENT Profile & Project Workspace
+router.get(
+  '/client/profile',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  getOwnClientProfileHandler
+);
+router.put(
+  '/client/profile',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ body: upsertClientProfileSchema }),
+  updateOwnClientProfileHandler
+);
+router.get(
+  '/client/projects',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ query: listClientProjectsQuerySchema }),
+  listClientProjectsHandler
+);
+router.get(
+  '/client/projects/:id',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: projectIdParamSchema }),
+  getClientProjectDetailHandler
+);
+router.post(
+  '/client/projects',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  projectMutationLimiter,
+  validateRequest({ body: createFreelanceProjectSchema }),
+  createClientProjectHandler
+);
+router.put(
+  '/client/projects/:id',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: projectIdParamSchema, body: updateFreelanceProjectSchema }),
+  updateClientProjectHandler
+);
+router.post(
+  '/client/projects/:id/submit',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  projectMutationLimiter,
+  validateRequest({ params: projectIdParamSchema, body: submitFreelanceProjectSchema }),
+  submitClientProjectHandler
+);
+router.patch(
+  '/client/projects/:id/close',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: projectIdParamSchema, body: closeFreelanceProjectSchema }),
+  closeClientProjectHandler
+);
+
+// Phase 4.2: Admin & Owner Project Moderation Endpoints
+router.get(
+  '/admin/projects',
+  authenticate,
+  authorizePermission('freelance:read', 'FREELANCE'),
+  validateRequest({ query: listAdminProjectsQuerySchema }),
+  listAdminProjectsHandler
+);
+router.patch(
+  '/admin/projects/:id/moderate',
+  authenticate,
+  authorizePermission('freelance:moderate', 'FREELANCE'),
+  validateRequest({ params: projectIdParamSchema, body: moderateFreelanceProjectSchema }),
+  moderateFreelanceProjectHandler
+);
+router.delete(
+  '/admin/projects/:id',
+  authenticate,
+  authorizePermission('freelance:delete', 'FREELANCE'),
+  validateRequest({ params: projectIdParamSchema }),
+  deleteFreelanceProjectHandler
 );
 
 export default router;

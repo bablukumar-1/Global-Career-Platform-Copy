@@ -1,0 +1,62 @@
+import { CommonModule, DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
+import {
+  FreelancerProfileRecord,
+  FreelanceService,
+  PublicProjectRecord
+} from '../../../core/services/freelance.service';
+import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
+
+@Component({
+  selector: 'app-project-public-detail',
+  standalone: true,
+  imports: [CommonModule, DatePipe, RouterLink, LoadingStateComponent, ErrorStateComponent],
+  templateUrl: './project-public-detail.component.html',
+  styleUrl: './project-public-detail.component.css'
+})
+export class ProjectPublicDetailComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly freelanceService = inject(FreelanceService);
+  readonly authService = inject(AuthService);
+
+  readonly loading = signal(true);
+  readonly errorMessage = signal<string | null>(null);
+  readonly project = signal<PublicProjectRecord | null>(null);
+  readonly freelancerProfile = signal<FreelancerProfileRecord | null>(null);
+  readonly freelancerLoaded = signal(false);
+
+  ngOnInit(): void {
+    const slug = this.route.snapshot.paramMap.get('slug') || '';
+    this.loadProject(slug);
+    if (this.authService.hasRole(['FREELANCER'])) {
+      this.freelanceService.getOwnProfile().subscribe({
+        next: (res) => {
+          this.freelancerProfile.set(res.profile);
+          this.freelancerLoaded.set(true);
+        },
+        error: () => {
+          this.freelancerLoaded.set(true);
+        }
+      });
+    }
+  }
+
+  loadProject(slug = this.route.snapshot.paramMap.get('slug') || ''): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    this.freelanceService.getPublicProjectBySlug(slug).subscribe({
+      next: (project) => {
+        this.project.set(project);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.error?.message || 'Project not found.');
+        this.loading.set(false);
+      }
+    });
+  }
+}

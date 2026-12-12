@@ -1,0 +1,260 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <span class="badge-primary">Client Workspace</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        My Freelance Projects
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Create drafts, submit projects for OD-15 pre-moderation, address feedback, and manage project availability.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        (click)="showProfileForm.set(!showProfileForm())"
+        class="btn-secondary text-xs"
+      >
+        {{ showProfileForm() ? 'Hide Client Profile' : 'Edit Client Profile' }}
+      </button>
+      <a routerLink="/client/projects/new" class="btn-primary text-xs">
+        + Post New Project
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (clientProfile(); as cp) {
+    <div class="surface-card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Client Identity (OD-24)</p>
+          <p class="mt-1 text-base font-bold text-slate-900">
+            {{ cp.displayName }}
+            @if (cp.clientType === 'COMPANY' && cp.companyName) {
+              <span class="text-sm font-medium text-slate-600">&mdash; {{ cp.companyName }}</span>
+            }
+          </p>
+          <p class="text-xs text-slate-600">
+            {{ cp.clientType }} &bull; {{ cp.countryCode }}
+            @if (cp.websiteUrl) {
+              &bull; {{ cp.websiteUrl }}
+            }
+          </p>
+        </div>
+        <span class="badge-neutral">Private contact hidden until proposal acceptance (OD-18)</span>
+      </div>
+
+      @if (profileSuccess()) {
+        <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+          {{ profileSuccess() }}
+        </div>
+      }
+      @if (profileError()) {
+        <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          {{ profileError() }}
+        </div>
+      }
+
+      @if (showProfileForm()) {
+        <form [formGroup]="profileForm" (ngSubmit)="saveClientProfile()" class="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
+          <div>
+            <label for="cp-name" class="block text-xs font-semibold uppercase text-slate-600">Display Name *</label>
+            <input id="cp-name" type="text" formControlName="displayName" class="form-input mt-1" />
+          </div>
+          <div>
+            <label for="cp-type" class="block text-xs font-semibold uppercase text-slate-600">Client Type *</label>
+            <select id="cp-type" formControlName="clientType" class="form-input mt-1">
+              <option value="INDIVIDUAL">Individual</option>
+              <option value="COMPANY">Company</option>
+            </select>
+          </div>
+          @if (profileForm.controls.clientType.value === 'COMPANY') {
+            <div>
+              <label for="cp-company" class="block text-xs font-semibold uppercase text-slate-600">Company Name *</label>
+              <input id="cp-company" type="text" formControlName="companyName" class="form-input mt-1" />
+            </div>
+          }
+          <div>
+            <label for="cp-country" class="block text-xs font-semibold uppercase text-slate-600">Country *</label>
+            <select
+              id="cp-country"
+              formControlName="countryCode"
+              (change)="onProfileCountryChange(profileForm.controls.countryCode.value)"
+              class="form-input mt-1"
+            >
+              @for (c of siteContext.countries(); track c.code) {
+                <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="cp-loc" class="block text-xs font-semibold uppercase text-slate-600">Location</label>
+            <select id="cp-loc" formControlName="locationId" class="form-input mt-1">
+              <option value="">None / Global</option>
+              @for (loc of locations(); track loc._id) {
+                <option [value]="loc._id">{{ loc.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="cp-web" class="block text-xs font-semibold uppercase text-slate-600">Website (HTTPS only)</label>
+            <input id="cp-web" type="url" formControlName="websiteUrl" class="form-input mt-1" placeholder="https://example.com" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="cp-bio" class="block text-xs font-semibold uppercase text-slate-600">Short Bio</label>
+            <textarea id="cp-bio" rows="2" formControlName="bio" class="form-input mt-1"></textarea>
+          </div>
+          <div class="sm:col-span-2 flex justify-end gap-2">
+            <button type="button" (click)="showProfileForm.set(false)" class="btn-secondary text-xs">Cancel</button>
+            <button type="submit" [disabled]="profileBusy()" class="btn-primary text-xs">
+              {{ profileBusy() ? 'Saving...' : 'Save Client Profile' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadProjects(meta().page)" />
+  }
+
+  <div class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-4">
+    <input
+      type="search"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)"
+      (keyup.enter)="loadProjects(1)"
+      class="form-input"
+      placeholder="Search project title..."
+    />
+    <select [ngModel]="moderationFilter()" (ngModelChange)="moderationFilter.set($event); loadProjects(1)" class="form-input">
+      <option value="">All Moderation Statuses</option>
+      <option value="DRAFT">DRAFT</option>
+      <option value="PENDING_REVIEW">PENDING_REVIEW</option>
+      <option value="APPROVED">APPROVED</option>
+      <option value="REJECTED">REJECTED</option>
+      <option value="HIDDEN">HIDDEN</option>
+    </select>
+    <select [ngModel]="lifecycleFilter()" (ngModelChange)="lifecycleFilter.set($event); loadProjects(1)" class="form-input">
+      <option value="">All Lifecycle Statuses</option>
+      <option value="OPEN">OPEN</option>
+      <option value="CLOSED">CLOSED</option>
+      <option value="IN_PROGRESS">IN_PROGRESS</option>
+      <option value="COMPLETED">COMPLETED</option>
+    </select>
+    <button type="button" (click)="loadProjects(1)" class="btn-secondary text-xs">Refresh</button>
+  </div>
+
+  @if (loading()) {
+    <app-loading-state message="Loading your projects..." />
+  } @else if (projects().length === 0) {
+    <app-empty-state
+      title="No projects created yet"
+      description="Post your first freelance project to enter pre-moderation review."
+      actionLabel="Post New Project"
+      actionRoute="/client/projects/new"
+    />
+  } @else {
+    <div class="space-y-4">
+      @for (p of projects(); track p._id) {
+        <div class="surface-card p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge-primary">{{ p.moderationStatus }}</span>
+                <span class="badge-neutral">{{ p.projectStatus }}</span>
+                <span class="badge-neutral">{{ p.workMode }} &bull; {{ p.countryCode }}</span>
+              </div>
+              <h2 class="text-lg font-bold text-slate-900">{{ p.title }}</h2>
+              <p class="text-xs text-slate-600">
+                {{ p.pricingType }} &bull; {{ p.currency }} {{ p.budgetMin | number }}–{{ p.budgetMax | number }}
+                &bull; Updated {{ p.updatedAt | date: 'mediumDate' }}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              @if (p.projectStatus === 'OPEN' && p.moderationStatus !== 'HIDDEN') {
+                <a [routerLink]="['/client/projects', p._id, 'edit']" class="btn-secondary text-xs">
+                  Edit
+                </a>
+              }
+              @if (p.projectStatus === 'OPEN' && (p.moderationStatus === 'DRAFT' || p.moderationStatus === 'REJECTED')) {
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="submitProject(p)"
+                  class="btn-primary text-xs"
+                >
+                  {{ p.moderationStatus === 'REJECTED' ? 'Resubmit' : 'Submit for Review' }}
+                </button>
+              }
+              @if (p.moderationStatus === 'APPROVED') {
+                <a [routerLink]="['/freelance/projects', p.slug]" class="btn-secondary text-xs">
+                  View Public
+                </a>
+              }
+              @if (p.projectStatus === 'OPEN') {
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="openCloseModal(p)"
+                  class="btn-secondary text-xs text-rose-700"
+                >
+                  Close Project
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (p.moderationStatus === 'REJECTED' && p.rejectionReason) {
+            <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+              <strong>Rejection Reason:</strong> {{ p.rejectionReason }}
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadProjects($event)"
+    />
+  }
+</section>
+
+@if (closeTarget(); as target) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div class="surface-card w-full max-w-md p-6">
+      <h3 class="text-base font-bold text-slate-900">Close Project</h3>
+      <p class="mt-1 text-xs text-slate-600">
+        Closing "{{ target.title }}" excludes it from open search while keeping its direct URL marked Closed / Expired (OD-26).
+      </p>
+      <label for="close-reason" class="mt-4 block text-xs font-semibold uppercase text-slate-600">
+        Optional Reason
+      </label>
+      <textarea
+        id="close-reason"
+        rows="3"
+        [ngModel]="closeReason()"
+        (ngModelChange)="closeReason.set($event)"
+        class="form-input mt-1"
+        placeholder="e.g., Position filled or requirements changed"
+      ></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" (click)="closeTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="confirmCloseProject()" class="btn-primary text-xs">
+          Confirm Close
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -41,9 +41,9 @@ Google Antigravity executes **one approved phase at a time**. Work on any subseq
 - **Exit Criteria:** End-to-end employer posting, applicant review, saved items, global search, alerts hub/console, and Owner governance verified with backend and frontend tests.
 
 ## Phase 4: Freelancing Marketplace
-- **Milestone 4.1 (Implemented — Awaiting Owner Review):** Freelancer Profiles & Public Directory (`FreelancerProfile` in `freelancer_profiles`, pre-moderation `OD-22`, HTTPS-only media URLs `OD-23`, contact privacy `OD-18`, `/freelance`, `/freelance/freelancers`, `/freelance/freelancers/:username`, `/freelancer/profile`, `/admin/freelance`).
-- **Remaining Milestones (4.2–4.5 Planned):**
-  - Milestone 4.2: Client Profiles, Project Posting & Pre-Moderation (`OD-15`).
+- **Milestone 4.1 (COMPLETE — Committed `c6a9bdc`):** Freelancer Profiles & Public Directory (`FreelancerProfile` in `freelancer_profiles`, pre-moderation `OD-22`, HTTPS-only media URLs `OD-23`, contact privacy `OD-18`, `/freelance`, `/freelance/freelancers`, `/freelance/freelancers/:username`, `/freelancer/profile`, `/admin/freelance`).
+- **Remaining Milestones (4.2–4.5 PLANNED — Not Implemented):**
+  - Milestone 4.2 (**COMPLETE — Awaiting Owner Review:** [PHASE_4_MILESTONE_4_2_BLUEPRINT.md](PHASE_4_MILESTONE_4_2_BLUEPRINT.md)): Project Posting, Pre-Moderation (`OD-15`), Lightweight `ClientProfile` (`OD-24`), Public Project Discovery (`OD-25`, `OD-26`), Client Workspace, and Admin/Owner Projects Moderation (`/freelance/projects`, `/freelance/projects/:slug`, `/client/projects*`, `/admin/freelance` Projects tab).
   - Milestone 4.3: Proposals, Bidding & Transactional Acceptance (`OD-16`, `OD-18`).
   - Milestone 4.4: Project Lifecycle, Completion & In-App Notifications (`OD-19`).
   - Milestone 4.5: Double-Blind Ratings & Reviews (`OD-17`).

@@ -105,9 +105,19 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 | `GET` | `/freelance/admin/profiles` | List profiles for Admin/Owner moderation (delegated scope) | `OWNER` / `ADMIN` (`freelance:read`) |
 | `PATCH` | `/freelance/admin/profiles/:id/moderate` | Approve, reject (reason required), hide, or restore profile | `OWNER` / `ADMIN` (`freelance:moderate`) |
 | `DELETE` | `/freelance/admin/profiles/:id` | Soft-delete freelancer profile | `OWNER` / `ADMIN` (`freelance:delete`) |
-| `GET` | `/freelance/projects` | *(Milestone 4.2 Planned)* Browse open projects | Public |
-| `GET` | `/freelance/projects/:slug` | *(Milestone 4.2 Planned)* Get project detail | Public |
-| `POST` | `/freelance/projects` | *(Milestone 4.2 Planned)* Create project | `CLIENT` |
+| `GET` | `/freelance/projects` | Browse approved open projects (filters, sort, pagination) | Public (`FREELANCE` enabled) |
+| `GET` | `/freelance/projects/:slug` | Get public project detail (`OD-18` private contact, `OD-26` closed/expired banner, `404` hidden/deleted) | Public (`FREELANCE` enabled) |
+| `GET` | `/freelance/client/profile` | Get or auto-initialize lightweight `ClientProfile` (`OD-24`) | `CLIENT` |
+| `PUT` | `/freelance/client/profile` | Update `ClientProfile` inline (`__v` OCC) | `CLIENT` |
+| `GET` | `/freelance/client/projects` | List authenticated Client's own projects | `CLIENT` |
+| `GET` | `/freelance/client/projects/:id` | Get own project detail (including `rejectionReason`) | `CLIENT` |
+| `POST` | `/freelance/client/projects` | Create project (`DRAFT` or `PENDING_REVIEW`) | `CLIENT` |
+| `PUT` | `/freelance/client/projects/:id` | Update own project (`__v` OCC; editing `APPROVED` returns to `PENDING_REVIEW`) | `CLIENT` |
+| `POST` | `/freelance/client/projects/:id/submit` | Submit `DRAFT` or `REJECTED` project for `OD-15` pre-moderation | `CLIENT` |
+| `PATCH` | `/freelance/client/projects/:id/close` | Close/withdraw own `OPEN` project (`OD-26`) | `CLIENT` |
+| `GET` | `/freelance/admin/projects` | List projects for Admin/Owner moderation queue (country-scoped) | `OWNER` / `ADMIN` (`freelance:read`) |
+| `PATCH` | `/freelance/admin/projects/:id/moderate` | Approve, reject (reason required), hide, or restore project | `OWNER` / `ADMIN` (`freelance:moderate`) |
+| `DELETE` | `/freelance/admin/projects/:id` | Soft-delete project | `OWNER` / `ADMIN` (`freelance:delete`) |
 | `POST` | `/freelance/projects/:id/proposals` | *(Milestone 4.3 Planned)* Submit proposal | `FREELANCER` |
 | `POST` | `/freelance/proposals/:id/accept` | *(Milestone 4.3 Planned)* Accept proposal (Transaction) | `CLIENT` |
 

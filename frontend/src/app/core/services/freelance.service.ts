@@ -10,6 +10,110 @@ export type FreelancerAvailabilityStatus = 'AVAILABLE' | 'BUSY' | 'UNAVAILABLE';
 export type FreelancerLanguageProficiency = 'BASIC' | 'CONVERSATIONAL' | 'FLUENT' | 'NATIVE';
 export type FreelancerModerationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
 
+export type ClientType = 'INDIVIDUAL' | 'COMPANY';
+export type ProjectPricingType = 'FIXED' | 'HOURLY';
+export type ProjectExperienceLevel = 'ENTRY' | 'INTERMEDIATE' | 'EXPERT';
+export type ProjectEstimatedDuration =
+  | 'LESS_THAN_1_MONTH'
+  | '1_TO_3_MONTHS'
+  | '3_TO_6_MONTHS'
+  | 'MORE_THAN_6_MONTHS';
+export type ProjectWorkMode = 'REMOTE' | 'HYBRID' | 'ONSITE';
+export type ProjectModerationStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
+export type ProjectLifecycleStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CLOSED' | 'CANCELLED';
+
+export interface ClientProfileRecord {
+  _id: string;
+  userId: string;
+  displayName: string;
+  clientType: ClientType;
+  companyName?: string | null;
+  countryCode: string;
+  locationId?: { _id: string; name: string; levelKey: string; countryCode: string } | string | null;
+  bio: string;
+  websiteUrl?: string | null;
+  __v?: number;
+}
+
+export interface PublicProjectRecord {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  requirements: string;
+  deliverables: string;
+  category: { id: string; name: string; slug: string } | null;
+  skills: Array<{ id: string; name: string; slug: string }>;
+  pricingType: ProjectPricingType;
+  budgetMin: number;
+  budgetMax: number;
+  currency: FreelancerCurrency;
+  experienceLevel: ProjectExperienceLevel;
+  estimatedDuration: ProjectEstimatedDuration;
+  deadlineAt?: string | null;
+  workMode: ProjectWorkMode;
+  countryCode: string;
+  location: { id: string; name: string; slug: string; levelKey: string; countryCode: string } | null;
+  projectStatus: ProjectLifecycleStatus;
+  isExpired: boolean;
+  isClosedOrExpired: boolean;
+  closedAt?: string | null;
+  closedReason?: string | null;
+  proposalCount: number;
+  publishedAt?: string | null;
+  updatedAt: string;
+  clientSummary: {
+    displayName: string;
+    clientType: ClientType;
+    companyName?: string | null;
+    countryCode: string;
+    bio: string;
+    websiteUrl?: string | null;
+  };
+}
+
+export interface FreelanceProjectRecord {
+  _id: string;
+  clientId: string;
+  clientProfileId?: ClientProfileRecord | string | null;
+  title: string;
+  slug: string;
+  description: string;
+  requirements: string;
+  deliverables: string;
+  categoryId: { _id: string; name: string; slug: string } | string;
+  skillIds: Array<{ _id: string; name: string; slug: string } | string>;
+  pricingType: ProjectPricingType;
+  budgetMin: number;
+  budgetMax: number;
+  currency: FreelancerCurrency;
+  experienceLevel: ProjectExperienceLevel;
+  estimatedDuration: ProjectEstimatedDuration;
+  deadlineAt?: string | null;
+  workMode: ProjectWorkMode;
+  countryCode: string;
+  locationId?: { _id: string; name: string; levelKey: string; countryCode: string } | string | null;
+  moderationStatus: ProjectModerationStatus;
+  projectStatus: ProjectLifecycleStatus;
+  rejectionReason?: string | null;
+  moderationNote?: string | null;
+  submittedAt?: string | null;
+  publishedAt?: string | null;
+  closedAt?: string | null;
+  closedReason?: string | null;
+  proposalCount: number;
+  createdAt: string;
+  updatedAt: string;
+  __v?: number;
+  client?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    status: string;
+    countryCode?: string | null;
+  } | null;
+}
+
 export interface FreelanceLanguage {
   name: string;
   proficiency: FreelancerLanguageProficiency;
@@ -286,6 +390,192 @@ export class FreelanceService {
     return this.http
       .delete<{ success: boolean; data: { deleted: boolean; id: string } }>(
         `${this.baseUrl}/admin/profiles/${id}`
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  // Phase 4.2: Public Project Discovery & Detail
+  listPublicProjects(filters: {
+    q?: string;
+    countryCode?: string;
+    locationId?: string;
+    categoryId?: string;
+    skillIds?: string;
+    pricingType?: ProjectPricingType | '';
+    experienceLevel?: ProjectExperienceLevel | '';
+    workMode?: ProjectWorkMode | '';
+    minBudget?: number | null;
+    maxBudget?: number | null;
+    currency?: FreelancerCurrency | '';
+    sort?: 'newest' | 'budget_desc' | 'budget_asc' | 'deadline_asc';
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: PublicProjectRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 12);
+
+    if (filters.q) params = params.set('q', filters.q);
+    if (filters.countryCode) params = params.set('countryCode', filters.countryCode);
+    if (filters.locationId) params = params.set('locationId', filters.locationId);
+    if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+    if (filters.skillIds) params = params.set('skillIds', filters.skillIds);
+    if (filters.pricingType) params = params.set('pricingType', filters.pricingType);
+    if (filters.experienceLevel) params = params.set('experienceLevel', filters.experienceLevel);
+    if (filters.workMode) params = params.set('workMode', filters.workMode);
+    if (filters.minBudget !== undefined && filters.minBudget !== null) {
+      params = params.set('minBudget', filters.minBudget);
+    }
+    if (filters.maxBudget !== undefined && filters.maxBudget !== null) {
+      params = params.set('maxBudget', filters.maxBudget);
+    }
+    if (filters.currency) params = params.set('currency', filters.currency);
+    if (filters.sort) params = params.set('sort', filters.sort);
+
+    return this.http
+      .get<{ success: boolean; data: { items: PublicProjectRecord[] }; meta: PaginationMeta }>(
+        `${this.baseUrl}/projects`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  getPublicProjectBySlug(slug: string): Observable<PublicProjectRecord> {
+    return this.http
+      .get<{ success: boolean; data: { project: PublicProjectRecord } }>(
+        `${this.baseUrl}/projects/${encodeURIComponent(slug)}`
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  // Phase 4.2: Client Profile & Project Workspace
+  getOwnClientProfile(): Observable<ClientProfileRecord> {
+    return this.http
+      .get<{ success: boolean; data: { profile: ClientProfileRecord } }>(
+        `${this.baseUrl}/client/profile`
+      )
+      .pipe(map((res) => res.data.profile));
+  }
+
+  updateOwnClientProfile(payload: Record<string, unknown>): Observable<ClientProfileRecord> {
+    return this.http
+      .put<{ success: boolean; data: { profile: ClientProfileRecord } }>(
+        `${this.baseUrl}/client/profile`,
+        payload
+      )
+      .pipe(map((res) => res.data.profile));
+  }
+
+  listClientProjects(filters: {
+    moderationStatus?: ProjectModerationStatus | '';
+    projectStatus?: ProjectLifecycleStatus | '';
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: FreelanceProjectRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 20);
+    if (filters.moderationStatus) params = params.set('moderationStatus', filters.moderationStatus);
+    if (filters.projectStatus) params = params.set('projectStatus', filters.projectStatus);
+    if (filters.q) params = params.set('q', filters.q);
+
+    return this.http
+      .get<{ success: boolean; data: { items: FreelanceProjectRecord[] }; meta: PaginationMeta }>(
+        `${this.baseUrl}/client/projects`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  getClientProjectById(id: string): Observable<FreelanceProjectRecord> {
+    return this.http
+      .get<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/client/projects/${id}`
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  createClientProject(payload: Record<string, unknown>): Observable<FreelanceProjectRecord> {
+    return this.http
+      .post<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/client/projects`,
+        payload
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  updateClientProject(id: string, payload: Record<string, unknown>): Observable<FreelanceProjectRecord> {
+    return this.http
+      .put<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/client/projects/${id}`,
+        payload
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  submitClientProject(id: string, version?: number): Observable<FreelanceProjectRecord> {
+    return this.http
+      .post<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/client/projects/${id}/submit`,
+        version !== undefined ? { version } : {}
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  closeClientProject(
+    id: string,
+    payload: { reason?: string; version?: number } = {}
+  ): Observable<FreelanceProjectRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/client/projects/${id}/close`,
+        payload
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  // Phase 4.2: Admin & Owner Project Moderation
+  listAdminProjects(filters: {
+    moderationStatus?: ProjectModerationStatus | '';
+    projectStatus?: ProjectLifecycleStatus | '';
+    countryCode?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: FreelanceProjectRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 20);
+    if (filters.moderationStatus) params = params.set('moderationStatus', filters.moderationStatus);
+    if (filters.projectStatus) params = params.set('projectStatus', filters.projectStatus);
+    if (filters.countryCode) params = params.set('countryCode', filters.countryCode);
+    if (filters.q) params = params.set('q', filters.q);
+
+    return this.http
+      .get<{ success: boolean; data: { items: FreelanceProjectRecord[] }; meta: PaginationMeta }>(
+        `${this.baseUrl}/admin/projects`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  moderateProject(
+    id: string,
+    payload: { action: 'APPROVE' | 'REJECT' | 'HIDE' | 'RESTORE'; note?: string; version?: number }
+  ): Observable<FreelanceProjectRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/admin/projects/${id}/moderate`,
+        payload
+      )
+      .pipe(map((res) => res.data.project));
+  }
+
+  deleteProject(id: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http
+      .delete<{ success: boolean; data: { deleted: boolean; id: string } }>(
+        `${this.baseUrl}/admin/projects/${id}`
       )
       .pipe(map((res) => res.data));
   }

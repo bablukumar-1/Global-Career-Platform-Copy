@@ -1,0 +1,164 @@
+<section class="container-page space-y-6 py-8">
+  @if (loading()) {
+    <app-loading-state message="Loading project details..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadProject()" />
+  } @else {
+    @if (project(); as item) {
+    <nav class="text-xs font-medium text-slate-500">
+      <a routerLink="/freelance" class="hover:text-indigo-700">Freelancing</a>
+      <span class="mx-1.5">/</span>
+      <a routerLink="/freelance/projects" class="hover:text-indigo-700">Open Projects</a>
+      <span class="mx-1.5">/</span>
+      <span class="text-slate-800">{{ item.title }}</span>
+    </nav>
+
+    @if (item.isClosedOrExpired) {
+      <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p class="font-bold">Closed / Expired Project</p>
+        <p class="mt-1">
+          This project is no longer accepting new proposals
+          @if (item.closedReason) {
+            ({{ item.closedReason }})
+          }
+          .
+        </p>
+      </div>
+    }
+
+    @if (authService.hasRole(['FREELANCER']) && freelancerLoaded()) {
+      <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+        @if (freelancerProfile()?.moderationStatus === 'APPROVED' && freelancerProfile()?.isComplete) {
+          <p class="font-semibold">
+            Freelancer Readiness: Your profile is approved and ready for Milestone 4.3 proposals.
+          </p>
+        } @else {
+          <p class="font-semibold">
+            Freelancer Readiness: Complete and submit your Freelancer Profile for approval before Milestone 4.3 proposals launch.
+          </p>
+          <a routerLink="/freelancer/profile" class="mt-2 inline-block text-xs font-bold text-indigo-700 hover:underline">
+            Open My Freelancer Profile &rarr;
+          </a>
+        }
+      </div>
+    }
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="space-y-6 lg:col-span-2">
+        <div class="surface-card p-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge-primary">{{ item.pricingType === 'HOURLY' ? 'Hourly' : 'Fixed Price' }}</span>
+            <span class="badge-neutral">{{ item.workMode }}</span>
+            <span class="badge-neutral">{{ item.experienceLevel }}</span>
+            @if (item.category) {
+              <span class="badge-neutral">{{ item.category.name }}</span>
+            }
+          </div>
+
+          <h1 class="mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">{{ item.title }}</h1>
+
+          <div class="mt-3 flex flex-wrap gap-4 text-xs text-slate-600">
+            <span>
+              Budget:
+              <strong class="text-slate-900">
+                {{ item.currency }} {{ item.budgetMin | number }}–{{ item.budgetMax | number }}
+                @if (item.pricingType === 'HOURLY') { /hr }
+              </strong>
+            </span>
+            <span>Duration: {{ item.estimatedDuration.replaceAll('_', ' ') }}</span>
+            <span>
+              Location: {{ item.location ? item.location.name + ', ' : '' }}{{ item.countryCode }}
+            </span>
+            @if (item.deadlineAt) {
+              <span>Deadline: {{ item.deadlineAt | date: 'mediumDate' }}</span>
+            }
+          </div>
+
+          <div class="mt-6 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Project Description</h2>
+              <div
+                class="prose prose-sm mt-2 max-w-none text-slate-700"
+                [innerHTML]="item.description"
+              ></div>
+            </div>
+
+            @if (item.requirements) {
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Requirements</h2>
+                <div
+                  class="prose prose-sm mt-2 max-w-none text-slate-700"
+                  [innerHTML]="item.requirements"
+                ></div>
+              </div>
+            }
+
+            @if (item.deliverables) {
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Expected Deliverables</h2>
+                <div
+                  class="prose prose-sm mt-2 max-w-none text-slate-700"
+                  [innerHTML]="item.deliverables"
+                ></div>
+              </div>
+            }
+          </div>
+
+          <div class="mt-6">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500">Required Skills</h2>
+            <div class="mt-2 flex flex-wrap gap-2">
+              @for (sk of item.skills; track sk.id) {
+                <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
+                  {{ sk.name }}
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="space-y-4">
+        <div class="surface-card p-5">
+          <h2 class="text-sm font-bold text-slate-900">About the Client</h2>
+          <p class="mt-2 text-sm font-semibold text-slate-800">{{ item.clientSummary.displayName }}</p>
+          @if (item.clientSummary.companyName) {
+            <p class="text-xs text-slate-600">{{ item.clientSummary.companyName }}</p>
+          }
+          <p class="mt-1 text-xs text-slate-500">
+            {{ item.clientSummary.clientType }} &bull; {{ item.clientSummary.countryCode }}
+          </p>
+          @if (item.clientSummary.bio) {
+            <p class="mt-3 text-xs leading-relaxed text-slate-600">{{ item.clientSummary.bio }}</p>
+          }
+          @if (item.clientSummary.websiteUrl) {
+            <a
+              [href]="item.clientSummary.websiteUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-3 inline-block text-xs font-semibold text-indigo-700 hover:underline"
+            >
+              Client Website &nearr;
+            </a>
+          }
+          <p class="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+            Client email, phone, and direct contact details remain private until a proposal is accepted (OD-18).
+          </p>
+        </div>
+
+        <div class="surface-card p-5">
+          <h2 class="text-sm font-bold text-slate-900">Proposals</h2>
+          <p class="mt-1 text-xs text-slate-600">
+            Submitted proposals: <strong>{{ item.proposalCount }}</strong>
+          </p>
+          <p class="mt-2 text-xs text-slate-500">
+            Proposal submission &amp; bidding launches in Milestone 4.3.
+          </p>
+          <a routerLink="/freelance/projects" class="btn-secondary mt-4 inline-flex w-full justify-center text-xs">
+            Browse More Projects
+          </a>
+        </div>
+      </aside>
+    </div>
+    }
+  }
+</section>

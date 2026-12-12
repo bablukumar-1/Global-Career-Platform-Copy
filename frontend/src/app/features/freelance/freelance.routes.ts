@@ -24,5 +24,21 @@ export const FREELANCE_ROUTES: Routes = [
         (m) => m.FreelancerPublicProfileComponent
       ),
     title: 'Freelancer Profile — Global Career Platform'
+  },
+  {
+    path: 'projects',
+    loadComponent: () =>
+      import('./project-directory/project-directory.component').then(
+        (m) => m.ProjectDirectoryComponent
+      ),
+    title: 'Open Freelance Projects — Global Career Platform'
+  },
+  {
+    path: 'projects/:slug',
+    loadComponent: () =>
+      import('./project-public-detail/project-public-detail.component').then(
+        (m) => m.ProjectPublicDetailComponent
+      ),
+    title: 'Freelance Project Details — Global Career Platform'
   }
 ];

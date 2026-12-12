@@ -4,9 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
+  FreelanceProjectRecord,
   FreelancerModerationStatus,
   FreelancerProfileRecord,
-  FreelanceService
+  FreelanceService,
+  ProjectModerationStatus
 } from '../../../core/services/freelance.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -34,6 +36,8 @@ export class AdminFreelanceManagementComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
 
+  readonly activeTab = signal<'profiles' | 'projects'>('profiles');
+
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -49,8 +53,29 @@ export class AdminFreelanceManagementComponent implements OnInit {
   readonly rejectTarget = signal<FreelancerProfileRecord | null>(null);
   readonly rejectReason = signal('');
 
+  // Phase 4.2: Client Projects Moderation
+  readonly projectsLoading = signal(false);
+  readonly projects = signal<FreelanceProjectRecord[]>([]);
+  readonly projectsMeta = signal<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  readonly projectStatusFilter = signal<ProjectModerationStatus | ''>('PENDING_REVIEW');
+  readonly projectCountryFilter = signal('');
+  readonly projectSearchQuery = signal('');
+  readonly selectedProject = signal<FreelanceProjectRecord | null>(null);
+  readonly rejectProjectTarget = signal<FreelanceProjectRecord | null>(null);
+  readonly rejectProjectReason = signal('');
+  readonly deleteProjectTarget = signal<FreelanceProjectRecord | null>(null);
+
   ngOnInit(): void {
     this.loadProfiles(1);
+  }
+
+  switchTab(tab: 'profiles' | 'projects'): void {
+    this.activeTab.set(tab);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    if (tab === 'projects' && this.projects().length === 0) {
+      this.loadProjects(1);
+    }
   }
 
   canModerate(): boolean {
@@ -159,6 +184,116 @@ export class AdminFreelanceManagementComponent implements OnInit {
       error: (err) => {
         this.busy.set(false);
         this.errorMessage.set(err?.error?.error?.message || 'Unable to delete profile.');
+      }
+    });
+  }
+
+  loadProjects(page = 1): void {
+    this.projectsLoading.set(true);
+    this.errorMessage.set(null);
+
+    this.freelanceService
+      .listAdminProjects({
+        moderationStatus: this.projectStatusFilter(),
+        countryCode: this.projectCountryFilter() || undefined,
+        q: this.projectSearchQuery().trim() || undefined,
+        page,
+        limit: 20
+      })
+      .subscribe({
+        next: (res) => {
+          this.projects.set(res.items);
+          this.projectsMeta.set(res.meta);
+          this.projectsLoading.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.error?.message || 'Unable to load freelance projects.');
+          this.projectsLoading.set(false);
+        }
+      });
+  }
+
+  onModerateProject(
+    project: FreelanceProjectRecord,
+    action: 'APPROVE' | 'HIDE' | 'RESTORE'
+  ): void {
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService
+      .moderateProject(project._id, { action, version: project.__v })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.selectedProject.set(null);
+          this.successMessage.set(`Project "${project.title}" updated (${action}).`);
+          this.loadProjects(this.projectsMeta().page);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.error?.message || 'Project moderation failed.');
+        }
+      });
+  }
+
+  openRejectProjectModal(project: FreelanceProjectRecord): void {
+    this.rejectProjectTarget.set(project);
+    this.rejectProjectReason.set('');
+  }
+
+  confirmRejectProject(): void {
+    const target = this.rejectProjectTarget();
+    const note = this.rejectProjectReason().trim();
+    if (!target || note.length < 5) {
+      this.errorMessage.set('Rejection reason must be at least 5 characters.');
+      return;
+    }
+
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService
+      .moderateProject(target._id, { action: 'REJECT', note, version: target.__v })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.rejectProjectTarget.set(null);
+          this.selectedProject.set(null);
+          this.successMessage.set(`Project "${target.title}" rejected.`);
+          this.loadProjects(this.projectsMeta().page);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.error?.message || 'Unable to reject project.');
+        }
+      });
+  }
+
+  openDeleteProjectModal(project: FreelanceProjectRecord): void {
+    this.deleteProjectTarget.set(project);
+  }
+
+  confirmDeleteProject(): void {
+    const target = this.deleteProjectTarget();
+    if (!target) return;
+
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService.deleteProject(target._id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.deleteProjectTarget.set(null);
+        this.selectedProject.set(null);
+        this.successMessage.set(`Project "${target.title}" soft-deleted.`);
+        this.loadProjects(this.projectsMeta().page);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to delete project.');
       }
     });
   }

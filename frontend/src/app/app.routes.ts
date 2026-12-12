@@ -59,6 +59,33 @@ export const routes: Routes = [
     title: 'My Freelancer Profile — Global Career Platform'
   },
   {
+    path: 'client/projects',
+    loadComponent: () =>
+      import('./features/freelance/client-projects/client-projects.component').then(
+        (m) => m.ClientProjectsComponent
+      ),
+    canActivate: [authGuard, roleGuard(['CLIENT'])],
+    title: 'My Freelance Projects — Global Career Platform'
+  },
+  {
+    path: 'client/projects/new',
+    loadComponent: () =>
+      import('./features/freelance/client-project-editor/client-project-editor.component').then(
+        (m) => m.ClientProjectEditorComponent
+      ),
+    canActivate: [authGuard, roleGuard(['CLIENT'])],
+    title: 'Post Freelance Project — Global Career Platform'
+  },
+  {
+    path: 'client/projects/:id/edit',
+    loadComponent: () =>
+      import('./features/freelance/client-project-editor/client-project-editor.component').then(
+        (m) => m.ClientProjectEditorComponent
+      ),
+    canActivate: [authGuard, roleGuard(['CLIENT'])],
+    title: 'Edit Freelance Project — Global Career Platform'
+  },
+  {
     path: 'tools',
     canActivate: [portalEnabledGuard('TOOLS')],
     loadComponent: loadPortalFoundation,

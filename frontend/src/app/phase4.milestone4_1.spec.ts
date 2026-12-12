@@ -103,6 +103,11 @@ describe('Phase 4.1 Freelancer Profiles & Public Directory', () => {
       data: { items: [samplePublicFreelancer] },
       meta: { page: 1, limit: 6, total: 1, totalPages: 1 }
     });
+    httpMock.expectOne('/api/v1/freelance/projects?page=1&limit=6&sort=newest').flush({
+      success: true,
+      data: { items: [] },
+      meta: { page: 1, limit: 6, total: 0, totalPages: 1 }
+    });
 
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
