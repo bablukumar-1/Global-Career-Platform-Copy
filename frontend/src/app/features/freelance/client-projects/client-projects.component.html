@@ -197,6 +197,9 @@
                 </button>
               }
               @if (p.moderationStatus === 'APPROVED') {
+                <a [routerLink]="['/client/projects', p._id, 'proposals']" class="btn-secondary text-xs">
+                  Proposals ({{ p.proposalCount }})
+                </a>
                 <a [routerLink]="['/freelance/projects', p.slug]" class="btn-secondary text-xs">
                   View Public
                 </a>

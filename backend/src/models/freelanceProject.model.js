@@ -193,6 +193,20 @@ const freelanceProjectSchema = new mongoose.Schema(
       min: 0,
       default: 0
     },
+    acceptedProposalId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'FreelanceProposal',
+      default: null
+    },
+    acceptedFreelancerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    startedAt: {
+      type: Date,
+      default: null
+    },
     isDeleted: {
       type: Boolean,
       default: false

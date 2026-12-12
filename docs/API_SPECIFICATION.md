@@ -118,8 +118,15 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 | `GET` | `/freelance/admin/projects` | List projects for Admin/Owner moderation queue (country-scoped) | `OWNER` / `ADMIN` (`freelance:read`) |
 | `PATCH` | `/freelance/admin/projects/:id/moderate` | Approve, reject (reason required), hide, or restore project | `OWNER` / `ADMIN` (`freelance:moderate`) |
 | `DELETE` | `/freelance/admin/projects/:id` | Soft-delete project | `OWNER` / `ADMIN` (`freelance:delete`) |
-| `POST` | `/freelance/projects/:id/proposals` | *(Milestone 4.3 Planned)* Submit proposal | `FREELANCER` |
-| `POST` | `/freelance/proposals/:id/accept` | *(Milestone 4.3 Planned)* Accept proposal (Transaction) | `CLIENT` |
+| `POST` | `/freelance/projects/:id/proposals` | Submit proposal (`OD-27` approved profile required, `OD-29` currency precision) | `FREELANCER` (`FREELANCE` enabled) |
+| `GET` | `/freelance/freelancer/proposals` | List Freelancer's proposals (`OD-18` contact only when `ACCEPTED`) | `FREELANCER` |
+| `GET` | `/freelance/freelancer/proposals/:id` | Get own proposal detail | `FREELANCER` |
+| `PATCH` | `/freelance/freelancer/proposals/:id/withdraw` | Withdraw active proposal before `IN_PROGRESS` (`OD-16`) | `FREELANCER` |
+| `PUT` | `/freelance/freelancer/proposals/:id/revise` | Submit single in-place revision (`OD-16`, `resubmissionCount: 0 -> 1`) | `FREELANCER` (`FREELANCE` enabled) |
+| `GET` | `/freelance/client/projects/:id/proposals` | List proposals for owned project (`OD-18` contact only when `ACCEPTED`) | `CLIENT` |
+| `PATCH` | `/freelance/client/proposals/:id/shortlist` | Shortlist `SUBMITTED` proposal | `CLIENT` |
+| `PATCH` | `/freelance/client/proposals/:id/reject` | Reject `SUBMITTED`/`SHORTLISTED` proposal | `CLIENT` |
+| `POST` | `/freelance/client/proposals/:id/accept` | Accept proposal (`rs0` transaction, `IN_PROGRESS`, `OD-28` auto-reject, `OD-18` contact reveal) | `CLIENT` |
 
 ### F. Career Tools & Blog (`/api/v1/tools`, `/api/v1/blog`)
 | Method | Path | Description | Auth |

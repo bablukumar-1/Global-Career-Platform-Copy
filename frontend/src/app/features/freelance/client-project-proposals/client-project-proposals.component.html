@@ -1,0 +1,185 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <nav class="text-xs font-medium text-slate-500">
+        <a routerLink="/client/projects" class="hover:text-indigo-700">Client Projects</a>
+        <span class="mx-1.5">/</span>
+        <span class="text-slate-800">Proposal Inbox</span>
+      </nav>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        {{ projectSummary()?.title || 'Project Proposals' }}
+      </h1>
+      @if (projectSummary(); as ps) {
+        <p class="mt-1 text-xs text-slate-600">
+          Status: <strong>{{ ps.projectStatus }}</strong> &bull;
+          Budget: {{ ps.currency }} {{ ps.budgetMin | number }}–{{ ps.budgetMax | number }}
+        </p>
+      }
+    </div>
+    <a routerLink="/client/projects" class="btn-secondary text-xs">Back to My Projects</a>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (successMessage()) {
+    <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadProposals(meta().page)" />
+  }
+
+  <div class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+    <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); loadProposals(1)" class="form-input">
+      <option value="">All Statuses</option>
+      <option value="SUBMITTED">SUBMITTED</option>
+      <option value="SHORTLISTED">SHORTLISTED</option>
+      <option value="ACCEPTED">ACCEPTED</option>
+      <option value="REJECTED">REJECTED</option>
+      <option value="WITHDRAWN">WITHDRAWN</option>
+    </select>
+    <select [ngModel]="sort()" (ngModelChange)="sort.set($event); loadProposals(1)" class="form-input">
+      <option value="newest">Newest First</option>
+      <option value="amount_asc">Lowest Bid</option>
+      <option value="amount_desc">Highest Bid</option>
+      <option value="delivery_asc">Fastest Delivery</option>
+    </select>
+    <button type="button" (click)="loadProposals(meta().page)" class="btn-secondary text-xs">Refresh</button>
+  </div>
+
+  @if (loading()) {
+    <app-loading-state message="Loading project proposals..." />
+  } @else if (proposals().length === 0) {
+    <app-empty-state
+      title="No proposals received yet"
+      description="Proposals from approved freelancers will appear here once submitted."
+    />
+  } @else {
+    <div class="space-y-4">
+      @for (p of proposals(); track p.id) {
+        <div class="surface-card space-y-3 p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge-primary">{{ p.status }}</span>
+                @if (p.resubmissionCount > 0) {
+                  <span class="badge-neutral">Revised</span>
+                }
+              </div>
+              <h2 class="mt-2 text-lg font-bold text-slate-900">
+                @if (p.freelancer) {
+                  <a [routerLink]="['/freelance/freelancers', p.freelancer.username]" class="hover:text-indigo-700 hover:underline">
+                    {{ p.freelancer.displayName }} (&#64;{{ p.freelancer.username }})
+                  </a>
+                } @else {
+                  Freelancer
+                }
+              </h2>
+              @if (p.freelancer) {
+                <p class="text-xs text-slate-600">
+                  {{ p.freelancer.headline }} &bull; {{ p.freelancer.countryCode }} &bull; {{ p.freelancer.experienceYears }} yrs exp
+                </p>
+              }
+              <p class="mt-1 text-xs text-slate-700">
+                Bid: <strong>{{ p.currency }} {{ p.proposedAmount | number }}</strong>
+                &bull; Delivery: <strong>{{ p.deliveryDays }} days</strong>
+                &bull; Submitted {{ p.submittedAt | date: 'mediumDate' }}
+              </p>
+            </div>
+
+            @if (projectSummary()?.projectStatus === 'OPEN' && (p.status === 'SUBMITTED' || p.status === 'SHORTLISTED')) {
+              <div class="flex flex-wrap gap-2">
+                @if (p.status === 'SUBMITTED') {
+                  <button type="button" [disabled]="busy()" (click)="shortlist(p)" class="btn-secondary text-xs">
+                    Shortlist
+                  </button>
+                }
+                <button type="button" [disabled]="busy()" (click)="openRejectModal(p)" class="btn-secondary text-xs text-rose-700">
+                  Reject
+                </button>
+                <button type="button" [disabled]="busy()" (click)="openAcceptModal(p)" class="btn-primary text-xs">
+                  Accept Proposal
+                </button>
+              </div>
+            }
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" [innerHTML]="p.coverLetter"></div>
+
+          @if (p.portfolioReferences.length > 0) {
+            <div class="flex flex-wrap gap-2 text-xs">
+              @for (ref of p.portfolioReferences; track ref.title) {
+                <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-700">
+                  Sample: {{ ref.title }}
+                </span>
+              }
+            </div>
+          }
+
+          @if (p.status === 'ACCEPTED' && p.freelancerContact) {
+            <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
+              <p class="font-bold">Accepted Freelancer Contact Details (OD-18)</p>
+              <p class="mt-1"><strong>Name:</strong> {{ p.freelancerContact.fullName }}</p>
+              <p><strong>Email:</strong> {{ p.freelancerContact.email }}</p>
+              @if (p.freelancerContact.phone) {
+                <p><strong>Phone:</strong> {{ p.freelancerContact.phone }}</p>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadProposals($event)"
+    />
+  }
+</section>
+
+@if (acceptTarget(); as aTarget) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Accept Proposal">
+    <div class="modal-panel max-w-md space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Accept Proposal</h3>
+      <p class="text-xs text-slate-600">
+        Accepting {{ aTarget.freelancer?.displayName }}'s bid ({{ aTarget.currency }} {{ aTarget.proposedAmount }}) will move the project to <strong>IN_PROGRESS</strong>, automatically reject all competing bids (OD-28), and reveal contact details to both parties (OD-18).
+      </p>
+      <textarea
+        rows="2"
+        [ngModel]="actionNote()"
+        (ngModelChange)="actionNote.set($event)"
+        class="form-input"
+        placeholder="Optional welcome/kickoff note..."
+      ></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="acceptTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="confirmAccept()" class="btn-primary text-xs">
+          Confirm Accept
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (rejectTarget(); as rTarget) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Reject Proposal">
+    <div class="modal-panel max-w-md space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Reject Proposal</h3>
+      <textarea
+        rows="3"
+        [ngModel]="actionNote()"
+        (ngModelChange)="actionNote.set($event)"
+        class="form-input"
+        placeholder="Optional feedback note..."
+      ></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="rejectTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="confirmReject()" class="btn-accent text-xs">
+          Confirm Reject
+        </button>
+      </div>
+    </div>
+  </div>
+}

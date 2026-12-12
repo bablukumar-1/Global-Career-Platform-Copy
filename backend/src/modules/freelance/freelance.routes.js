@@ -38,6 +38,25 @@ import {
   upsertClientProfileSchema
 } from './freelanceProject.validation.js';
 import {
+  acceptProposalHandler,
+  getFreelancerProposalDetailHandler,
+  listClientProjectProposalsHandler,
+  listFreelancerProposalsHandler,
+  rejectProposalHandler,
+  reviseProposalHandler,
+  shortlistProposalHandler,
+  submitProposalHandler,
+  withdrawProposalHandler
+} from './freelanceProposal.controller.js';
+import {
+  clientProposalActionSchema,
+  listClientProposalsQuerySchema,
+  listFreelancerProposalsQuerySchema,
+  proposalIdParamSchema,
+  submitOrReviseProposalSchema,
+  withdrawProposalSchema
+} from './freelanceProposal.validation.js';
+import {
   checkUsernameHandler,
   deleteFreelancerProfileHandler,
   getOwnFreelancerProfileHandler,
@@ -229,6 +248,77 @@ router.delete(
   authorizePermission('freelance:delete', 'FREELANCE'),
   validateRequest({ params: projectIdParamSchema }),
   deleteFreelanceProjectHandler
+);
+
+// Phase 4.3: Freelancer Proposal Submission, Withdrawal & Revision (OD-16, OD-27, OD-29)
+router.post(
+  '/projects/:id/proposals',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  requirePortalEnabled('FREELANCE'),
+  projectMutationLimiter,
+  validateRequest({ params: projectIdParamSchema, body: submitOrReviseProposalSchema }),
+  submitProposalHandler
+);
+router.get(
+  '/freelancer/proposals',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  validateRequest({ query: listFreelancerProposalsQuerySchema }),
+  listFreelancerProposalsHandler
+);
+router.get(
+  '/freelancer/proposals/:id',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  validateRequest({ params: proposalIdParamSchema }),
+  getFreelancerProposalDetailHandler
+);
+router.patch(
+  '/freelancer/proposals/:id/withdraw',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  validateRequest({ params: proposalIdParamSchema, body: withdrawProposalSchema }),
+  withdrawProposalHandler
+);
+router.put(
+  '/freelancer/proposals/:id/revise',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  requirePortalEnabled('FREELANCE'),
+  projectMutationLimiter,
+  validateRequest({ params: proposalIdParamSchema, body: submitOrReviseProposalSchema }),
+  reviseProposalHandler
+);
+
+// Phase 4.3: Client Proposal Inbox, Shortlist, Reject & Transactional Accept (OD-18, OD-28)
+router.get(
+  '/client/projects/:id/proposals',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: projectIdParamSchema, query: listClientProposalsQuerySchema }),
+  listClientProjectProposalsHandler
+);
+router.patch(
+  '/client/proposals/:id/shortlist',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: proposalIdParamSchema, body: clientProposalActionSchema }),
+  shortlistProposalHandler
+);
+router.patch(
+  '/client/proposals/:id/reject',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: proposalIdParamSchema, body: clientProposalActionSchema }),
+  rejectProposalHandler
+);
+router.post(
+  '/client/proposals/:id/accept',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: proposalIdParamSchema, body: clientProposalActionSchema }),
+  acceptProposalHandler
 );
 
 export default router;

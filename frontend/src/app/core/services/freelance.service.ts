@@ -21,6 +21,92 @@ export type ProjectEstimatedDuration =
 export type ProjectWorkMode = 'REMOTE' | 'HYBRID' | 'ONSITE';
 export type ProjectModerationStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
 export type ProjectLifecycleStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CLOSED' | 'CANCELLED';
+export type ProposalStatus = 'SUBMITTED' | 'SHORTLISTED' | 'REJECTED' | 'WITHDRAWN' | 'ACCEPTED';
+
+export interface ProposalPortfolioRef {
+  title: string;
+  projectUrl?: string | null;
+  repositoryUrl?: string | null;
+}
+
+export interface FreelancerProposalRecord {
+  id: string;
+  projectId: string;
+  project: {
+    id: string;
+    title: string;
+    slug: string;
+    pricingType: ProjectPricingType;
+    budgetMin: number;
+    budgetMax: number;
+    currency: FreelancerCurrency;
+    projectStatus: ProjectLifecycleStatus;
+    countryCode: string;
+    workMode: ProjectWorkMode;
+    deadlineAt?: string | null;
+  } | null;
+  status: ProposalStatus;
+  proposedAmount: number;
+  currency: FreelancerCurrency;
+  isOutsideProjectBudget: boolean;
+  deliveryDays: number;
+  coverLetter: string;
+  portfolioReferences: ProposalPortfolioRef[];
+  resubmissionCount: number;
+  canWithdraw: boolean;
+  canRevise: boolean;
+  clientNote?: string | null;
+  clientContact?: {
+    fullName: string;
+    email: string;
+    phone?: string | null;
+  } | null;
+  submittedAt: string;
+  withdrawnAt?: string | null;
+  revisedAt?: string | null;
+  shortlistedAt?: string | null;
+  rejectedAt?: string | null;
+  acceptedAt?: string | null;
+  updatedAt: string;
+  __v?: number;
+}
+
+export interface ClientProposalRecord {
+  id: string;
+  projectId: string;
+  status: ProposalStatus;
+  proposedAmount: number;
+  currency: FreelancerCurrency;
+  deliveryDays: number;
+  coverLetter: string;
+  portfolioReferences: ProposalPortfolioRef[];
+  resubmissionCount: number;
+  clientNote?: string | null;
+  freelancer: {
+    id: string;
+    username: string;
+    displayName: string;
+    headline: string;
+    countryCode: string;
+    experienceYears: number;
+    hourlyRate?: number | null;
+    fixedStartingPrice?: number | null;
+    currency: FreelancerCurrency;
+  } | null;
+  freelancerContact?: {
+    fullName: string;
+    email: string;
+    phone?: string | null;
+  } | null;
+  submittedAt: string;
+  withdrawnAt?: string | null;
+  revisedAt?: string | null;
+  shortlistedAt?: string | null;
+  rejectedAt?: string | null;
+  acceptedAt?: string | null;
+  updatedAt: string;
+  __v?: number;
+}
 
 export interface ClientProfileRecord {
   _id: string;
@@ -578,5 +664,162 @@ export class FreelanceService {
         `${this.baseUrl}/admin/projects/${id}`
       )
       .pipe(map((res) => res.data));
+  }
+
+  // Phase 4.3: Freelancer Proposals
+  submitProposal(
+    projectId: string,
+    payload: {
+      proposedAmount: number;
+      deliveryDays: number;
+      coverLetter: string;
+      portfolioIndices?: number[];
+    }
+  ): Observable<FreelancerProposalRecord> {
+    return this.http
+      .post<{ success: boolean; data: { proposal: FreelancerProposalRecord } }>(
+        `${this.baseUrl}/projects/${projectId}/proposals`,
+        payload
+      )
+      .pipe(map((res) => res.data.proposal));
+  }
+
+  listFreelancerProposals(filters: {
+    status?: ProposalStatus | '';
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: FreelancerProposalRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 20);
+    if (filters.status) params = params.set('status', filters.status);
+
+    return this.http
+      .get<{ success: boolean; data: { items: FreelancerProposalRecord[] }; meta: PaginationMeta }>(
+        `${this.baseUrl}/freelancer/proposals`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  withdrawProposal(id: string, version?: number): Observable<FreelancerProposalRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { proposal: FreelancerProposalRecord } }>(
+        `${this.baseUrl}/freelancer/proposals/${id}/withdraw`,
+        version !== undefined ? { version } : {}
+      )
+      .pipe(map((res) => res.data.proposal));
+  }
+
+  reviseProposal(
+    id: string,
+    payload: {
+      proposedAmount: number;
+      deliveryDays: number;
+      coverLetter: string;
+      portfolioIndices?: number[];
+      version?: number;
+    }
+  ): Observable<FreelancerProposalRecord> {
+    return this.http
+      .put<{ success: boolean; data: { proposal: FreelancerProposalRecord } }>(
+        `${this.baseUrl}/freelancer/proposals/${id}/revise`,
+        payload
+      )
+      .pipe(map((res) => res.data.proposal));
+  }
+
+  // Phase 4.3: Client Proposal Inbox & Acceptance
+  listClientProjectProposals(
+    projectId: string,
+    filters: {
+      status?: ProposalStatus | '';
+      sort?: 'newest' | 'amount_asc' | 'amount_desc' | 'delivery_asc';
+      page?: number;
+      limit?: number;
+    } = {}
+  ): Observable<{
+    project: {
+      _id: string;
+      title: string;
+      slug: string;
+      pricingType: ProjectPricingType;
+      budgetMin: number;
+      budgetMax: number;
+      currency: FreelancerCurrency;
+      projectStatus: ProjectLifecycleStatus;
+      acceptedProposalId?: string | null;
+    };
+    items: ClientProposalRecord[];
+    meta: PaginationMeta;
+  }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 20);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.sort) params = params.set('sort', filters.sort);
+
+    return this.http
+      .get<{
+        success: boolean;
+        data: {
+          project: {
+            _id: string;
+            title: string;
+            slug: string;
+            pricingType: ProjectPricingType;
+            budgetMin: number;
+            budgetMax: number;
+            currency: FreelancerCurrency;
+            projectStatus: ProjectLifecycleStatus;
+            acceptedProposalId?: string | null;
+          };
+          items: ClientProposalRecord[];
+        };
+        meta: PaginationMeta;
+      }>(`${this.baseUrl}/client/projects/${projectId}/proposals`, { params })
+      .pipe(
+        map((res) => ({
+          project: res.data.project,
+          items: res.data.items,
+          meta: res.meta
+        }))
+      );
+  }
+
+  shortlistProposal(
+    id: string,
+    payload: { note?: string; version?: number } = {}
+  ): Observable<ClientProposalRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { proposal: ClientProposalRecord } }>(
+        `${this.baseUrl}/client/proposals/${id}/shortlist`,
+        payload
+      )
+      .pipe(map((res) => res.data.proposal));
+  }
+
+  rejectProposal(
+    id: string,
+    payload: { note?: string; version?: number } = {}
+  ): Observable<ClientProposalRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { proposal: ClientProposalRecord } }>(
+        `${this.baseUrl}/client/proposals/${id}/reject`,
+        payload
+      )
+      .pipe(map((res) => res.data.proposal));
+  }
+
+  acceptProposal(
+    id: string,
+    payload: { note?: string; version?: number } = {}
+  ): Observable<ClientProposalRecord> {
+    return this.http
+      .post<{ success: boolean; data: { proposal: ClientProposalRecord } }>(
+        `${this.baseUrl}/client/proposals/${id}/accept`,
+        payload
+      )
+      .pipe(map((res) => res.data.proposal));
   }
 }
