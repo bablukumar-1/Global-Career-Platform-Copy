@@ -1,0 +1,369 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <span class="badge-primary">Freelancer Workspace</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        My Freelancer Profile
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Build your public specialist profile, add HTTPS portfolio links, and submit for pre-moderation.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      @if (profile(); as prof) {
+        <button type="button" (click)="previewOpen.set(!previewOpen())" class="btn-secondary text-xs">
+          {{ previewOpen() ? 'Hide Preview' : 'Preview Profile' }}
+        </button>
+        @if (prof.moderationStatus === 'APPROVED' && prof.isPublic && prof.isComplete) {
+          <a [routerLink]="['/freelance/freelancers', prof.username]" class="btn-primary text-xs">
+            View Public Profile &rarr;
+          </a>
+        }
+      }
+    </div>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (!siteContext.isPortalEnabled('FREELANCE')) {
+    <div role="status" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      The Freelancing portal is currently disabled by the Platform Owner. You can still edit your draft profile,
+      but public directory access is temporarily paused.
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-state message="Loading freelancer profile..." />
+  } @else {
+    @if (successMessage()) {
+      <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+        {{ successMessage() }}
+      </div>
+    }
+    @if (errorMessage()) {
+      <app-error-state [message]="errorMessage()!" (retry)="loadProfile()" />
+    }
+
+    <!-- Status, Completeness & Visibility Banner -->
+    @if (profile(); as prof) {
+      <div class="surface-card flex flex-wrap items-center justify-between gap-4 p-5">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase text-slate-500">Moderation Status:</span>
+            <span
+              class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              [ngClass]="{
+                'bg-emerald-100 text-emerald-800': prof.moderationStatus === 'APPROVED',
+                'bg-amber-100 text-amber-800': prof.moderationStatus === 'PENDING_REVIEW',
+                'bg-red-100 text-red-800': prof.moderationStatus === 'REJECTED',
+                'bg-slate-200 text-slate-700': prof.moderationStatus === 'HIDDEN'
+              }"
+            >
+              {{ prof.moderationStatus }}
+            </span>
+            <span class="badge-primary">
+              {{ prof.isComplete ? 'Complete' : 'Incomplete Draft' }}
+            </span>
+            <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              {{ prof.isPublic ? 'Public Directory: ON' : 'Public Directory: HIDDEN' }}
+            </span>
+          </div>
+
+          @if (prof.moderationStatus === 'REJECTED' && prof.rejectionReason) {
+            <p class="text-xs font-medium text-red-700">
+              Rejection Reason: {{ prof.rejectionReason }}
+            </p>
+          }
+          @if (missingFields().length > 0) {
+            <p class="text-xs text-amber-800">
+              Missing required fields for approval: {{ missingFields().join(', ') }}
+            </p>
+          }
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="onToggleVisibility()"
+            [disabled]="submitting() || (!prof.isComplete && !prof.isPublic)"
+            class="btn-secondary px-3 py-1.5 text-xs"
+          >
+            {{ prof.isPublic ? 'Hide from Directory' : 'Make Public' }}
+          </button>
+          @if (prof.isComplete && (prof.moderationStatus === 'REJECTED' || prof.moderationStatus === 'PENDING_REVIEW')) {
+            <button
+              type="button"
+              (click)="onResubmit()"
+              [disabled]="submitting()"
+              class="btn-primary px-3 py-1.5 text-xs"
+            >
+              {{ prof.moderationStatus === 'REJECTED' ? 'Resubmit for Review' : 'Submit for Review' }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Inline Profile Preview -->
+    @if (previewOpen()) {
+      <div class="surface-card border-indigo-200 p-6">
+        <span class="badge-primary">Live Preview</span>
+        <h2 class="mt-2 text-xl font-bold text-slate-900">{{ form.controls.displayName.value || 'Your Name' }}</h2>
+        <p class="text-xs font-semibold text-indigo-700">&#64;{{ form.controls.username.value || 'username' }}</p>
+        <p class="mt-1 text-sm font-medium text-slate-700">{{ form.controls.headline.value || 'Professional headline' }}</p>
+        <p class="mt-2 text-xs text-slate-600">
+          {{ form.controls.countryCode.value }} &bull; {{ form.controls.experienceYears.value }} yrs &bull;
+          {{ form.controls.currency.value }} {{ form.controls.hourlyRate.value || form.controls.fixedStartingPrice.value || 0 }}
+        </p>
+      </div>
+    }
+
+    <!-- Profile Editor Form -->
+    <form [formGroup]="form" (ngSubmit)="onSave(false)" class="surface-card space-y-6 p-6">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label for="fl-name" class="block text-xs font-semibold text-slate-700">Display Name *</label>
+          <input id="fl-name" type="text" formControlName="displayName" class="form-input mt-1" />
+        </div>
+
+        <div>
+          <label for="fl-username" class="block text-xs font-semibold text-slate-700">Public Username *</label>
+          <div class="mt-1 flex gap-2">
+            <input
+              id="fl-username"
+              type="text"
+              formControlName="username"
+              class="form-input flex-1"
+              placeholder="e.g. aarav-mehta"
+            />
+            <button type="button" (click)="onCheckUsername()" class="btn-secondary px-3 py-2 text-xs">
+              Check
+            </button>
+          </div>
+          @if (usernameStatus(); as st) {
+            <p class="mt-1 text-xs" [class.text-emerald-700]="st.available" [class.text-red-700]="!st.available">
+              {{ st.available ? 'Username is available!' : st.reason }}
+            </p>
+          }
+        </div>
+
+        <div>
+          <label for="fl-photo" class="block text-xs font-semibold text-slate-700">Profile Photo URL (HTTPS only)</label>
+          <input
+            id="fl-photo"
+            type="url"
+            formControlName="profilePhotoUrl"
+            class="form-input mt-1"
+            placeholder="https://example.com/photo.jpg"
+          />
+        </div>
+
+        <div>
+          <label for="fl-headline" class="block text-xs font-semibold text-slate-700">Professional Headline *</label>
+          <input
+            id="fl-headline"
+            type="text"
+            formControlName="headline"
+            class="form-input mt-1"
+            placeholder="Senior Angular & Node.js Consultant (min 10 chars)"
+          />
+        </div>
+
+        <div>
+          <label for="fl-country" class="block text-xs font-semibold text-slate-700">Country *</label>
+          <select id="fl-country" formControlName="countryCode" (change)="onCountryChange()" class="form-input mt-1">
+            @for (c of siteContext.countries(); track c.code) {
+              <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="fl-location" class="block text-xs font-semibold text-slate-700">City / State</label>
+          <select id="fl-location" formControlName="locationId" class="form-input mt-1">
+            <option value="">Select Location</option>
+            @for (loc of locations(); track loc._id) {
+              <option [value]="loc._id">{{ loc.name }} ({{ loc.levelKey }})</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="fl-exp" class="block text-xs font-semibold text-slate-700">Experience (Years)</label>
+          <input id="fl-exp" type="number" min="0" max="60" formControlName="experienceYears" class="form-input mt-1" />
+        </div>
+
+        <div>
+          <label for="fl-avail" class="block text-xs font-semibold text-slate-700">Availability</label>
+          <select id="fl-avail" formControlName="availabilityStatus" class="form-input mt-1">
+            <option value="AVAILABLE">Available</option>
+            <option value="BUSY">Busy</option>
+            <option value="UNAVAILABLE">Unavailable</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="fl-pricing" class="block text-xs font-semibold text-slate-700">Pricing Model</label>
+          <select id="fl-pricing" formControlName="pricingModel" class="form-input mt-1">
+            <option value="HOURLY">Hourly</option>
+            <option value="FIXED">Fixed Project</option>
+            <option value="BOTH">Both Hourly &amp; Fixed</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="fl-currency" class="block text-xs font-semibold text-slate-700">Currency</label>
+          <select id="fl-currency" formControlName="currency" class="form-input mt-1">
+            <option value="USD">USD</option>
+            <option value="INR">INR</option>
+            <option value="AED">AED</option>
+            <option value="GBP">GBP</option>
+            <option value="RUB">RUB</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </div>
+
+        @if (form.controls.pricingModel.value === 'HOURLY' || form.controls.pricingModel.value === 'BOTH') {
+          <div>
+            <label for="fl-hourly" class="block text-xs font-semibold text-slate-700">Hourly Rate *</label>
+            <input id="fl-hourly" type="number" min="0" formControlName="hourlyRate" class="form-input mt-1" />
+          </div>
+        }
+
+        @if (form.controls.pricingModel.value === 'FIXED' || form.controls.pricingModel.value === 'BOTH') {
+          <div>
+            <label for="fl-fixed" class="block text-xs font-semibold text-slate-700">Fixed Starting Price *</label>
+            <input id="fl-fixed" type="number" min="0" formControlName="fixedStartingPrice" class="form-input mt-1" />
+          </div>
+        }
+      </div>
+
+      <div>
+        <label for="fl-bio" class="block text-xs font-semibold text-slate-700">
+          Professional Description / Bio * (min 50 characters)
+        </label>
+        <textarea id="fl-bio" rows="5" formControlName="bio" class="form-input mt-1"></textarea>
+      </div>
+
+      <!-- Categories -->
+      <div>
+        <span class="block text-xs font-semibold text-slate-700">Freelance Categories (1–5) *</span>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (cat of categories(); track cat._id) {
+            <button
+              type="button"
+              (click)="toggleSelection(selectedCategoryIds, cat._id, 5)"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+              [class.border-indigo-600]="selectedCategoryIds().includes(cat._id)"
+              [class.bg-indigo-600]="selectedCategoryIds().includes(cat._id)"
+              [class.text-white]="selectedCategoryIds().includes(cat._id)"
+              [class.border-slate-300]="!selectedCategoryIds().includes(cat._id)"
+            >
+              {{ cat.name }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Skills -->
+      <div>
+        <span class="block text-xs font-semibold text-slate-700">Skills (1–20) *</span>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (sk of skills(); track sk._id) {
+            <button
+              type="button"
+              (click)="toggleSelection(selectedSkillIds, sk._id, 20)"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+              [class.border-indigo-600]="selectedSkillIds().includes(sk._id)"
+              [class.bg-indigo-600]="selectedSkillIds().includes(sk._id)"
+              [class.text-white]="selectedSkillIds().includes(sk._id)"
+              [class.border-slate-300]="!selectedSkillIds().includes(sk._id)"
+            >
+              {{ sk.name }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Languages -->
+      <div class="space-y-3 border-t border-slate-100 pt-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase text-slate-600">Languages</span>
+          <button type="button" (click)="addLanguage()" class="btn-secondary px-2.5 py-1 text-xs">+ Add Language</button>
+        </div>
+        @for (lang of languages(); track $index) {
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <input
+              type="text"
+              [(ngModel)]="lang.name"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Language (e.g. English)"
+              class="form-input sm:col-span-6"
+            />
+            <select
+              [(ngModel)]="lang.proficiency"
+              [ngModelOptions]="{ standalone: true }"
+              class="form-input sm:col-span-4"
+            >
+              <option value="BASIC">Basic</option>
+              <option value="CONVERSATIONAL">Conversational</option>
+              <option value="FLUENT">Fluent</option>
+              <option value="NATIVE">Native</option>
+            </select>
+            <button type="button" (click)="removeLanguage($index)" class="btn-secondary px-2 text-xs sm:col-span-2">
+              Remove
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Portfolio Items -->
+      <div class="space-y-3 border-t border-slate-100 pt-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase text-slate-600">Portfolio &amp; Work Samples (HTTPS URLs only)</span>
+          <button type="button" (click)="addPortfolioItem()" class="btn-secondary px-2.5 py-1 text-xs">+ Add Sample</button>
+        </div>
+        @for (item of portfolioItems(); track $index) {
+          <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                [(ngModel)]="item.title"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="Project title *"
+                class="form-input"
+              />
+              <input
+                type="url"
+                [(ngModel)]="item.projectUrl"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="https://live-demo.example.com"
+                class="form-input"
+              />
+            </div>
+            <textarea
+              rows="2"
+              [(ngModel)]="item.description"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="Brief outcome & architecture..."
+              class="form-input"
+            ></textarea>
+            <button type="button" (click)="removePortfolioItem($index)" class="text-xs font-semibold text-red-700 hover:underline">
+              Remove sample
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
+        <button type="submit" [disabled]="saving()" class="btn-secondary">
+          {{ saving() ? 'Saving...' : 'Save Draft' }}
+        </button>
+        <button type="button" (click)="onSave(true)" [disabled]="saving()" class="btn-primary">
+          {{ saving() ? 'Submitting...' : 'Save & Submit for Moderation' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

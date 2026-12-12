@@ -1,0 +1,100 @@
+<section class="page-hero">
+  <div class="container-page">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="max-w-2xl">
+        <span class="badge-primary">Global Freelancing Portal</span>
+        <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Freelancing Marketplace &amp; Specialist Directory
+        </h1>
+        <p class="mt-2 text-sm text-slate-600 sm:text-base">
+          Browse verified independent professionals across engineering, design, writing, and consulting.
+          Direct contact remains private until project acceptance.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a routerLink="/freelance/freelancers" class="btn-primary text-xs">
+          Browse Freelancer Directory
+        </a>
+        @if (authService.hasRole(['FREELANCER'])) {
+          <a routerLink="/freelancer/profile" class="btn-secondary text-xs">
+            My Freelancer Profile
+          </a>
+        }
+      </div>
+    </div>
+
+    <form
+      [formGroup]="searchForm"
+      (ngSubmit)="onSearchSubmit()"
+      class="surface-card mt-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-12 sm:items-end"
+    >
+      <div class="sm:col-span-6">
+        <label for="fl-land-q" class="block text-xs font-semibold uppercase text-slate-600">
+          Search Freelancers
+        </label>
+        <input
+          id="fl-land-q"
+          type="search"
+          formControlName="q"
+          class="form-input mt-1"
+          placeholder="Name, skill, headline, or @username..."
+        />
+      </div>
+      <div class="sm:col-span-4">
+        <label for="fl-land-country" class="block text-xs font-semibold uppercase text-slate-600">
+          Country
+        </label>
+        <select id="fl-land-country" formControlName="countryCode" class="form-input mt-1">
+          <option value="">All Countries</option>
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+          }
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" class="btn-primary w-full">Find Talent</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-bold text-slate-900">Approved Freelancers</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        Only moderator-approved, complete, and public freelancer profiles appear here.
+      </p>
+    </div>
+    <a routerLink="/freelance/freelancers" class="text-sm font-semibold text-indigo-700 hover:underline">
+      View Full Directory &rarr;
+    </a>
+  </div>
+
+  @if (loading()) {
+    <app-loading-state message="Loading approved freelancers..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadFeaturedFreelancers()" />
+  } @else if (cards().length === 0) {
+    <app-empty-state
+      title="No approved freelancer profiles yet"
+      description="Freelancer profiles appear here once completed by specialists and approved by platform moderators."
+      actionLabel="Open Directory"
+      actionRoute="/freelance/freelancers"
+    />
+  } @else {
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      @for (card of cards(); track card.route) {
+        <app-listing-card [item]="card" />
+      }
+    </div>
+  }
+
+  <div class="surface-card p-6">
+    <span class="badge-accent">Upcoming Milestone 4.2</span>
+    <h3 class="mt-2 text-base font-bold text-slate-900">Client Freelance Projects</h3>
+    <p class="mt-1 text-sm text-slate-600">
+      Client project posting, pre-moderation, and proposal bidding will launch in Milestone 4.2–4.3 at ₹0 budget.
+    </p>
+  </div>
+</section>

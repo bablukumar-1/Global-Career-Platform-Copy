@@ -1,0 +1,141 @@
+<section class="page-hero">
+  <div class="container-page">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <nav aria-label="Breadcrumb" class="text-xs text-slate-500">
+          <a routerLink="/freelance" class="hover:underline">Freelancing</a>
+          <span> / </span>
+          <span class="font-semibold text-slate-800">Freelancer Directory</span>
+        </nav>
+        <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Freelancer Directory
+        </h1>
+        <p class="mt-1 text-sm text-slate-600">
+          Filter vetted specialists by skills, category, location, experience, rate, and availability.
+        </p>
+      </div>
+      <a routerLink="/freelance" class="btn-secondary text-xs">Back to Freelancing</a>
+    </div>
+
+    <form
+      [formGroup]="filterForm"
+      (ngSubmit)="loadFreelancers(1)"
+      class="surface-card mt-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+    >
+      <div class="lg:col-span-2">
+        <label for="fd-q" class="block text-xs font-semibold uppercase text-slate-600">Search</label>
+        <input
+          id="fd-q"
+          type="search"
+          formControlName="q"
+          class="form-input mt-1"
+          placeholder="Name, skill, @username, keyword..."
+        />
+      </div>
+
+      <div>
+        <label for="fd-country" class="block text-xs font-semibold uppercase text-slate-600">Country</label>
+        <select id="fd-country" formControlName="countryCode" (change)="onCountryChange()" class="form-input mt-1">
+          <option value="">All Countries</option>
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="fd-loc" class="block text-xs font-semibold uppercase text-slate-600">Location</label>
+        <select id="fd-loc" formControlName="locationId" class="form-input mt-1">
+          <option value="">All Locations</option>
+          @for (loc of locations(); track loc._id) {
+            <option [value]="loc._id">{{ loc.name }} ({{ loc.levelKey }})</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="fd-cat" class="block text-xs font-semibold uppercase text-slate-600">Category</label>
+        <select id="fd-cat" formControlName="categoryId" class="form-input mt-1">
+          <option value="">All Categories</option>
+          @for (cat of categories(); track cat._id) {
+            <option [value]="cat._id">{{ cat.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="fd-skill" class="block text-xs font-semibold uppercase text-slate-600">Skill</label>
+        <select id="fd-skill" formControlName="skillId" class="form-input mt-1">
+          <option value="">All Skills</option>
+          @for (sk of skills(); track sk._id) {
+            <option [value]="sk._id">{{ sk.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="fd-avail" class="block text-xs font-semibold uppercase text-slate-600">Availability</label>
+        <select id="fd-avail" formControlName="availabilityStatus" class="form-input mt-1">
+          <option value="">Any Availability</option>
+          <option value="AVAILABLE">Available</option>
+          <option value="BUSY">Busy</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="fd-exp" class="block text-xs font-semibold uppercase text-slate-600">Min Exp (Years)</label>
+        <input id="fd-exp" type="number" min="0" max="60" formControlName="minExperience" class="form-input mt-1" placeholder="e.g. 2" />
+      </div>
+
+      <div>
+        <label for="fd-rate" class="block text-xs font-semibold uppercase text-slate-600">Max Rate</label>
+        <input id="fd-rate" type="number" min="0" formControlName="maxRate" class="form-input mt-1" placeholder="e.g. 80" />
+      </div>
+
+      <div>
+        <label for="fd-sort" class="block text-xs font-semibold uppercase text-slate-600">Sort By</label>
+        <select id="fd-sort" formControlName="sort" (change)="loadFreelancers(1)" class="form-input mt-1">
+          <option value="newest">Newest</option>
+          <option value="experience_desc">Most Experienced</option>
+          <option value="rate_asc">Lowest Rate</option>
+          <option value="rate_desc">Highest Rate</option>
+          <option value="rating_desc">Top Rated</option>
+        </select>
+      </div>
+
+      <div class="flex gap-2 lg:col-span-5">
+        <button type="submit" class="btn-primary px-5 text-xs">Apply Filters</button>
+        <button type="button" (click)="resetFilters()" class="btn-secondary px-4 text-xs">Reset</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="container-page py-8">
+  @if (loading()) {
+    <app-loading-state message="Searching freelancer directory..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadFreelancers(meta().page)" />
+  } @else if (cards().length === 0) {
+    <app-empty-state
+      title="No matching freelancers found"
+      description="Try broadening your skills, category, rate, or country filters."
+      actionLabel="Back to Freelancing"
+      actionRoute="/freelance"
+    />
+  } @else {
+    <p class="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      Showing {{ cards().length }} of {{ meta().total }} approved freelancers
+    </p>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      @for (card of cards(); track card.route) {
+        <app-listing-card [item]="card" />
+      }
+    </div>
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadFreelancers($event)"
+    />
+  }
+</section>

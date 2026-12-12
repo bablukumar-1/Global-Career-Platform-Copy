@@ -157,6 +157,14 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       visible: () => this.authService.hasPermission('jobs:read')
     },
     {
+      label: 'Freelancing',
+      route: '/admin/freelance',
+      icon: 'briefcase',
+      iconColorClass: 'text-violet-400',
+      portal: 'FREELANCE',
+      visible: () => this.authService.hasPermission('freelance:read')
+    },
+    {
       label: 'Alerts Console',
       route: '/admin/alerts',
       icon: 'bell',

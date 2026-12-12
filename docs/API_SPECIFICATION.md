@@ -96,12 +96,20 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 ### E. Freelancing Marketplace (`/api/v1/freelance`)
 | Method | Path | Description | Auth |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/freelance/projects` | Browse open projects (`?category=`, `?skills=`, `?budgetType=`) | Public |
-| `GET` | `/freelance/projects/:slug` | Get project detail | Public |
-| `POST` | `/freelance/projects` | Create project | `CLIENT` |
-| `POST` | `/freelance/projects/:id/proposals` | Submit proposal (unique `{projectId, freelancerId}`, `Idempotency-Key`) | `FREELANCER` |
-| `POST` | `/freelance/proposals/:id/accept` | Accept proposal (MongoDB Transaction, `Idempotency-Key`) | `CLIENT` |
-| `GET` | `/freelance/freelancers` | Browse freelancer profiles | Public |
+| `GET` | `/freelance/freelancers` | Public directory (`APPROVED`, complete, public, active users; search/filter/sort/paginate) | Public (`FREELANCE` enabled) |
+| `GET` | `/freelance/freelancers/:username` | Public freelancer profile detail (`OD-18` contact-private) | Public (`FREELANCE` enabled) |
+| `GET` | `/freelance/freelancers/check-username/:username` | Check username availability | `FREELANCER` |
+| `GET`/`PUT` | `/freelance/freelancer/profile` | Get or upsert own freelancer profile (OCC `__v`, HTTPS URLs `OD-23`) | `FREELANCER` |
+| `PATCH` | `/freelance/freelancer/profile/visibility` | Toggle `isPublic` / `availabilityStatus` | `FREELANCER` |
+| `POST` | `/freelance/freelancer/profile/submit` | Submit or resubmit complete/rejected profile for pre-moderation (`OD-22`) | `FREELANCER` |
+| `GET` | `/freelance/admin/profiles` | List profiles for Admin/Owner moderation (delegated scope) | `OWNER` / `ADMIN` (`freelance:read`) |
+| `PATCH` | `/freelance/admin/profiles/:id/moderate` | Approve, reject (reason required), hide, or restore profile | `OWNER` / `ADMIN` (`freelance:moderate`) |
+| `DELETE` | `/freelance/admin/profiles/:id` | Soft-delete freelancer profile | `OWNER` / `ADMIN` (`freelance:delete`) |
+| `GET` | `/freelance/projects` | *(Milestone 4.2 Planned)* Browse open projects | Public |
+| `GET` | `/freelance/projects/:slug` | *(Milestone 4.2 Planned)* Get project detail | Public |
+| `POST` | `/freelance/projects` | *(Milestone 4.2 Planned)* Create project | `CLIENT` |
+| `POST` | `/freelance/projects/:id/proposals` | *(Milestone 4.3 Planned)* Submit proposal | `FREELANCER` |
+| `POST` | `/freelance/proposals/:id/accept` | *(Milestone 4.3 Planned)* Accept proposal (Transaction) | `CLIENT` |
 
 ### F. Career Tools & Blog (`/api/v1/tools`, `/api/v1/blog`)
 | Method | Path | Description | Auth |

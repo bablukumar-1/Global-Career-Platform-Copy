@@ -45,12 +45,18 @@ export const routes: Routes = [
   {
     path: 'freelance',
     canActivate: [portalEnabledGuard('FREELANCE')],
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Freelancing Marketplace',
-      subtitle: 'Global freelance projects, proposals, and specialist profiles.'
-    },
+    loadChildren: () =>
+      import('./features/freelance/freelance.routes').then((m) => m.FREELANCE_ROUTES),
     title: 'Freelancing — Global Career Platform'
+  },
+  {
+    path: 'freelancer/profile',
+    loadComponent: () =>
+      import('./features/freelance/freelancer-profile-editor/freelancer-profile-editor.component').then(
+        (m) => m.FreelancerProfileEditorComponent
+      ),
+    canActivate: [authGuard, roleGuard(['FREELANCER'])],
+    title: 'My Freelancer Profile — Global Career Platform'
   },
   {
     path: 'tools',

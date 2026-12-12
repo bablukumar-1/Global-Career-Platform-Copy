@@ -107,6 +107,7 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
       'Exam Calendar',
       'Notifications',
       'Private Jobs',
+      'Freelancing',
       'Alerts Console',
       'Admin Management',
       'User Management',

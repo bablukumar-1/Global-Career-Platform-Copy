@@ -1,0 +1,165 @@
+import { CommonModule, DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { PaginationMeta } from '../../../core/services/admin-owner.service';
+import { AuthService } from '../../../core/services/auth.service';
+import {
+  FreelancerModerationStatus,
+  FreelancerProfileRecord,
+  FreelanceService
+} from '../../../core/services/freelance.service';
+import { SiteContextService } from '../../../core/services/site-context.service';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+
+@Component({
+  selector: 'app-admin-freelance-management',
+  standalone: true,
+  imports: [
+    CommonModule,
+    DatePipe,
+    FormsModule,
+    LoadingStateComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    PaginationComponent
+  ],
+  templateUrl: './admin-freelance-management.component.html',
+  styleUrl: './admin-freelance-management.component.css'
+})
+export class AdminFreelanceManagementComponent implements OnInit {
+  private readonly freelanceService = inject(FreelanceService);
+  readonly authService = inject(AuthService);
+  readonly siteContext = inject(SiteContextService);
+
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
+  readonly profiles = signal<FreelancerProfileRecord[]>([]);
+  readonly meta = signal<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 1 });
+
+  readonly statusFilter = signal<FreelancerModerationStatus | ''>('');
+  readonly countryFilter = signal('');
+  readonly searchQuery = signal('');
+
+  readonly selectedProfile = signal<FreelancerProfileRecord | null>(null);
+  readonly rejectTarget = signal<FreelancerProfileRecord | null>(null);
+  readonly rejectReason = signal('');
+
+  ngOnInit(): void {
+    this.loadProfiles(1);
+  }
+
+  canModerate(): boolean {
+    return this.authService.hasPermission('freelance:moderate');
+  }
+
+  canDelete(): boolean {
+    return this.authService.hasPermission('freelance:delete');
+  }
+
+  loadProfiles(page = 1): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    this.freelanceService
+      .listAdminProfiles({
+        moderationStatus: this.statusFilter(),
+        countryCode: this.countryFilter() || undefined,
+        q: this.searchQuery().trim() || undefined,
+        page,
+        limit: 20
+      })
+      .subscribe({
+        next: (res) => {
+          this.profiles.set(res.items);
+          this.meta.set(res.meta);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.error?.message || 'Unable to load freelancer profiles.');
+          this.loading.set(false);
+        }
+      });
+  }
+
+  onModerate(
+    profile: FreelancerProfileRecord,
+    action: 'APPROVE' | 'HIDE' | 'RESTORE'
+  ): void {
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService
+      .moderateProfile(profile._id, { action, version: profile.__v })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.successMessage.set(`Profile @${profile.username} updated (${action}).`);
+          this.selectedProfile.set(null);
+          this.loadProfiles(this.meta().page);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.error?.message || 'Moderation action failed.');
+        }
+      });
+  }
+
+  openRejectModal(profile: FreelancerProfileRecord): void {
+    this.rejectTarget.set(profile);
+    this.rejectReason.set('');
+  }
+
+  confirmReject(): void {
+    const target = this.rejectTarget();
+    const note = this.rejectReason().trim();
+    if (!target || note.length < 5) {
+      this.errorMessage.set('Rejection reason must be at least 5 characters.');
+      return;
+    }
+
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService
+      .moderateProfile(target._id, { action: 'REJECT', note, version: target.__v })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.rejectTarget.set(null);
+          this.selectedProfile.set(null);
+          this.successMessage.set(`Profile @${target.username} rejected.`);
+          this.loadProfiles(this.meta().page);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.error?.message || 'Unable to reject profile.');
+        }
+      });
+  }
+
+  onDelete(profile: FreelancerProfileRecord): void {
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService.deleteProfile(profile._id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.selectedProfile.set(null);
+        this.successMessage.set(`Profile @${profile.username} soft-deleted.`);
+        this.loadProfiles(this.meta().page);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to delete profile.');
+      }
+    });
+  }
+}

@@ -1,0 +1,234 @@
+<div class="space-y-6">
+  <div class="surface-card p-6">
+    <span class="badge-primary">Freelance Governance</span>
+    <h2 class="mt-2 text-lg font-bold text-slate-900">Freelancer Profile Pre-Moderation</h2>
+    <p class="mt-1 text-xs text-slate-600">
+      Review submitted freelancer profiles before public directory visibility (OD-22). Actions are recorded in AuditLog.
+    </p>
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <!-- Filters -->
+  <form (ngSubmit)="loadProfiles(1)" class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+    <div>
+      <label for="af-q" class="block text-xs font-semibold text-slate-700">Search</label>
+      <input
+        id="af-q"
+        type="search"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        name="q"
+        class="form-input mt-1"
+        placeholder="Name, @username, headline..."
+      />
+    </div>
+    <div>
+      <label for="af-status" class="block text-xs font-semibold text-slate-700">Moderation Status</label>
+      <select
+        id="af-status"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event); loadProfiles(1)"
+        name="status"
+        class="form-input mt-1"
+      >
+        <option value="">All Statuses</option>
+        <option value="PENDING_REVIEW">PENDING_REVIEW</option>
+        <option value="APPROVED">APPROVED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="HIDDEN">HIDDEN</option>
+      </select>
+    </div>
+    <div>
+      <label for="af-country" class="block text-xs font-semibold text-slate-700">Country</label>
+      <select
+        id="af-country"
+        [ngModel]="countryFilter()"
+        (ngModelChange)="countryFilter.set($event); loadProfiles(1)"
+        name="country"
+        class="form-input mt-1"
+      >
+        <option value="">All Countries</option>
+        @for (c of siteContext.countries(); track c.code) {
+          <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        }
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn-primary flex-1 text-xs">Filter</button>
+    </div>
+  </form>
+
+  @if (loading()) {
+    <app-loading-state message="Loading freelancer profiles..." />
+  } @else if (errorMessage() && profiles().length === 0) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadProfiles(1)" />
+  } @else if (profiles().length === 0) {
+    <app-empty-state
+      title="No freelancer profiles found"
+      description="Submitted profiles matching your filters will appear here for moderation."
+    />
+  } @else {
+    <div class="table-shell">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Freelancer</th>
+            <th>Country</th>
+            <th>Completeness</th>
+            <th>Status</th>
+            <th>Updated</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (prof of profiles(); track prof._id) {
+            <tr>
+              <td>
+                <p class="font-semibold text-slate-900">{{ prof.displayName }}</p>
+                <p class="text-xs text-slate-500">&#64;{{ prof.username }} &bull; {{ prof.headline || 'No headline' }}</p>
+              </td>
+              <td>{{ prof.countryCode }}</td>
+              <td>
+                <span class="badge-primary">{{ prof.isComplete ? 'Complete' : 'Draft' }}</span>
+              </td>
+              <td>
+                <span
+                  class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  [ngClass]="{
+                    'bg-emerald-100 text-emerald-800': prof.moderationStatus === 'APPROVED',
+                    'bg-amber-100 text-amber-800': prof.moderationStatus === 'PENDING_REVIEW',
+                    'bg-red-100 text-red-800': prof.moderationStatus === 'REJECTED',
+                    'bg-slate-200 text-slate-700': prof.moderationStatus === 'HIDDEN'
+                  }"
+                >
+                  {{ prof.moderationStatus }}
+                </span>
+              </td>
+              <td class="text-xs text-slate-500">{{ prof.updatedAt | date: 'mediumDate' }}</td>
+              <td class="text-right">
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <button type="button" (click)="selectedProfile.set(prof)" class="btn-secondary px-2.5 py-1 text-xs">
+                    Inspect
+                  </button>
+                  @if (canModerate()) {
+                    @if (prof.moderationStatus !== 'APPROVED' && prof.isComplete) {
+                      <button
+                        type="button"
+                        (click)="onModerate(prof, 'APPROVE')"
+                        [disabled]="busy()"
+                        class="btn-primary px-2.5 py-1 text-xs"
+                      >
+                        Approve
+                      </button>
+                    }
+                    @if (prof.moderationStatus !== 'REJECTED') {
+                      <button
+                        type="button"
+                        (click)="openRejectModal(prof)"
+                        [disabled]="busy()"
+                        class="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Reject
+                      </button>
+                    }
+                    @if (prof.moderationStatus === 'APPROVED') {
+                      <button
+                        type="button"
+                        (click)="onModerate(prof, 'HIDE')"
+                        [disabled]="busy()"
+                        class="btn-secondary px-2.5 py-1 text-xs"
+                      >
+                        Hide
+                      </button>
+                    }
+                  }
+                  @if (canDelete()) {
+                    <button
+                      type="button"
+                      (click)="onDelete(prof)"
+                      [disabled]="busy()"
+                      class="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Delete
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="meta().page"
+      [totalPages]="meta().totalPages"
+      (pageChange)="loadProfiles($event)"
+    />
+  }
+
+  <!-- Detail Modal -->
+  @if (selectedProfile(); as detail) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Freelancer Profile Details">
+      <div class="modal-panel max-w-2xl space-y-4">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">{{ detail.displayName }} (&#64;{{ detail.username }})</h3>
+            <p class="text-xs text-slate-600">{{ detail.headline }}</p>
+          </div>
+          <button type="button" (click)="selectedProfile.set(null)" class="btn-secondary px-2.5 py-1 text-xs">
+            Close
+          </button>
+        </div>
+
+        <div class="space-y-3 text-sm">
+          <p><strong>Country:</strong> {{ detail.countryCode }} &bull; <strong>Experience:</strong> {{ detail.experienceYears }} yrs</p>
+          <p><strong>Pricing:</strong> {{ detail.pricingModel }} ({{ detail.currency }} {{ detail.hourlyRate ?? detail.fixedStartingPrice ?? 'N/A' }})</p>
+          <p><strong>Bio:</strong></p>
+          <div class="rich-content rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs" [innerHTML]="detail.bio"></div>
+          @if (detail.rejectionReason) {
+            <p class="text-xs font-semibold text-red-700">Rejection Reason: {{ detail.rejectionReason }}</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Reject Reason Modal -->
+  @if (rejectTarget(); as target) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Reject Freelancer Profile">
+      <div class="modal-panel space-y-4">
+        <h3 class="text-base font-bold text-slate-900">Reject &#64;{{ target.username }}</h3>
+        <div>
+          <label for="af-reject-reason" class="block text-xs font-semibold text-slate-700">
+            Mandatory Rejection Reason (min 5 characters)
+          </label>
+          <textarea
+            id="af-reject-reason"
+            rows="3"
+            [ngModel]="rejectReason()"
+            (ngModelChange)="rejectReason.set($event)"
+            class="form-input mt-1"
+            placeholder="Explain what needs correction before approval..."
+          ></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="rejectTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+          <button type="button" (click)="confirmReject()" [disabled]="busy()" class="btn-accent text-xs">
+            Confirm Reject
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

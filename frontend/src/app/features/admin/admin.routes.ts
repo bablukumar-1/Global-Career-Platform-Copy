@@ -79,6 +79,14 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Private Jobs Management — Admin'
       },
       {
+        path: 'freelance',
+        loadComponent: () =>
+          import('./freelance/admin-freelance-management.component').then(
+            (m) => m.AdminFreelanceManagementComponent
+          ),
+        title: 'Freelancer Moderation — Admin'
+      },
+      {
         path: 'alerts',
         loadComponent: () =>
           import('./alerts/admin-alerts.component').then((m) => m.AdminAlertsComponent),

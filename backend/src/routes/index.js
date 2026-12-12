@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import alertsRoutes from '../modules/alerts/alerts.routes.js';
+import freelanceRoutes from '../modules/freelance/freelance.routes.js';
 import govRoutes from '../modules/gov/gov.routes.js';
 import jobsRoutes from '../modules/jobs/jobs.routes.js';
 import locationsRoutes from '../modules/locations/locations.routes.js';
@@ -31,6 +32,7 @@ export function createApiV1Router(options = {}) {
   apiV1Router.use('/admin/users', adminUsersRoutes);
   apiV1Router.use('/gov', govRoutes);
   apiV1Router.use('/jobs', jobsRoutes);
+  apiV1Router.use('/freelance', freelanceRoutes);
   apiV1Router.use('/alerts', alertsRoutes);
   apiV1Router.use('/saved-items', savedItemsRoutes);
   apiV1Router.use('/search', searchRoutes);
