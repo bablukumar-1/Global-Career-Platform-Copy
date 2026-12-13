@@ -57,6 +57,30 @@ import {
   withdrawProposalSchema
 } from './freelanceProposal.validation.js';
 import {
+  confirmProjectCancellationHandler,
+  confirmProjectCompletionHandler,
+  extendProjectDeadlineHandler,
+  getProjectWorkspaceHandler,
+  openProjectDisputeHandler,
+  postProjectProgressHandler,
+  rejectProjectCompletionHandler,
+  requestProjectCancellationHandler,
+  requestProjectCompletionHandler,
+  resolveProjectDisputeHandler
+} from './freelanceWorkspace.controller.js';
+import {
+  confirmCancellationSchema,
+  confirmCompletionSchema,
+  extendDeadlineSchema,
+  openDisputeSchema,
+  postProgressSchema,
+  rejectCompletionSchema,
+  requestCancellationSchema,
+  requestCompletionSchema,
+  resolveDisputeSchema,
+  workspaceProjectIdParamSchema
+} from './freelanceWorkspace.validation.js';
+import {
   checkUsernameHandler,
   deleteFreelancerProfileHandler,
   getOwnFreelancerProfileHandler,
@@ -319,6 +343,80 @@ router.post(
   requireRole([ROLES.CLIENT]),
   validateRequest({ params: proposalIdParamSchema, body: clientProposalActionSchema }),
   acceptProposalHandler
+);
+
+// Phase 4.4: Active Project Workspace (Matched Client & Accepted Freelancer)
+router.get(
+  '/workspace/:projectId',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema }),
+  getProjectWorkspaceHandler
+);
+router.post(
+  '/workspace/:projectId/progress',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: postProgressSchema }),
+  postProjectProgressHandler
+);
+router.post(
+  '/workspace/:projectId/request-completion',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: requestCompletionSchema }),
+  requestProjectCompletionHandler
+);
+router.post(
+  '/workspace/:projectId/confirm-completion',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: confirmCompletionSchema }),
+  confirmProjectCompletionHandler
+);
+router.post(
+  '/workspace/:projectId/reject-completion',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: rejectCompletionSchema }),
+  rejectProjectCompletionHandler
+);
+router.patch(
+  '/workspace/:projectId/extend-deadline',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: extendDeadlineSchema }),
+  extendProjectDeadlineHandler
+);
+router.post(
+  '/workspace/:projectId/request-cancellation',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: requestCancellationSchema }),
+  requestProjectCancellationHandler
+);
+router.post(
+  '/workspace/:projectId/confirm-cancellation',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: confirmCancellationSchema }),
+  confirmProjectCancellationHandler
+);
+router.post(
+  '/workspace/:projectId/dispute',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: openDisputeSchema }),
+  openProjectDisputeHandler
+);
+
+// Phase 4.4: Admin & Owner Dispute Resolution
+router.patch(
+  '/admin/projects/:projectId/resolve-dispute',
+  authenticate,
+  authorizePermission('freelance:moderate', 'FREELANCE'),
+  validateRequest({ params: workspaceProjectIdParamSchema, body: resolveDisputeSchema }),
+  resolveProjectDisputeHandler
 );
 
 export default router;

@@ -28,6 +28,33 @@ export const PROJECT_LIFECYCLE_STATUSES = Object.freeze([
   'CLOSED',
   'CANCELLED'
 ]);
+export const PROJECT_LIFECYCLE_STAGES = Object.freeze([
+  'ACTIVE',
+  'COMPLETION_REQUESTED',
+  'CANCELLATION_REQUESTED',
+  'DISPUTED'
+]);
+export const PROJECT_DISPUTE_STATUSES = Object.freeze(['NONE', 'OPEN', 'RESOLVED']);
+
+const deliverableLinkSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    url: { type: String, required: true, trim: true, maxlength: 500 }
+  },
+  { _id: false }
+);
+
+const projectActivitySchema = new mongoose.Schema(
+  {
+    type: { type: String, required: true, trim: true, maxlength: 60 },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    actorRole: { type: String, required: true, trim: true, maxlength: 30 },
+    summary: { type: String, required: true, trim: true, maxlength: 1000 },
+    links: { type: [deliverableLinkSchema], default: [] },
+    at: { type: Date, default: Date.now }
+  },
+  { _id: false }
+);
 
 const freelanceProjectSchema = new mongoose.Schema(
   {
@@ -206,6 +233,83 @@ const freelanceProjectSchema = new mongoose.Schema(
     startedAt: {
       type: Date,
       default: null
+    },
+    lifecycleStage: {
+      type: String,
+      enum: PROJECT_LIFECYCLE_STAGES,
+      default: 'ACTIVE'
+    },
+    completionRequestedAt: {
+      type: Date,
+      default: null
+    },
+    completionNote: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: null
+    },
+    completionDeliverables: {
+      type: [deliverableLinkSchema],
+      default: []
+    },
+    completedAt: {
+      type: Date,
+      default: null
+    },
+    cancellationRequestedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    cancellationRequestedAt: {
+      type: Date,
+      default: null
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null
+    },
+    disputeStatus: {
+      type: String,
+      enum: PROJECT_DISPUTE_STATUSES,
+      default: 'NONE'
+    },
+    disputeReason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: null
+    },
+    disputeOpenedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    disputeOpenedAt: {
+      type: Date,
+      default: null
+    },
+    disputeResolutionNote: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: null
+    },
+    disputeResolvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    disputeResolvedAt: {
+      type: Date,
+      default: null
+    },
+    activityLog: {
+      type: [projectActivitySchema],
+      default: []
     },
     isDeleted: {
       type: Boolean,

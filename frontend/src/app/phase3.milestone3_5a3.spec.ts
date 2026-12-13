@@ -163,6 +163,9 @@ describe('Phase 3 Milestone 3.5A-3 Portal Management', () => {
     headerFixture.detectChanges();
     expect(headerEl.querySelector('a[href="/jobs"]')).toBeTruthy();
     expect(headerEl.querySelector('a[href="/employer/jobs"]')).toBeTruthy();
+    httpMock.match('/api/v1/notifications/unread-count').forEach((req) =>
+      req.flush({ success: true, data: { unreadCount: 0 } })
+    );
   });
 
   it('AdminLayoutComponent hides disabled portal items for ADMIN but keeps them for OWNER', () => {

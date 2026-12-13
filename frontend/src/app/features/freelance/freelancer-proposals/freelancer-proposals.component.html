@@ -87,6 +87,11 @@
             </div>
 
             <div class="flex flex-wrap gap-2">
+              @if (p.status === 'ACCEPTED') {
+                <a [routerLink]="['/freelance/workspace', p.projectId]" class="btn-primary text-xs">
+                  Open Workspace
+                </a>
+              }
               @if (p.canWithdraw) {
                 <button type="button" [disabled]="busy()" (click)="withdrawTarget.set(p)" class="btn-secondary text-xs">
                   Withdraw

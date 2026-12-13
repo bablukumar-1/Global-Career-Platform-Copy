@@ -367,6 +367,11 @@
                       Restore
                     </button>
                   }
+                  @if (canModerate() && p.lifecycleStage === 'DISPUTED') {
+                    <button type="button" [disabled]="busy()" (click)="openResolveDisputeModal(p)" class="btn-accent px-2 py-1 text-xs">
+                      Resolve Dispute
+                    </button>
+                  }
                   @if (canDelete()) {
                     <button type="button" [disabled]="busy()" (click)="openDeleteProjectModal(p)" class="btn-secondary px-2 py-1 text-xs text-rose-700">
                       Delete
@@ -455,6 +460,48 @@
           <button type="button" (click)="deleteProjectTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
           <button type="button" (click)="confirmDeleteProject()" [disabled]="busy()" class="btn-accent text-xs">
             Confirm Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (resolveDisputeTarget(); as dTarget) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Resolve Project Dispute">
+      <div class="modal-panel space-y-4">
+        <h3 class="text-base font-bold text-slate-900">Resolve Dispute: "{{ dTarget.title }}"</h3>
+        @if (dTarget.disputeReason) {
+          <p class="rounded bg-rose-50 p-2.5 text-xs text-rose-900"><strong>Dispute Reason:</strong> {{ dTarget.disputeReason }}</p>
+        }
+        <div>
+          <label for="ap-dispute-outcome" class="block text-xs font-semibold text-slate-700">Outcome</label>
+          <select
+            id="ap-dispute-outcome"
+            [ngModel]="disputeOutcome()"
+            (ngModelChange)="disputeOutcome.set($event)"
+            class="form-input mt-1"
+          >
+            <option value="IN_PROGRESS">Resume IN_PROGRESS</option>
+            <option value="COMPLETED">Mark COMPLETED</option>
+            <option value="CANCELLED">Mark CANCELLED</option>
+          </select>
+        </div>
+        <div>
+          <label for="ap-dispute-note" class="block text-xs font-semibold text-slate-700">
+            Mandatory Resolution Note (min 10 characters)
+          </label>
+          <textarea
+            id="ap-dispute-note"
+            rows="3"
+            [ngModel]="disputeResolutionNote()"
+            (ngModelChange)="disputeResolutionNote.set($event)"
+            class="form-input mt-1"
+          ></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="resolveDisputeTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+          <button type="button" (click)="confirmResolveDispute()" [disabled]="busy()" class="btn-primary text-xs">
+            Confirm Resolution
           </button>
         </div>
       </div>

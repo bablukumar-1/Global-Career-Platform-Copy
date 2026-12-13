@@ -64,6 +64,9 @@ export class AdminFreelanceManagementComponent implements OnInit {
   readonly rejectProjectTarget = signal<FreelanceProjectRecord | null>(null);
   readonly rejectProjectReason = signal('');
   readonly deleteProjectTarget = signal<FreelanceProjectRecord | null>(null);
+  readonly resolveDisputeTarget = signal<FreelanceProjectRecord | null>(null);
+  readonly disputeOutcome = signal<'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>('IN_PROGRESS');
+  readonly disputeResolutionNote = signal('');
 
   ngOnInit(): void {
     this.loadProfiles(1);
@@ -296,5 +299,44 @@ export class AdminFreelanceManagementComponent implements OnInit {
         this.errorMessage.set(err?.error?.error?.message || 'Unable to delete project.');
       }
     });
+  }
+
+  openResolveDisputeModal(project: FreelanceProjectRecord): void {
+    this.resolveDisputeTarget.set(project);
+    this.disputeOutcome.set('IN_PROGRESS');
+    this.disputeResolutionNote.set('');
+  }
+
+  confirmResolveDispute(): void {
+    const target = this.resolveDisputeTarget();
+    const note = this.disputeResolutionNote().trim();
+    if (!target || note.length < 10) {
+      this.errorMessage.set('Dispute resolution note must be at least 10 characters.');
+      return;
+    }
+
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.freelanceService
+      .resolveDispute(target._id, {
+        outcome: this.disputeOutcome(),
+        resolutionNote: note,
+        version: target.__v
+      })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.resolveDisputeTarget.set(null);
+          this.selectedProject.set(null);
+          this.successMessage.set(`Dispute resolved for "${target.title}" (${this.disputeOutcome()}).`);
+          this.loadProjects(this.projectsMeta().page);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.error?.message || 'Unable to resolve dispute.');
+        }
+      });
   }
 }

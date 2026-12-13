@@ -5,6 +5,7 @@ import freelanceRoutes from '../modules/freelance/freelance.routes.js';
 import govRoutes from '../modules/gov/gov.routes.js';
 import jobsRoutes from '../modules/jobs/jobs.routes.js';
 import locationsRoutes from '../modules/locations/locations.routes.js';
+import notificationsRoutes from '../modules/notifications/notifications.routes.js';
 import ownerRoutes from '../modules/owner/owner.routes.js';
 import portalsRoutes from '../modules/portals/portals.routes.js';
 import savedItemsRoutes from '../modules/saved-items/savedItems.routes.js';
@@ -33,6 +34,7 @@ export function createApiV1Router(options = {}) {
   apiV1Router.use('/gov', govRoutes);
   apiV1Router.use('/jobs', jobsRoutes);
   apiV1Router.use('/freelance', freelanceRoutes);
+  apiV1Router.use('/notifications', notificationsRoutes);
   apiV1Router.use('/alerts', alertsRoutes);
   apiV1Router.use('/saved-items', savedItemsRoutes);
   apiV1Router.use('/search', searchRoutes);

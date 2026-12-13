@@ -21,7 +21,64 @@ export type ProjectEstimatedDuration =
 export type ProjectWorkMode = 'REMOTE' | 'HYBRID' | 'ONSITE';
 export type ProjectModerationStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
 export type ProjectLifecycleStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CLOSED' | 'CANCELLED';
+export type ProjectLifecycleStage = 'ACTIVE' | 'COMPLETION_REQUESTED' | 'CANCELLATION_REQUESTED' | 'DISPUTED';
+export type ProjectDisputeStatus = 'NONE' | 'OPEN' | 'RESOLVED';
 export type ProposalStatus = 'SUBMITTED' | 'SHORTLISTED' | 'REJECTED' | 'WITHDRAWN' | 'ACCEPTED';
+
+export interface ProjectDeliverableLink {
+  title: string;
+  url: string;
+}
+
+export interface ProjectActivityEntry {
+  type: string;
+  actorId: string;
+  actorRole: string;
+  summary: string;
+  links: ProjectDeliverableLink[];
+  at: string;
+}
+
+export interface ProjectWorkspaceRecord {
+  id: string;
+  title: string;
+  slug: string;
+  pricingType: ProjectPricingType;
+  budgetMin: number;
+  budgetMax: number;
+  currency: FreelancerCurrency;
+  workMode: ProjectWorkMode;
+  countryCode: string;
+  projectStatus: ProjectLifecycleStatus;
+  lifecycleStage: ProjectLifecycleStage;
+  isOverdue: boolean;
+  deadlineAt?: string | null;
+  startedAt?: string | null;
+  completionRequestedAt?: string | null;
+  completionNote?: string | null;
+  completionDeliverables: ProjectDeliverableLink[];
+  completedAt?: string | null;
+  cancellationRequestedBy?: string | null;
+  cancellationRequestedAt?: string | null;
+  cancellationReason?: string | null;
+  closedAt?: string | null;
+  closedReason?: string | null;
+  disputeStatus: ProjectDisputeStatus;
+  disputeReason?: string | null;
+  disputeOpenedBy?: string | null;
+  disputeOpenedAt?: string | null;
+  disputeResolutionNote?: string | null;
+  disputeResolvedAt?: string | null;
+  activityLog: ProjectActivityEntry[];
+  viewerRole: string;
+  matchedCounterparty?: {
+    role: string;
+    fullName: string;
+    email: string;
+    phone?: string | null;
+  } | null;
+  __v?: number;
+}
 
 export interface ProposalPortfolioRef {
   title: string;
@@ -181,6 +238,9 @@ export interface FreelanceProjectRecord {
   locationId?: { _id: string; name: string; levelKey: string; countryCode: string } | string | null;
   moderationStatus: ProjectModerationStatus;
   projectStatus: ProjectLifecycleStatus;
+  lifecycleStage?: ProjectLifecycleStage;
+  disputeStatus?: ProjectDisputeStatus;
+  disputeReason?: string | null;
   rejectionReason?: string | null;
   moderationNote?: string | null;
   submittedAt?: string | null;
@@ -821,5 +881,116 @@ export class FreelanceService {
         payload
       )
       .pipe(map((res) => res.data.proposal));
+  }
+
+  // Phase 4.4: Active Project Workspace & Dispute Resolution
+  getWorkspace(projectId: string): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .get<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}`
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  postProgress(
+    projectId: string,
+    payload: { summary: string; links?: ProjectDeliverableLink[]; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/progress`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  requestCompletion(
+    projectId: string,
+    payload: { note: string; deliverables?: ProjectDeliverableLink[]; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/request-completion`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  confirmCompletion(projectId: string, version?: number): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/confirm-completion`,
+        version !== undefined ? { version } : {}
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  rejectCompletion(
+    projectId: string,
+    payload: { reason: string; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/reject-completion`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  extendDeadline(
+    projectId: string,
+    payload: { deadlineAt: string; reason?: string; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/extend-deadline`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  requestCancellation(
+    projectId: string,
+    payload: { reason: string; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/request-cancellation`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  confirmCancellation(projectId: string, version?: number): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/confirm-cancellation`,
+        version !== undefined ? { version } : {}
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  openDispute(
+    projectId: string,
+    payload: { reason: string; version?: number }
+  ): Observable<ProjectWorkspaceRecord> {
+    return this.http
+      .post<{ success: boolean; data: { workspace: ProjectWorkspaceRecord } }>(
+        `${this.baseUrl}/workspace/${projectId}/dispute`,
+        payload
+      )
+      .pipe(map((res) => res.data.workspace));
+  }
+
+  resolveDispute(
+    projectId: string,
+    payload: { outcome: 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; resolutionNote: string; version?: number }
+  ): Observable<FreelanceProjectRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { project: FreelanceProjectRecord } }>(
+        `${this.baseUrl}/admin/projects/${projectId}/resolve-dispute`,
+        payload
+      )
+      .pipe(map((res) => res.data.project));
   }
 }

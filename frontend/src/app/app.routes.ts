@@ -104,6 +104,24 @@ export const routes: Routes = [
     title: 'Project Proposals — Global Career Platform'
   },
   {
+    path: 'freelance/workspace/:projectId',
+    loadComponent: () =>
+      import('./features/freelance/project-workspace/project-workspace.component').then(
+        (m) => m.ProjectWorkspaceComponent
+      ),
+    canActivate: [authGuard, roleGuard(['CLIENT', 'FREELANCER'])],
+    title: 'Project Workspace — Global Career Platform'
+  },
+  {
+    path: 'notifications',
+    loadComponent: () =>
+      import('./features/notifications/notifications-center.component').then(
+        (m) => m.NotificationsCenterComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Notifications — Global Career Platform'
+  },
+  {
     path: 'tools',
     canActivate: [portalEnabledGuard('TOOLS')],
     loadComponent: loadPortalFoundation,

@@ -127,6 +127,16 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 | `PATCH` | `/freelance/client/proposals/:id/shortlist` | Shortlist `SUBMITTED` proposal | `CLIENT` |
 | `PATCH` | `/freelance/client/proposals/:id/reject` | Reject `SUBMITTED`/`SHORTLISTED` proposal | `CLIENT` |
 | `POST` | `/freelance/client/proposals/:id/accept` | Accept proposal (`rs0` transaction, `IN_PROGRESS`, `OD-28` auto-reject, `OD-18` contact reveal) | `CLIENT` |
+| `GET` | `/freelance/workspace/:projectId` | Get active/completed/cancelled/disputed project workspace | Matched `CLIENT` / `FREELANCER` |
+| `POST` | `/freelance/workspace/:projectId/progress` | Post progress update + optional HTTPS links | Matched `CLIENT` / `FREELANCER` |
+| `POST` | `/freelance/workspace/:projectId/request-completion` | Request completion (`OD-30`) | Accepted `FREELANCER` |
+| `POST` | `/freelance/workspace/:projectId/confirm-completion` | Confirm completion (`rs0` transaction + `completedProjectsCount++`) | Project `CLIENT` |
+| `POST` | `/freelance/workspace/:projectId/reject-completion` | Reject completion with mandatory reason (`OD-31`) | Project `CLIENT` |
+| `PATCH` | `/freelance/workspace/:projectId/extend-deadline` | Extend deadline forward (`OD-35`) | Project `CLIENT` |
+| `POST` | `/freelance/workspace/:projectId/request-cancellation` | Request mutual cancellation (`OD-32`) | Matched `CLIENT` / `FREELANCER` |
+| `POST` | `/freelance/workspace/:projectId/confirm-cancellation` | Confirm mutual cancellation (`OD-32`) | Counterparty |
+| `POST` | `/freelance/workspace/:projectId/dispute` | Open dispute (freezes lifecycle actions, `OD-33`) | Matched `CLIENT` / `FREELANCER` |
+| `PATCH` | `/freelance/admin/projects/:projectId/resolve-dispute` | Resolve `DISPUTED` project (`OD-33`, `AuditLog` + `OwnerNotification`) | `OWNER` / `ADMIN` (`freelance:moderate`) |
 
 ### F. Career Tools & Blog (`/api/v1/tools`, `/api/v1/blog`)
 | Method | Path | Description | Auth |
@@ -147,8 +157,10 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 | `GET` | `/alerts/ticker` | Get active rotating ticker alerts (`?country=`, cached) | Public |
 | `GET` | `/alerts` | List all active alerts (`?portal=`, `?country=`, `?category=`) | Public |
 | `POST` | `/admin/alerts` | Create alert referencing an existing listing | `OWNER` / permitted `ADMIN` |
-| `GET` | `/notifications` | Get user's notifications | Authenticated |
-| `PATCH` | `/notifications/:id/read` | Mark notification read | Authenticated |
+| `GET` | `/notifications` | Get authenticated user's in-app notifications (`?view=all|unread`, 90d TTL `OD-34`) | Authenticated |
+| `GET` | `/notifications/unread-count` | Get unread notification count | Authenticated |
+| `PATCH` | `/notifications/:id/read` | Mark single notification read (ownership enforced) | Authenticated |
+| `PATCH` | `/notifications/read-all` | Mark all unread notifications read | Authenticated |
 | `POST` | `/analytics/events` | Ingest `PAGE_VIEW`, `APPLY_CLICK`, `ALERT_CLICK`, `SEARCH` | Public (rate-limited) |
 | `GET` | `/admin/analytics/summary` | Portal-wise & country-wise analytics summary | `OWNER` / permitted `ADMIN` |
 

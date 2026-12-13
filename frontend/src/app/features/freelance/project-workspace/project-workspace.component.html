@@ -1,0 +1,251 @@
+<section class="container-page space-y-6 py-8">
+  @if (loading()) {
+    <app-loading-state message="Loading active project workspace..." />
+  } @else if (errorMessage() && !workspace()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadWorkspace()" />
+  } @else {
+    @if (workspace(); as ws) {
+    <div class="surface-card p-6">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge-primary">{{ ws.projectStatus }}</span>
+            <span class="badge-neutral">Stage: {{ ws.lifecycleStage }}</span>
+            @if (ws.isOverdue) {
+              <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">OVERDUE</span>
+            }
+          </div>
+          <h1 class="mt-2 text-2xl font-extrabold text-slate-900">{{ ws.title }}</h1>
+          <p class="mt-1 text-xs text-slate-600">
+            {{ ws.currency }} {{ ws.budgetMin | number }}–{{ ws.budgetMax | number }} &bull; {{ ws.workMode }} &bull; {{ ws.countryCode }}
+            @if (ws.deadlineAt) {
+              &bull; Deadline: {{ ws.deadlineAt | date: 'mediumDate' }}
+            }
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          @if (ws.viewerRole === 'CLIENT') {
+            <a routerLink="/client/projects" class="btn-secondary text-xs">My Projects</a>
+          } @else {
+            <a routerLink="/freelancer/proposals" class="btn-secondary text-xs">My Proposals</a>
+          }
+        </div>
+      </div>
+
+      @if (ws.lifecycleStage === 'DISPUTED') {
+        <div class="mt-4 rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-950">
+          <p class="font-bold">Project Disputed (OD-33)</p>
+          <p class="mt-1">Unilateral completion, cancellation, deadline extensions, and progress updates are frozen pending Owner/Admin resolution.</p>
+          @if (ws.disputeReason) {
+            <p class="mt-1"><strong>Reason:</strong> {{ ws.disputeReason }}</p>
+          }
+        </div>
+      }
+
+      @if (ws.projectStatus === 'COMPLETED') {
+        <div class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
+          <p class="font-bold">Project Completed</p>
+          <p class="mt-1">Completed on {{ ws.completedAt | date: 'medium' }}. Completed projects cannot be reopened.</p>
+        </div>
+      }
+    </div>
+
+    @if (successMessage()) {
+      <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        {{ successMessage() }}
+      </div>
+    }
+    @if (errorMessage()) {
+      <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="space-y-6 lg:col-span-2">
+        @if (!isFrozenOrTerminal()) {
+          <div class="surface-card space-y-3 p-5">
+            <h2 class="text-base font-bold text-slate-900">Post Progress Update</h2>
+            <textarea
+              rows="3"
+              [ngModel]="progressSummary()"
+              (ngModelChange)="progressSummary.set($event)"
+              class="form-input"
+              placeholder="Share progress milestones, blockers, or deliverables (min 10 chars)..."
+            ></textarea>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                [ngModel]="progressLinkTitle()"
+                (ngModelChange)="progressLinkTitle.set($event)"
+                class="form-input"
+                placeholder="Optional link label"
+              />
+              <input
+                type="url"
+                [ngModel]="progressLinkUrl()"
+                (ngModelChange)="progressLinkUrl.set($event)"
+                class="form-input"
+                placeholder="https://... (HTTPS only)"
+              />
+            </div>
+            <div class="flex justify-end">
+              <button type="button" [disabled]="busy()" (click)="submitProgress()" class="btn-primary text-xs">
+                Post Update
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="surface-card p-5">
+          <h2 class="text-base font-bold text-slate-900">Activity Timeline</h2>
+          @if (ws.activityLog.length === 0) {
+            <p class="mt-2 text-xs text-slate-500">No workspace updates posted yet.</p>
+          } @else {
+            <div class="mt-4 space-y-3">
+              @for (entry of ws.activityLog; track entry.at + entry.type) {
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-slate-800">{{ entry.type }} ({{ entry.actorRole }})</span>
+                    <span class="text-slate-500">{{ entry.at | date: 'short' }}</span>
+                  </div>
+                  <p class="mt-1 text-slate-700">{{ entry.summary }}</p>
+                  @for (lnk of entry.links; track lnk.url) {
+                    <a [href]="lnk.url" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block font-semibold text-indigo-700 hover:underline">
+                      {{ lnk.title }} &nearr;
+                    </a>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <aside class="space-y-4">
+        @if (ws.matchedCounterparty; as cp) {
+          <div class="surface-card p-5 text-xs">
+            <h2 class="text-sm font-bold text-slate-900">Matched {{ cp.role }} Contact (OD-18)</h2>
+            <p class="mt-2 font-semibold text-slate-800">{{ cp.fullName }}</p>
+            <p class="text-slate-700">{{ cp.email }}</p>
+            @if (cp.phone) {
+              <p class="text-slate-700">{{ cp.phone }}</p>
+            }
+          </div>
+        }
+
+        @if (!isFrozenOrTerminal()) {
+          <div class="surface-card space-y-2 p-5">
+            <h2 class="text-sm font-bold text-slate-900">Lifecycle Actions</h2>
+
+            @if (ws.viewerRole === 'FREELANCER' && ws.lifecycleStage === 'ACTIVE') {
+              <button type="button" [disabled]="busy()" (click)="showCompletionModal.set(true)" class="btn-primary w-full text-xs">
+                Request Completion
+              </button>
+            }
+
+            @if (ws.viewerRole === 'CLIENT' && ws.lifecycleStage === 'COMPLETION_REQUESTED') {
+              <button type="button" [disabled]="busy()" (click)="confirmCompletion()" class="btn-primary w-full text-xs">
+                Confirm Completion
+              </button>
+              <button type="button" [disabled]="busy()" (click)="showRejectCompletionModal.set(true)" class="btn-secondary w-full text-xs text-rose-700">
+                Reject Completion Request
+              </button>
+            }
+
+            @if (ws.viewerRole === 'CLIENT') {
+              <button type="button" [disabled]="busy()" (click)="showExtendDeadlineModal.set(true)" class="btn-secondary w-full text-xs">
+                Extend Deadline
+              </button>
+            }
+
+            @if (canConfirmCancellation()) {
+              <button type="button" [disabled]="busy()" (click)="confirmCancellation()" class="btn-accent w-full text-xs">
+                Confirm Mutual Cancellation
+              </button>
+            } @else if (ws.lifecycleStage !== 'CANCELLATION_REQUESTED') {
+              <button type="button" [disabled]="busy()" (click)="showCancelModal.set(true)" class="btn-secondary w-full text-xs">
+                Request Cancellation
+              </button>
+            }
+
+            <button type="button" [disabled]="busy()" (click)="showDisputeModal.set(true)" class="btn-secondary w-full text-xs text-rose-700">
+              Open Dispute
+            </button>
+          </div>
+        }
+      </aside>
+    </div>
+    }
+  }
+</section>
+
+@if (showCompletionModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Request Completion">
+    <div class="modal-panel max-w-md space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Request Project Completion (OD-30)</h3>
+      <textarea rows="3" [ngModel]="completionNote()" (ngModelChange)="completionNote.set($event)" class="form-input" placeholder="Summarize deliverables completed (min 20 chars)..."></textarea>
+      <input type="text" [ngModel]="completionLinkTitle()" (ngModelChange)="completionLinkTitle.set($event)" class="form-input" placeholder="Optional deliverable title" />
+      <input type="url" [ngModel]="completionLinkUrl()" (ngModelChange)="completionLinkUrl.set($event)" class="form-input" placeholder="https://... (HTTPS only)" />
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="showCompletionModal.set(false)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="submitCompletionRequest()" class="btn-primary text-xs">Submit Request</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showRejectCompletionModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Reject Completion">
+    <div class="modal-panel max-w-md space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Reject Completion Request (OD-31)</h3>
+      <textarea rows="3" [ngModel]="rejectCompletionReason()" (ngModelChange)="rejectCompletionReason.set($event)" class="form-input" placeholder="Mandatory reason (min 10 chars)..."></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="showRejectCompletionModal.set(false)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="submitRejectCompletion()" class="btn-accent text-xs">Confirm Reject</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showExtendDeadlineModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Extend Deadline">
+    <div class="modal-panel max-w-md space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Extend Project Deadline (OD-35)</h3>
+      <input type="date" [ngModel]="newDeadline()" (ngModelChange)="newDeadline.set($event)" class="form-input" />
+      <input type="text" [ngModel]="extendReason()" (ngModelChange)="extendReason.set($event)" class="form-input" placeholder="Optional reason..." />
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="showExtendDeadlineModal.set(false)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="submitExtendDeadline()" class="btn-primary text-xs">Extend</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showCancelModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Request Cancellation">
+    <div class="modal-panel max-w-md space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Request Mutual Cancellation (OD-32)</h3>
+      <textarea rows="3" [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" class="form-input" placeholder="Mandatory cancellation reason (min 10 chars)..."></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="showCancelModal.set(false)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="submitCancellationRequest()" class="btn-accent text-xs">Request Cancellation</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showDisputeModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Open Dispute">
+    <div class="modal-panel max-w-md space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Open Dispute (OD-33)</h3>
+      <p class="text-xs text-slate-600">Opening a dispute freezes project lifecycle actions until Owner/Admin resolution.</p>
+      <textarea rows="3" [ngModel]="disputeReason()" (ngModelChange)="disputeReason.set($event)" class="form-input" placeholder="Describe the dispute clearly (min 10 chars)..."></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" (click)="showDisputeModal.set(false)" class="btn-secondary text-xs">Cancel</button>
+        <button type="button" [disabled]="busy()" (click)="submitDispute()" class="btn-accent text-xs">Open Dispute</button>
+      </div>
+    </div>
+  </div>
+}

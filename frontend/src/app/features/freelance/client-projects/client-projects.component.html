@@ -200,6 +200,11 @@
                 <a [routerLink]="['/client/projects', p._id, 'proposals']" class="btn-secondary text-xs">
                   Proposals ({{ p.proposalCount }})
                 </a>
+                @if (p.projectStatus === 'IN_PROGRESS' || p.projectStatus === 'COMPLETED' || p.projectStatus === 'CANCELLED') {
+                  <a [routerLink]="['/freelance/workspace', p._id]" class="btn-primary text-xs">
+                    Open Workspace
+                  </a>
+                }
                 <a [routerLink]="['/freelance/projects', p.slug]" class="btn-secondary text-xs">
                   View Public
                 </a>

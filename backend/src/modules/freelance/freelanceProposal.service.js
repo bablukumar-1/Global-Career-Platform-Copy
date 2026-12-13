@@ -15,6 +15,7 @@ import { User } from '../../models/user.model.js';
 import { AppError } from '../../utils/appError.js';
 import { sanitizeJobHtml, stripHtmlToText } from '../../utils/htmlSanitizer.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { createUserNotification } from '../notifications/notifications.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 
 const MINOR_UNITS_BY_CURRENCY = Object.freeze({
@@ -306,6 +307,19 @@ export async function submitProposal(projectId, actor, input, context = {}) {
     ipAddress: context.ipAddress ?? null,
     userAgent: context.userAgent ?? null
   });
+
+  await createUserNotification({
+    userId: project.clientId._id.toString(),
+    roleScope: 'CLIENT',
+    type: 'PROPOSAL_RECEIVED',
+    title: 'New Proposal Received',
+    message: `${profile.displayName} submitted a proposal on "${project.title}".`,
+    actionRoute: `/client/projects/${project._id.toString()}/proposals`,
+    resourceType: 'FreelanceProposal',
+    resourceId: created._id.toString(),
+    actorId: actor.id,
+    idempotencyKey: `proposal_received_${created._id.toString()}`
+  }).catch(() => {});
 
   return getFreelancerProposalById(created._id.toString(), actor);
 }
@@ -864,6 +878,19 @@ export async function acceptProposal(proposalId, actor, input = {}, context = {}
   } finally {
     await session.endSession();
   }
+
+  await createUserNotification({
+    userId: existing.freelancerId.toString(),
+    roleScope: 'FREELANCER',
+    type: 'PROPOSAL_ACCEPTED',
+    title: 'Proposal Accepted!',
+    message: 'Your proposal was accepted and the project is now IN_PROGRESS.',
+    actionRoute: `/freelance/workspace/${existing.projectId.toString()}`,
+    resourceType: 'FreelanceProject',
+    resourceId: existing.projectId.toString(),
+    actorId: actor.id,
+    idempotencyKey: `proposal_accepted_${existing._id.toString()}`
+  }).catch(() => {});
 
   const populated = await FreelanceProposal.findById(existing._id)
     .populate(

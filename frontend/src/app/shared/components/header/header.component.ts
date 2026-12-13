@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { NotificationsService } from '../../../core/services/notifications.service';
 import { PortalCode, SiteContextService } from '../../../core/services/site-context.service';
 
 @Component({
@@ -17,6 +18,16 @@ export class HeaderComponent {
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
+  readonly notificationsService = inject(NotificationsService);
+
+  constructor() {
+    effect(() => {
+      const user = this.authService.currentUser();
+      if (user && !this.authService.hasRole(['OWNER', 'ADMIN'])) {
+        this.notificationsService.refreshUnreadCount();
+      }
+    });
+  }
 
   readonly mobileMenuOpen = signal(false);
 
