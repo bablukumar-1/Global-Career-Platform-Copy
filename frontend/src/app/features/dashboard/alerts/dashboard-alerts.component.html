@@ -134,6 +134,48 @@
         </div>
       </div>
 
+      <div class="surface-card space-y-4 p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">4. Optional Email Digest &amp; Consent (OD-54)</h2>
+            <p class="text-xs text-slate-500">
+              Immediate in-app notifications are always separate. Email digests require explicit opt-in and only send when SMTP is configured. Security emails (such as password resets) are never affected.
+            </p>
+          </div>
+          @if (form.controls.emailDigestConsent.value) {
+            <button type="button" (click)="onUnsubscribeDigest()" class="btn-secondary text-xs">
+              Unsubscribe Email Digests
+            </button>
+          }
+        </div>
+
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" formControlName="emailDigestConsent" class="h-4 w-4 rounded border-slate-300" />
+          <span>I explicitly opt in to receive personalized job alert digest emails.</span>
+        </label>
+
+        @if (form.controls.emailDigestConsent.value) {
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label for="digest-freq" class="block text-xs font-semibold uppercase text-slate-600">Frequency</label>
+              <select id="digest-freq" formControlName="digestFrequency" class="form-input mt-1">
+                <option value="OFF">Off</option>
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+              </select>
+            </div>
+            <div>
+              <label for="digest-tz" class="block text-xs font-semibold uppercase text-slate-600">Timezone (IANA)</label>
+              <input id="digest-tz" type="text" formControlName="digestTimezone" class="form-input mt-1" placeholder="UTC or Asia/Kolkata" />
+            </div>
+            <div>
+              <label for="digest-hour" class="block text-xs font-semibold uppercase text-slate-600">Preferred Hour (0–23)</label>
+              <input id="digest-hour" type="number" min="0" max="23" formControlName="digestPreferredHour" class="form-input mt-1" />
+            </div>
+          </div>
+        }
+      </div>
+
       <div class="flex justify-end">
         <button type="submit" [disabled]="saving()" class="btn-primary">
           {{ saving() ? 'Saving...' : 'Save Preferences' }}

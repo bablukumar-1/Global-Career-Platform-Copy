@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { deliverEmail, isSmtpConfigured } from '../notifications/emailDelivery.service.js';
 
 /** @type {Array<{ email: string, rawToken: string, expiresAt: Date }>} */
 const devResetInbox = [];
@@ -13,6 +14,19 @@ const devResetInbox = [];
  * @returns {Promise<{ delivered: boolean, mode: 'dev-sink' | 'unconfigured' }>}
  */
 export async function deliverPasswordResetToken(payload) {
+  if (isSmtpConfigured() && env.nodeEnv !== 'test') {
+    const resetUrl = `${env.publicSiteUrl}/auth/reset-password?token=${encodeURIComponent(payload.rawToken)}`;
+    const result = await deliverEmail({
+      to: payload.email,
+      subject: 'Password Reset Request — Global Career Platform',
+      text: `You requested a password reset. Use this link before ${payload.expiresAt.toISOString()}:\n\n${resetUrl}\n\nIf you did not request this, ignore this email.`,
+      category: 'SECURITY'
+    });
+    if (result.delivered) {
+      return { delivered: true, mode: 'smtp' };
+    }
+  }
+
   if (env.nodeEnv === 'development' || env.nodeEnv === 'test') {
     devResetInbox.push({
       email: payload.email,

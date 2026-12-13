@@ -58,6 +58,24 @@ const jobApplicationSchema = new mongoose.Schema(
       maxlength: 2000,
       default: null
     },
+    screeningAnswers: {
+      type: [
+        new mongoose.Schema(
+          {
+            questionId: { type: String, required: true, trim: true, maxlength: 80 },
+            questionPrompt: { type: String, required: true, trim: true, maxlength: 300 },
+            questionType: {
+              type: String,
+              required: true,
+              enum: ['TEXT', 'YES_NO', 'SINGLE_CHOICE']
+            },
+            answer: { type: String, required: true, trim: true, maxlength: 1000 }
+          },
+          { _id: false }
+        )
+      ],
+      default: []
+    },
     employerNote: {
       type: String,
       trim: true,

@@ -211,6 +211,13 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       visible: () => this.authService.isOwner()
     },
     {
+      label: 'Support Inquiries',
+      route: '/admin/support',
+      icon: 'bell',
+      iconColorClass: 'text-amber-400',
+      visible: () => this.authService.hasRole(['OWNER', 'ADMIN'])
+    },
+    {
       label: 'Locations',
       route: '/admin/locations',
       icon: 'map-pin',

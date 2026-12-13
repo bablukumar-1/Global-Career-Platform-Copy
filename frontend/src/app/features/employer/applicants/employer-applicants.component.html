@@ -7,8 +7,9 @@
         Review internal job applications, inspect candidate profiles, and manage hiring status.
       </p>
     </div>
-    <div class="flex flex-wrap items-center gap-3">
-      <a routerLink="/employer/jobs" class="btn-secondary">Back to My Jobs</a>
+    <div class="flex flex-wrap items-center gap-2">
+      <a routerLink="/employer/jobs" class="btn-secondary text-xs">Employer Dashboard</a>
+      <a routerLink="/employers" class="btn-secondary text-xs">Employer Guide</a>
     </div>
   </div>
 
@@ -253,6 +254,22 @@
               {{ detail.coverNote || 'No cover note provided.' }}
             </p>
           </div>
+
+          @if (detail.screeningAnswers && detail.screeningAnswers.length > 0) {
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Screening Question Answers
+              </h3>
+              <div class="mt-2 space-y-2">
+                @for (ans of detail.screeningAnswers; track ans.questionId) {
+                  <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                    <p class="text-xs font-semibold text-slate-600">{{ ans.questionPrompt }}</p>
+                    <p class="mt-1 text-slate-900">{{ ans.answer }}</p>
+                  </div>
+                }
+              </div>
+            </div>
+          }
 
           <form [formGroup]="reviewForm" (ngSubmit)="submitStatusReview()" class="rounded-xl border border-slate-200 p-4">
             <h3 class="text-sm font-semibold text-slate-900">Update Application Status</h3>

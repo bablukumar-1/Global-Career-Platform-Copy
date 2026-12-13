@@ -38,6 +38,54 @@ const alertSubscriptionSchema = new mongoose.Schema(
       ],
       default: []
     },
+    portals: {
+      type: [
+        {
+          type: String,
+          enum: ['GOV', 'PRIVATE', 'FREELANCE'],
+          uppercase: true
+        }
+      ],
+      default: ['GOV', 'PRIVATE']
+    },
+    categoryIds: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'Category'
+        }
+      ],
+      default: []
+    },
+    digestFrequency: {
+      type: String,
+      enum: ['OFF', 'DAILY', 'WEEKLY'],
+      default: 'OFF'
+    },
+    emailDigestConsent: {
+      type: Boolean,
+      default: false
+    },
+    emailDigestConsentedAt: {
+      type: Date,
+      default: null
+    },
+    digestTimezone: {
+      type: String,
+      trim: true,
+      maxlength: 60,
+      default: 'UTC'
+    },
+    digestPreferredHour: {
+      type: Number,
+      min: 0,
+      max: 23,
+      default: 8
+    },
+    lastDigestedAt: {
+      type: Date,
+      default: null
+    },
     qualifications: {
       type: [
         {
@@ -69,6 +117,7 @@ const alertSubscriptionSchema = new mongoose.Schema(
 alertSubscriptionSchema.index({ userId: 1 }, { unique: true });
 alertSubscriptionSchema.index({ isActive: 1, countries: 1 });
 alertSubscriptionSchema.index({ isActive: 1, postTypes: 1 });
+alertSubscriptionSchema.index({ isActive: 1, emailDigestConsent: 1, digestFrequency: 1 });
 
 /**
  * Mongoose model for user job alert preferences (`alert_subscriptions` collection).

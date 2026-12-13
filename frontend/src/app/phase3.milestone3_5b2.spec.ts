@@ -106,6 +106,9 @@ describe('Phase 3 Milestone 3.5B-2 Saved Jobs & Government Posts', () => {
   });
 
   afterEach(() => {
+    httpMock.match((req) => req.url.includes('/reviews')).forEach((r) =>
+      r.flush({ success: true, data: { items: [], employer: { ratingAverage: 0, ratingCount: 0 } } })
+    );
     httpMock.verify();
   });
 

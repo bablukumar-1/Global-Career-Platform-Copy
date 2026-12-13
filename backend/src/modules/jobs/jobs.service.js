@@ -10,9 +10,115 @@ import { AppError } from '../../utils/appError.js';
 import { sanitizeJobHtml, stripHtmlToText } from '../../utils/htmlSanitizer.js';
 import { slugify } from '../../utils/slugify.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { notifyMatchingSubscribers } from '../alerts/alertMatcher.service.js';
 import { getHierarchiesMap } from '../locations/locations.service.js';
 import { assertPortalPublishingAllowed, getPortalAvailability } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
+
+const SENSITIVE_QUESTION_PATTERN =
+  /\b(religion|caste|race|ethnicity|marital\s*status|pregnan(?:t|cy)|sexual\s*orientation|political\s*(?:affiliation|party)|disability|medical\s*history|date\s*of\s*birth|dob|aadhaar|aadhar|social\s*security|ssn|passport\s*number|bank\s*account|credit\s*card|pan\s*card)\b/i;
+
+/**
+ * Normalizes, sanitizes, and checks screening questions for OD-61 compliance.
+ *
+ * @param {Array<object>} questions
+ * @param {'INTERNAL' | 'EXTERNAL'} applyMode
+ */
+function prepareScreeningQuestions(questions = [], applyMode = 'EXTERNAL') {
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return [];
+  }
+  if (applyMode !== 'INTERNAL') {
+    throw new AppError(
+      'Screening questions are only allowed for INTERNAL applications',
+      400,
+      'SCREENING_QUESTIONS_INTERNAL_ONLY'
+    );
+  }
+  if (questions.length > 5) {
+    throw new AppError('Maximum 5 screening questions allowed per job', 400, 'TOO_MANY_QUESTIONS');
+  }
+
+  return questions.map((q) => {
+    const prompt = stripHtmlToText(String(q.prompt || '')).slice(0, 300);
+    if (prompt.length < 5) {
+      throw new AppError('Screening question prompt must be at least 5 characters', 400, 'INVALID_QUESTION');
+    }
+    if (SENSITIVE_QUESTION_PATTERN.test(prompt)) {
+      throw new AppError(
+        `Screening question "${prompt}" requests sensitive, PII, or discriminatory information`,
+        400,
+        'SENSITIVE_SCREENING_QUESTION'
+      );
+    }
+    const options =
+      q.type === 'SINGLE_CHOICE'
+        ? (q.options || []).map((o) => stripHtmlToText(String(o || '')).slice(0, 120)).filter(Boolean)
+        : [];
+    return {
+      questionId: q.questionId || crypto.randomUUID(),
+      prompt,
+      type: q.type,
+      required: Boolean(q.required),
+      options
+    };
+  });
+}
+
+/**
+ * Validates and freezes candidate screening answers against job screeningQuestions.
+ *
+ * @param {Array<object>} jobQuestions
+ * @param {Array<{ questionId: string, answer: string }>} submittedAnswers
+ */
+function buildValidatedScreeningAnswers(jobQuestions = [], submittedAnswers = []) {
+  const qMap = new Map(jobQuestions.map((q) => [q.questionId, q]));
+  const answerMap = new Map();
+
+  for (const item of submittedAnswers || []) {
+    const q = qMap.get(item.questionId);
+    if (!q) {
+      throw new AppError(`Unknown screening question: ${item.questionId}`, 400, 'INVALID_SCREENING_ANSWER');
+    }
+    const cleanAnswer = stripHtmlToText(String(item.answer || '')).slice(0, 1000);
+    if (cleanAnswer.length > 0) {
+      answerMap.set(q.questionId, cleanAnswer);
+    }
+  }
+
+  const frozen = [];
+  for (const q of jobQuestions) {
+    const raw = answerMap.get(q.questionId) || '';
+    if (!raw) {
+      if (q.required) {
+        throw new AppError(`Answer required for screening question: ${q.prompt}`, 400, 'SCREENING_ANSWER_REQUIRED');
+      }
+      continue;
+    }
+
+    let normalized = raw;
+    if (q.type === 'YES_NO') {
+      const upper = raw.toUpperCase();
+      if (upper !== 'YES' && upper !== 'NO') {
+        throw new AppError(`YES_NO answer must be YES or NO for: ${q.prompt}`, 400, 'INVALID_SCREENING_ANSWER');
+      }
+      normalized = upper;
+    } else if (q.type === 'SINGLE_CHOICE') {
+      if (!Array.isArray(q.options) || !q.options.includes(raw)) {
+        throw new AppError(`Answer must match a valid option for: ${q.prompt}`, 400, 'INVALID_SCREENING_ANSWER');
+      }
+    }
+
+    frozen.push({
+      questionId: q.questionId,
+      questionPrompt: q.prompt,
+      questionType: q.type,
+      answer: normalized
+    });
+  }
+
+  return frozen;
+}
 
 /**
  * Enforces PRIVATE portal + optional country scope for delegated ADMINs.
@@ -178,6 +284,7 @@ export async function createEmployerJob(userId, input, context = {}) {
   const baseSlug = slugify(input.title) || 'job';
   const uniqueSlug = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
   const publicationStatus = input.submitForReview ? 'PENDING_REVIEW' : 'DRAFT';
+  const screeningQuestions = prepareScreeningQuestions(input.screeningQuestions || [], input.applyMode || 'EXTERNAL');
 
   const created = await Job.create({
     ...input,
@@ -186,6 +293,8 @@ export async function createEmployerJob(userId, input, context = {}) {
     requirements: sanitizeJobHtml(input.requirements),
     qualifications: sanitizeJobHtml(input.qualifications),
     additionalInfo: sanitizeJobHtml(input.additionalInfo),
+    screeningQuestions,
+    screeningQuestionFlags: [],
     slug: uniqueSlug,
     employerId: employer._id,
     companyName: employer.companyName,
@@ -220,6 +329,60 @@ export async function createEmployerJob(userId, input, context = {}) {
   });
 
   return created.toObject();
+}
+
+/**
+ * Returns live database-backed hiring overview metrics for the authenticated Employer.
+ * Never returns fake or hardcoded numbers; strictly scoped to `employer._id`.
+ *
+ * @param {string} userId
+ */
+export async function getEmployerOverview(userId) {
+  const employer = await Employer.findOne({ userId, isDeleted: false }).lean();
+  if (!employer) {
+    return {
+      hasProfile: false,
+      activeJobs: 0,
+      totalJobs: 0,
+      pendingReviewJobs: 0,
+      draftJobs: 0,
+      totalApplicants: 0,
+      newApplicants: 0,
+      underReviewApplicants: 0,
+      shortlistedApplicants: 0,
+      hiredApplicants: 0
+    };
+  }
+
+  const [jobStats, appStats] = await Promise.all([
+    Job.aggregate([
+      { $match: { employerId: employer._id, isDeleted: false } },
+      { $group: { _id: '$publicationStatus', count: { $sum: 1 } } }
+    ]),
+    JobApplication.aggregate([
+      { $match: { employerId: employer._id, applyMode: 'INTERNAL', isDeleted: false } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ])
+  ]);
+
+  const jobMap = new Map(jobStats.map((s) => [s._id, s.count]));
+  const appMap = new Map(appStats.map((s) => [s._id, s.count]));
+
+  const totalJobs = jobStats.reduce((sum, s) => sum + s.count, 0);
+  const totalApplicants = appStats.reduce((sum, s) => sum + s.count, 0);
+
+  return {
+    hasProfile: true,
+    activeJobs: jobMap.get('PUBLISHED') ?? 0,
+    totalJobs,
+    pendingReviewJobs: jobMap.get('PENDING_REVIEW') ?? 0,
+    draftJobs: jobMap.get('DRAFT') ?? 0,
+    totalApplicants,
+    newApplicants: appMap.get('SUBMITTED') ?? 0,
+    underReviewApplicants: appMap.get('UNDER_REVIEW') ?? 0,
+    shortlistedApplicants: appMap.get('SHORTLISTED') ?? 0,
+    hiredApplicants: appMap.get('HIRED') ?? 0
+  };
 }
 
 /**
@@ -380,6 +543,14 @@ export async function updateEmployerJob(userId, jobId, input, context = {}) {
     }
   }
 
+  if (input.screeningQuestions !== undefined) {
+    job.screeningQuestions = prepareScreeningQuestions(input.screeningQuestions, effectiveApplyMode);
+    job.screeningQuestionFlags = [];
+  } else if (effectiveApplyMode !== 'INTERNAL') {
+    job.screeningQuestions = [];
+    job.screeningQuestionFlags = [];
+  }
+
   if (input.submitForReview) {
     job.publicationStatus = 'PENDING_REVIEW';
     job.rejectionReason = null;
@@ -393,6 +564,19 @@ export async function updateEmployerJob(userId, jobId, input, context = {}) {
 
   job.updatedBy = userId;
   await job.save();
+
+  if (job.publicationStatus === 'PUBLISHED' && job.verificationStatus === 'VERIFIED') {
+    void notifyMatchingSubscribers({
+      portalCode: 'PRIVATE',
+      targetType: 'JOB',
+      targetId: job._id,
+      title: job.title,
+      countryCode: job.countryCode,
+      categoryId: job.categoryId ?? null,
+      locationId: job.locationId ?? null,
+      actionRoute: `/jobs/${job.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: userId,
@@ -433,6 +617,19 @@ export async function archiveEmployerJob(userId, jobId, context = {}) {
     actorRole: ROLES.EMPLOYER
   });
   await job.save();
+
+  if (job.publicationStatus === 'PUBLISHED' && job.verificationStatus === 'VERIFIED') {
+    void notifyMatchingSubscribers({
+      portalCode: 'PRIVATE',
+      targetType: 'JOB',
+      targetId: job._id,
+      title: job.title,
+      countryCode: job.countryCode,
+      categoryId: job.categoryId ?? null,
+      locationId: job.locationId ?? null,
+      actionRoute: `/jobs/${job.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: userId,
@@ -647,7 +844,7 @@ export async function applyInternalJob(slug, actor, input = {}, context = {}) {
     verificationStatus: 'VERIFIED',
     $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
   })
-    .select('_id slug title employerId applyMode')
+    .select('_id slug title employerId applyMode screeningQuestions')
     .lean();
 
   if (!job) {
@@ -660,6 +857,11 @@ export async function applyInternalJob(slug, actor, input = {}, context = {}) {
       'EXTERNAL_APPLY_ONLY'
     );
   }
+
+  const screeningAnswers = buildValidatedScreeningAnswers(
+    job.screeningQuestions || [],
+    input.screeningAnswers || []
+  );
 
   const dbSession = await mongoose.startSession();
   let application;
@@ -692,6 +894,7 @@ export async function applyInternalJob(slug, actor, input = {}, context = {}) {
             applyMode: 'INTERNAL',
             status: 'SUBMITTED',
             coverNote: input.coverNote ?? null,
+            screeningAnswers,
             appliedAt: now,
             lastActionAt: now,
             isDeleted: false
@@ -1291,6 +1494,9 @@ export async function transitionAdminJob(jobId, input, actor, context = {}) {
     if (!['PENDING_REVIEW', 'DRAFT', 'REJECTED'].includes(job.publicationStatus)) {
       throw new AppError('Job cannot be approved from current status', 400, 'INVALID_TRANSITION');
     }
+    if (Array.isArray(job.screeningQuestions) && job.screeningQuestions.length > 0) {
+      prepareScreeningQuestions(job.screeningQuestions, job.applyMode);
+    }
     job.publicationStatus = 'APPROVED';
     job.rejectionReason = null;
   } else if (input.action === 'REJECT') {
@@ -1309,6 +1515,9 @@ export async function transitionAdminJob(jobId, input, actor, context = {}) {
         400,
         'MUST_BE_VERIFIED_AND_APPROVED'
       );
+    }
+    if (Array.isArray(job.screeningQuestions) && job.screeningQuestions.length > 0) {
+      prepareScreeningQuestions(job.screeningQuestions, job.applyMode);
     }
     if (job.expiresAt && job.expiresAt <= now) {
       throw new AppError('Cannot publish an expired job listing', 400, 'CANNOT_PUBLISH_EXPIRED');
@@ -1335,6 +1544,19 @@ export async function transitionAdminJob(jobId, input, actor, context = {}) {
   });
 
   await job.save();
+
+  if (job.publicationStatus === 'PUBLISHED' && job.verificationStatus === 'VERIFIED') {
+    void notifyMatchingSubscribers({
+      portalCode: 'PRIVATE',
+      targetType: 'JOB',
+      targetId: job._id,
+      title: job.title,
+      countryCode: job.countryCode,
+      categoryId: job.categoryId ?? null,
+      locationId: job.locationId ?? null,
+      actionRoute: `/jobs/${job.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: actor.id,

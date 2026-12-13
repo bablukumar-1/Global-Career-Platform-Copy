@@ -205,3 +205,11 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
   - `GET /api/v1/analytics/countries` (strictly separates `visitorCountries` from `registeredUserCountries`)
   - `GET /api/v1/analytics/searches` (`topKeywords` & `zeroResultKeywords`)
 - **`OWNER`-Only Export (`OD-49`):** `GET /api/v1/analytics/export?format=csv|json` (formula-injection-safe CSV, audited in `AuditLog` as `ANALYTICS_EXPORTED`).
+
+---
+
+## Phase 8 Implemented Endpoints Sync
+
+- **Alert Digest & Unsubscribe (`OD-02`, `OD-54`):** Extended `PUT /api/v1/alerts/preferences` (`portals`, `digestFrequency`, `emailDigestConsent`, `digestTimezone`, `digestPreferredHour`) + `GET`/`POST /api/v1/alerts/digest/unsubscribe` (signed HMAC token).
+- **Verified Employer Reviews (`OD-55`):** `GET /api/v1/jobs/employers/:employerId/reviews`, `POST /api/v1/jobs/detail/:slug/employer-reviews` (`CANDIDATE` with `INTERNAL` `JobApplication`), `POST /api/v1/jobs/employer-reviews/:reviewId/report`, `GET /api/v1/jobs/admin/employer-reviews`, `PATCH /api/v1/jobs/admin/employer-reviews/:reviewId/moderate`.
+- **Support & Source-Correction Intake (`OD-56`):** `POST /api/v1/support/inquiries` (public/optional auth, rate-limited) + `GET /api/v1/support/admin/inquiries` & `PATCH /api/v1/support/admin/inquiries/:id` (`OWNER` / `ADMIN`).

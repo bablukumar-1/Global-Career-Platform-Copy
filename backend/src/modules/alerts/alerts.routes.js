@@ -13,6 +13,7 @@ import {
   pinAdminAlertHandler,
   toggleAdminAlertStatusHandler,
   toggleAlertStatusHandler,
+  unsubscribeAlertDigestHandler,
   updateAdminAlertHandler,
   upsertAlertPreferencesHandler
 } from './alerts.controller.js';
@@ -21,6 +22,7 @@ import {
   alertIdParamSchema,
   alertsHubQuerySchema,
   createAdminAlertSchema,
+  digestUnsubscribeQuerySchema,
   lookupAlertTargetsQuerySchema,
   pinAdminAlertSchema,
   tickerQuerySchema,
@@ -43,6 +45,16 @@ router.get(
 
 // Authenticated user's own alert preferences
 router.get('/preferences', authenticate, getAlertPreferencesHandler);
+router.get(
+  '/digest/unsubscribe',
+  validateRequest({ query: digestUnsubscribeQuerySchema }),
+  unsubscribeAlertDigestHandler
+);
+router.post(
+  '/digest/unsubscribe',
+  validateRequest({ body: digestUnsubscribeQuerySchema }),
+  unsubscribeAlertDigestHandler
+);
 router.put(
   '/preferences',
   authenticate,

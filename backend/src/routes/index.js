@@ -16,6 +16,7 @@ import savedItemsRoutes from '../modules/saved-items/savedItems.routes.js';
 import searchRoutes from '../modules/search/search.routes.js';
 import categoriesRoutes from '../modules/taxonomy/categories.routes.js';
 import skillsRoutes from '../modules/taxonomy/skills.routes.js';
+import supportRoutes from '../modules/support/support.routes.js';
 import toolsRoutes from '../modules/tools/tools.routes.js';
 import { listingLifecycleQuerySchema, listingSeoLifecycleHandler } from '../modules/seo/seo.controller.js';
 import adminUsersRoutes from '../modules/users/adminUsers.routes.js';
@@ -56,6 +57,7 @@ export function createApiV1Router(options = {}) {
   apiV1Router.use('/skills', publicCache(120), skillsRoutes);
   apiV1Router.use('/tools', toolsRoutes);
   apiV1Router.use('/blog', blogRoutes);
+  apiV1Router.use('/support', privateNoStore(), supportRoutes);
 
   return apiV1Router;
 }

@@ -21,6 +21,19 @@ export const JOB_PUBLICATION_STATUSES = Object.freeze([
 
 export const JOB_VERIFICATION_STATUSES = Object.freeze(['PENDING', 'VERIFIED', 'REJECTED']);
 
+export const JOB_SCREENING_QUESTION_TYPES = Object.freeze(['TEXT', 'YES_NO', 'SINGLE_CHOICE']);
+
+const screeningQuestionSchema = new mongoose.Schema(
+  {
+    questionId: { type: String, required: true, trim: true, maxlength: 80 },
+    prompt: { type: String, required: true, trim: true, minlength: 5, maxlength: 300 },
+    type: { type: String, required: true, enum: JOB_SCREENING_QUESTION_TYPES },
+    required: { type: Boolean, default: false },
+    options: { type: [{ type: String, trim: true, maxlength: 120 }], default: [] }
+  },
+  { _id: false }
+);
+
 const jobHistorySchema = new mongoose.Schema(
   {
     action: { type: String, required: true, maxlength: 60 },
@@ -211,6 +224,14 @@ const jobSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       default: 0
+    },
+    screeningQuestions: {
+      type: [screeningQuestionSchema],
+      default: []
+    },
+    screeningQuestionFlags: {
+      type: [{ type: String, trim: true, maxlength: 300 }],
+      default: []
     },
     auditHistory: {
       type: [jobHistorySchema],

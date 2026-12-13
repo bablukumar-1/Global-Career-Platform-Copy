@@ -289,6 +289,23 @@
                 <div><dt class="font-semibold text-slate-500">Previous Rejection Reason</dt><dd class="mt-0.5 text-red-700">{{ j.rejectionReason || 'Not Provided' }}</dd></div>
               </dl>
 
+              @if (j.screeningQuestions && j.screeningQuestions.length > 0) {
+                <div class="mt-3 rounded-lg border border-slate-200 p-4">
+                  <h5 class="text-xs font-bold uppercase text-slate-500">Screening Questions ({{ j.screeningQuestions.length }}/5)</h5>
+                  <ul class="mt-2 space-y-2 text-xs text-slate-700">
+                    @for (sq of j.screeningQuestions; track sq.questionId) {
+                      <li class="rounded bg-slate-50 p-2">
+                        <span class="font-semibold text-slate-900">{{ sq.prompt }}</span>
+                        <span class="ml-2 text-slate-500">({{ sq.type }}{{ sq.required ? ', Required' : ', Optional' }})</span>
+                        @if (sq.options.length > 0) {
+                          <div class="mt-1 text-[11px] text-slate-600">Options: {{ sq.options.join(', ') }}</div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
               @if (j.auditHistory && j.auditHistory.length > 0) {
                 <div class="mt-3 rounded-lg border border-slate-200 p-4">
                   <h5 class="text-xs font-bold uppercase text-slate-500">Verification Workflow History</h5>
@@ -330,4 +347,66 @@
       </div>
     </div>
   }
+
+  <!-- Employer Reviews Moderation (Phase 8.2, OD-55) -->
+  <div class="surface-card space-y-4 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Verified Employer Reviews Moderation</h3>
+        <p class="text-xs text-slate-600">Review reported or published employer ratings and hide/restore with a mandatory reason.</p>
+      </div>
+      @if (canModerate()) {
+        <input
+          type="text"
+          class="form-input max-w-xs text-xs"
+          [ngModel]="reviewModReason()"
+          (ngModelChange)="reviewModReason.set($event)"
+          placeholder="Moderation reason (min 10 chars)"
+        />
+      }
+    </div>
+
+    @if (employerReviews().length === 0) {
+      <p class="text-xs text-slate-500">No employer reviews recorded yet.</p>
+    } @else {
+      <div class="space-y-2">
+        @for (rev of employerReviews(); track rev._id) {
+          <div class="rounded-lg border border-slate-200 p-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold text-slate-900">
+                Rating {{ rev.rating }}/5 &bull; Status: {{ rev.moderationStatus }} &bull; Reports: {{ rev.reportCount }}
+              </span>
+              @if (canModerate()) {
+                <div class="flex gap-2">
+                  @if (rev.moderationStatus === 'PUBLISHED') {
+                    <button
+                      type="button"
+                      [disabled]="moderatingReviewId() === rev._id"
+                      (click)="moderateReview(rev, 'HIDE')"
+                      class="btn-secondary px-2 py-1 text-xs"
+                    >
+                      Hide
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      [disabled]="moderatingReviewId() === rev._id"
+                      (click)="moderateReview(rev, 'RESTORE')"
+                      class="btn-secondary px-2 py-1 text-xs"
+                    >
+                      Restore
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+            <p class="mt-1.5 text-slate-700">{{ rev.comment }}</p>
+            @if (rev.moderationReason) {
+              <p class="mt-1 text-[11px] text-amber-700">Moderation note: {{ rev.moderationReason }}</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
 </div>

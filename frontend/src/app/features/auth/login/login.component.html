@@ -11,6 +11,12 @@
       Access your Global Career Platform account.
     </p>
 
+    @if (intent() === 'apply') {
+      <div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-medium text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+        Sign in or create an account to continue your job application.
+      </div>
+    }
+
     @if (errorMessage()) {
       <div
         role="alert"
@@ -78,7 +84,11 @@
 
     <p class="mt-6 text-center text-sm text-slate-600">
       Don't have an account?
-      <a routerLink="/auth/register" class="font-medium text-indigo-600 hover:text-indigo-500">
+      <a
+        routerLink="/auth/register"
+        [queryParams]="preservedQueryParams()"
+        class="font-medium text-indigo-600 hover:text-indigo-500"
+      >
         Create account
       </a>
     </p>

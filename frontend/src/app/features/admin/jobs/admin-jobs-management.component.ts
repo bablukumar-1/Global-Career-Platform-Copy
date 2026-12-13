@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
   AdminJobDetailResponse,
   EmployerProfile,
+  EmployerReviewRecord,
   JobPublicationStatus,
   JobsService,
   PrivateJobRecord
@@ -21,6 +22,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     LoadingStateComponent,
     EmptyStateComponent,
@@ -58,6 +60,9 @@ export class AdminJobsManagementComponent implements OnInit {
   readonly canModerate = computed(() => this.authService.hasPermission('jobs:moderate'));
   readonly canArchive = computed(() => this.authService.hasPermission('jobs:delete'));
   readonly isOwner = computed(() => this.authService.isOwner());
+  readonly employerReviews = signal<EmployerReviewRecord[]>([]);
+  readonly reviewModReason = signal('');
+  readonly moderatingReviewId = signal<string | null>(null);
 
   readonly filterForm = this.fb.nonNullable.group({
     countryCode: [''],
@@ -66,6 +71,7 @@ export class AdminJobsManagementComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadJobs(1);
+    this.loadEmployerReviews();
   }
 
   selectTab(tab: JobPublicationStatus | '' | 'VERIFICATION_QUEUE'): void {
@@ -196,6 +202,36 @@ export class AdminJobsManagementComponent implements OnInit {
       error: (err) => {
         this.submitting.set(false);
         this.errorMessage.set(err?.error?.error?.message || 'Action failed.');
+      }
+    });
+  }
+
+  loadEmployerReviews(): void {
+    this.jobsService.listAdminEmployerReviews().subscribe({
+      next: (items) => this.employerReviews.set(items),
+      error: () => this.employerReviews.set([])
+    });
+  }
+
+  moderateReview(review: EmployerReviewRecord, action: 'HIDE' | 'RESTORE'): void {
+    const reason = this.reviewModReason().trim();
+    if (reason.length < 10) {
+      this.errorMessage.set('Please enter a moderation reason of at least 10 characters.');
+      return;
+    }
+    this.moderatingReviewId.set(review._id);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.jobsService.moderateEmployerReview(review._id, action, reason).subscribe({
+      next: () => {
+        this.moderatingReviewId.set(null);
+        this.reviewModReason.set('');
+        this.successMessage.set(`Employer review ${action === 'HIDE' ? 'hidden' : 'restored'}.`);
+        this.loadEmployerReviews();
+      },
+      error: (err) => {
+        this.moderatingReviewId.set(null);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to moderate employer review.');
       }
     });
   }

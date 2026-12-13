@@ -29,10 +29,20 @@ export const upsertAlertPreferencesSchema = z.object({
   countries: z.array(countryCodeSchema).max(20).default([]),
   locationIds: z.array(objectIdSchema).max(50).default([]),
   postTypes: z.array(postTypeEnum).max(GOV_POST_TYPES.length).default([]),
+  portals: z.array(z.enum(['GOV', 'PRIVATE', 'FREELANCE'])).max(3).default(['GOV', 'PRIVATE']),
+  categoryIds: z.array(objectIdSchema).max(30).default([]),
   qualifications: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
   keywords: z.string().trim().max(200).default(''),
   isActive: z.boolean().default(true),
+  digestFrequency: z.enum(['OFF', 'DAILY', 'WEEKLY']).default('OFF'),
+  emailDigestConsent: z.boolean().default(false),
+  digestTimezone: z.string().trim().min(1).max(60).default('UTC'),
+  digestPreferredHour: z.coerce.number().int().min(0).max(23).default(8),
   version: z.number().int().min(0).optional()
+});
+
+export const digestUnsubscribeQuerySchema = z.object({
+  token: z.string().trim().min(10).max(500)
 });
 
 export const toggleAlertStatusSchema = z.object({

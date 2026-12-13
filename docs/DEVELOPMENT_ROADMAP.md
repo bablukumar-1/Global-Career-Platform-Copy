@@ -63,7 +63,7 @@ Google Antigravity executes **one approved phase at a time**. Work on any subseq
 
 ## Phase 6: Analytics & Platform Insights (COMPLETE — Awaiting Owner Review & Commit)
 - **Blueprint:** [PHASE_6_ANALYTICS_BLUEPRINT.md](PHASE_6_ANALYTICS_BLUEPRINT.md) (`OD-21`, `OD-47`–`OD-50` **APPROVED** & implemented).
-- **Milestones (4 Milestones / 22 Tasks):**
+- **Milestones (4 Milestones / 23 Tasks):**
   - **Milestone 6.1 (`T6.1-01`–`T6.1-06`):** Privacy-conscious `AnalyticsEvent` (90-day TTL) & `DailyAnalytics` models, bot filtering, `POST /api/v1/analytics/events`, idempotent `$addToSet`/`$size` daily rollup, and SSR-safe `AnalyticsTrackerService`.
   - **Milestone 6.2 (`T6.2-01`–`T6.2-06`):** Scoped Analytics Reporting APIs (`/api/v1/analytics/summary`, `/trends`, `/portals/*`, `/countries`, `/searches`), prior-period comparisons, and formula-injection-safe CSV/JSON export (`/export`).
   - **Milestone 6.3 (`T6.3-01`–`T6.3-06`):** Owner & scoped Admin Analytics Dashboard (`/admin/analytics`) with date presets (`today`, `7d`, `30d`, `90d`, `custom`), lightweight SVG/CSS charts, side-by-side Visitor vs. Registered User country tables, popular/zero-result searches, and portal deep-dives.
@@ -78,3 +78,12 @@ Google Antigravity executes **one approved phase at a time**. Work on any subseq
   - **Milestone 7.3 (`T7.3-01`–`T7.3-04`):** Public read caching (`Cache-Control`/`ETag`), CLS/image optimization, bundle-size check, and MongoDB `explain` query audit.
   - **Milestone 7.4 (`T7.4-01`–`T7.4-05`):** Helmet CSP hardening, `/health/live` & `/health/ready`, draft legal pages requiring review (`OD-10`), automated encrypted `mongodump` + tested restore procedure (`OD-53`), portable zero-cost architecture (`OD-09`), and final launch sign-off.
 - **Exit Criteria:** SSR HTML/meta/JSON-LD verified, valid sitemaps & `robots.txt`, CSP/health/backup checks passing, and Owner production readiness sign-off.
+
+## Phase 8: Alert Automation, Employer Trust & Launch Polish (COMPLETE — Awaiting Owner Review & Commit)
+- **Blueprint:** [PHASE_8_ALERT_AUTOMATION_TRUST_BLUEPRINT.md](PHASE_8_ALERT_AUTOMATION_TRUST_BLUEPRINT.md) (`OD-02`, `OD-54`–`OD-57` **APPROVED** Option A).
+- **Milestones (4 Milestones / 23 Tasks):**
+  - **Milestone 8.1 (`T8.1-01`–`T8.1-09`):** Event-driven `alertMatcher` in-app notifications (90d TTL), optional zero-cost SMTP adapter (`OD-02`), scheduled `DAILY`/`WEEKLY` opt-in digests with timezone windows, atomic multi-process locking, duplicate-listing prevention, signed one-click unsubscribe, and strict isolation from password-reset emails.
+  - **Milestone 8.2 (`T8.2-01`–`T8.2-06`):** Verified `EmployerReview` (`INTERNAL` `JobApplication` eligibility per `OD-55`), reporting, `OWNER`/`ADMIN` moderation, and Job Application Authentication Gate (guest Apply -> Login/Register with preserved return flow, explicit submit, backend auth/duplicate protection).
+  - **Milestone 8.3 (`T8.3-01`–`T8.3-04`):** Dedicated SSR-friendly `/about` and `/contact` pages, rate-limited `SupportInquiry` / source-correction intake (`OD-56`), and `/admin/support` triage.
+  - **Milestone 8.4 (`T8.4-01`–`T8.4-04`):** Isolated headless E2E & responsive visual QA (`1440px`/`768px`/`390px`, Light/Dark per `OD-57`), security/privacy audit, full regression, and documentation sync.
+- **Exit Criteria:** Automated alert matching & duplicate-safe digests verified, verified Employer reviews & support triage passing, multi-viewport visual QA green, and full Phase 1–8 regression verified.

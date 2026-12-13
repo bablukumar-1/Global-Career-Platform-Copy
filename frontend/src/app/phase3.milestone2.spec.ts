@@ -114,6 +114,7 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
       'Admin Management',
       'User Management',
       'Audit Logs',
+      'Support Inquiries',
       'Locations',
       'Categories',
       'Skills',
@@ -125,7 +126,7 @@ describe('Phase 3 Milestone 2 Admin & Governance UI', () => {
     const adminFixture = TestBed.createComponent(AdminLayoutComponent);
     adminFixture.detectChanges();
     const adminNav = adminFixture.componentInstance.visibleNavItems().map((n) => n.label);
-    expect(adminNav).toEqual(['Overview', 'Locations']);
+    expect(adminNav).toEqual(['Overview', 'Support Inquiries', 'Locations']);
   });
 
   it('AdminManagementComponent should list Admins and require confirmation before revoking', () => {

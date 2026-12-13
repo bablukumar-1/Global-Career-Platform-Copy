@@ -1,0 +1,117 @@
+<section class="container-page space-y-6 py-10">
+  <header class="surface-card p-6 sm:p-8">
+    <span class="badge-primary">Contact &amp; Official Corrections</span>
+    <h1 class="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100 sm:text-3xl">
+      Contact Support
+    </h1>
+    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+      Submit a support question or report an official government source correction. Every inquiry is persisted
+      for Owner/Admin triage.
+    </p>
+  </header>
+
+  @if (referenceCode()) {
+    <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+      Thank you. Your inquiry has been recorded under reference code
+      <span class="font-bold">{{ referenceCode() }}</span>.
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="surface-card space-y-4 p-6 sm:p-8" novalidate>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="contact-name" class="block text-xs font-semibold text-slate-700">Your Name</label>
+        <input id="contact-name" type="text" formControlName="name" class="input-field mt-1" placeholder="Jane Doe" />
+      </div>
+      <div>
+        <label for="contact-email" class="block text-xs font-semibold text-slate-700">Email Address</label>
+        <input id="contact-email" type="email" formControlName="email" class="input-field mt-1" placeholder="you@example.com" />
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="contact-category" class="block text-xs font-semibold text-slate-700">Category</label>
+        <select id="contact-category" formControlName="category" class="input-field mt-1">
+          @for (c of categories; track c.value) {
+            <option [value]="c.value">{{ c.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="contact-portal" class="block text-xs font-semibold text-slate-700">Related Portal</label>
+        <select id="contact-portal" formControlName="portalCode" class="input-field mt-1">
+          <option value="GENERAL">General</option>
+          <option value="GOV">Government Jobs</option>
+          <option value="PRIVATE">Private Jobs</option>
+          <option value="FREELANCE">Freelancing</option>
+          <option value="TOOLS">Career Tools</option>
+          <option value="BLOG">Career Blog</option>
+        </select>
+      </div>
+      <div>
+        <label for="contact-country" class="block text-xs font-semibold text-slate-700">Country (optional)</label>
+        <select id="contact-country" formControlName="countryCode" class="input-field mt-1">
+          <option value="">Not specified</option>
+          @for (c of siteContext.countries(); track c.code) {
+            <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label for="contact-ref-url" class="block text-xs font-semibold text-slate-700">
+        Reference HTTPS URL (optional, helpful for official source corrections)
+      </label>
+      <input
+        id="contact-ref-url"
+        type="url"
+        formControlName="referenceUrl"
+        class="input-field mt-1"
+        placeholder="https://..."
+      />
+    </div>
+
+    <div>
+      <label for="contact-subject" class="block text-xs font-semibold text-slate-700">Subject</label>
+      <input
+        id="contact-subject"
+        type="text"
+        formControlName="subject"
+        class="input-field mt-1"
+        placeholder="Brief summary of your inquiry (min 5 chars)"
+      />
+    </div>
+
+    <div>
+      <label for="contact-message" class="block text-xs font-semibold text-slate-700">
+        Details (min 20 characters)
+      </label>
+      <textarea
+        id="contact-message"
+        rows="4"
+        formControlName="message"
+        class="input-field mt-1"
+        placeholder="Describe the issue, correction, or support request..."
+      ></textarea>
+    </div>
+
+    <div class="hidden" aria-hidden="true">
+      <label for="contact-website-trap">Leave blank</label>
+      <input id="contact-website-trap" type="text" formControlName="honeypot" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <div class="flex justify-end">
+      <button type="submit" [disabled]="submitting()" class="btn-primary text-sm">
+        {{ submitting() ? 'Submitting...' : 'Submit Inquiry' }}
+      </button>
+    </div>
+  </form>
+</section>

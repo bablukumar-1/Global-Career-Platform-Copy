@@ -32,6 +32,7 @@ export class DashboardAlertsComponent implements OnInit {
   readonly selectedCountries = signal<string[]>([]);
   readonly selectedLocationIds = signal<string[]>([]);
   readonly selectedPostTypes = signal<GovPostType[]>([]);
+  readonly selectedPortals = signal<Array<'GOV' | 'PRIVATE' | 'FREELANCE'>>(['GOV', 'PRIVATE']);
   readonly isActive = signal<boolean>(true);
   readonly version = signal<number>(0);
 
@@ -42,7 +43,11 @@ export class DashboardAlertsComponent implements OnInit {
 
   readonly form = this.fb.nonNullable.group({
     qualificationsCsv: [''],
-    keywords: ['']
+    keywords: [''],
+    emailDigestConsent: [false],
+    digestFrequency: ['OFF' as 'OFF' | 'DAILY' | 'WEEKLY'],
+    digestTimezone: ['UTC'],
+    digestPreferredHour: [8]
   });
 
   ngOnInit(): void {
@@ -96,6 +101,20 @@ export class DashboardAlertsComponent implements OnInit {
     );
   }
 
+  togglePortal(portal: 'GOV' | 'PRIVATE' | 'FREELANCE'): void {
+    this.selectedPortals.update((current) =>
+      current.includes(portal) ? current.filter((p) => p !== portal) : [...current, portal]
+    );
+  }
+
+  onUnsubscribeDigest(): void {
+    this.form.patchValue({
+      emailDigestConsent: false,
+      digestFrequency: 'OFF'
+    });
+    this.onSave();
+  }
+
   onToggleActive(): void {
     const nextState = !this.isActive();
     this.saving.set(true);
@@ -118,7 +137,14 @@ export class DashboardAlertsComponent implements OnInit {
   }
 
   onSave(): void {
-    const { qualificationsCsv, keywords } = this.form.getRawValue();
+    const {
+      qualificationsCsv,
+      keywords,
+      emailDigestConsent,
+      digestFrequency,
+      digestTimezone,
+      digestPreferredHour
+    } = this.form.getRawValue();
     const qualifications = qualificationsCsv
       .split(',')
       .map((q) => q.trim())
@@ -133,9 +159,14 @@ export class DashboardAlertsComponent implements OnInit {
         countries: this.selectedCountries(),
         locationIds: this.selectedLocationIds(),
         postTypes: this.selectedPostTypes(),
+        portals: this.selectedPortals(),
         qualifications,
         keywords: keywords.trim(),
         isActive: this.isActive(),
+        emailDigestConsent,
+        digestFrequency: emailDigestConsent ? digestFrequency : 'OFF',
+        digestTimezone: digestTimezone.trim() || 'UTC',
+        digestPreferredHour: Number(digestPreferredHour) || 8,
         version: this.version()
       })
       .subscribe({
@@ -155,11 +186,16 @@ export class DashboardAlertsComponent implements OnInit {
     this.selectedCountries.set(prefs.countries || []);
     this.selectedLocationIds.set(prefs.locationIds || []);
     this.selectedPostTypes.set(prefs.postTypes || []);
+    this.selectedPortals.set(prefs.portals || ['GOV', 'PRIVATE']);
     this.isActive.set(Boolean(prefs.isActive));
     this.version.set(prefs.version ?? 0);
     this.form.patchValue({
       qualificationsCsv: (prefs.qualifications || []).join(', '),
-      keywords: prefs.keywords || ''
+      keywords: prefs.keywords || '',
+      emailDigestConsent: Boolean(prefs.emailDigestConsent),
+      digestFrequency: prefs.digestFrequency || 'OFF',
+      digestTimezone: prefs.digestTimezone || 'UTC',
+      digestPreferredHour: prefs.digestPreferredHour ?? 8
     });
   }
 

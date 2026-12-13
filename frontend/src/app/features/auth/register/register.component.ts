@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PublicRegisterRole } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
@@ -13,14 +13,17 @@ import { SiteContextService } from '../../../core/services/site-context.service'
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly siteContext = inject(SiteContextService);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly intent = signal<string | null>(null);
+  readonly preservedQueryParams = signal<Record<string, string>>({});
 
   readonly roles: ReadonlyArray<{ value: PublicRegisterRole; label: string }> = [
     { value: 'CANDIDATE', label: 'Candidate / Job Seeker' },
@@ -44,6 +47,23 @@ export class RegisterComponent {
     ]
   });
 
+  ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const preserved: Record<string, string> = {};
+    const returnUrl = qp.get('returnUrl');
+    const applyJobId = qp.get('applyJobId');
+    const intent = qp.get('intent');
+    if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
+      preserved['returnUrl'] = returnUrl;
+    }
+    if (applyJobId) preserved['applyJobId'] = applyJobId;
+    if (intent) {
+      preserved['intent'] = intent;
+      this.intent.set(intent);
+    }
+    this.preservedQueryParams.set(preserved);
+  }
+
   onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -65,6 +85,15 @@ export class RegisterComponent {
       .subscribe({
       next: () => {
         this.loading.set(false);
+        const qp = this.preservedQueryParams();
+        const returnUrl = qp['returnUrl'];
+        if (returnUrl) {
+          const forward: Record<string, string> = {};
+          if (qp['applyJobId']) forward['applyJobId'] = qp['applyJobId'];
+          if (qp['intent']) forward['intent'] = qp['intent'];
+          void this.router.navigate([returnUrl], { queryParams: forward });
+          return;
+        }
         void this.router.navigate(['/dashboard']);
       },
       error: (err) => {

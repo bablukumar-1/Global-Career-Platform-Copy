@@ -81,3 +81,14 @@ When a user clicks an alert, the frontend navigates directly to the canonical li
   - Notification **Bell icon** with live **unread badge** on desktop and mobile Owner Dashboard navigation/header; clicking navigates directly to `/admin/notifications` (no dropdown or popover).
   - Full `/admin/notifications` page showing separate **Total Alerts** and **Unread Alerts** counts, **All** / **Unread** views, **Admin** & **Employer** role filters, **country / portal / date / action** filters, safe before/after diffs with affected-record navigation, and **Mark as Read** / **Mark All as Read**.
 - **Architecture:** Reuses immutable `AuditLog` for `ADMIN` and `EMPLOYER` mutations only (never `CANDIDATE`, `FREELANCER`, or `CLIENT`), keeping read/unread state separate (`OD-20`), without duplicating audit history, exposing secrets, or using paid notification APIs.
+
+---
+
+## Phase 8 Planned Alert Matching & Opt-In Email Digest Architecture
+
+- **Event-Driven In-App Matching (`OD-54`):** Publishing verified `GovernmentPost`, `Job`, or `FreelanceProject` records triggers asynchronous matching against active `AlertSubscription` preferences (`OD-13` portal-gated), creating idempotent 90-day TTL `Notification` entries.
+- **Scheduled Opt-In Email Digests (`OD-02`, `OD-54`):**
+  - **Frequency & Consent:** Explicit opt-in required (`emailDigestConsent: false`, `digestFrequency: 'OFF'` by default; supports `'DAILY'` / `'WEEKLY'` with user timezone & preferred UTC hour window). Immediate in-app notifications operate independently of digest frequency.
+  - **Scheduling & Multi-Process Lock:** Built-in Node.js hourly scheduler with bounded restart catchup and atomic MongoDB lease lock (`AlertDigestLock`).
+  - **Duplicate & Retry Safety:** Unique `digestRunKey` (`AlertDigestDelivery`, 90d TTL) + `lastDigestedAt` watermark + `sentListings` tracking ensure listings never repeat across digests or retries.
+  - **Unsubscribe & Workflow Separation:** Signed HMAC one-click unsubscribe immediately disables digests without affecting essential transactional security emails (e.g. password resets). Never sends digest emails when SMTP is unconfigured or consent is absent.

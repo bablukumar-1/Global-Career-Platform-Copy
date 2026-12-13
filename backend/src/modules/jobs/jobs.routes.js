@@ -10,6 +10,7 @@ import {
   createEmployerJobHandler,
   getAdminJobDetailHandler,
   getEmployerApplicantDetailHandler,
+  getEmployerOverviewHandler,
   getEmployerProfileHandler,
   getPublicJobDetailHandler,
   getRecommendedJobsHandler,
@@ -43,6 +44,20 @@ import {
   upsertEmployerProfileSchema,
   upsertSeekerProfileSchema
 } from './jobs.validation.js';
+import {
+  createEmployerReviewForJobHandler,
+  listAdminEmployerReviewsHandler,
+  listPublicEmployerReviewsHandler,
+  moderateEmployerReviewHandler,
+  reportEmployerReviewHandler
+} from './employerReview.controller.js';
+import {
+  createEmployerReviewSchema,
+  employerIdParamSchema,
+  moderateEmployerReviewSchema,
+  reportEmployerReviewSchema,
+  reviewIdParamSchema
+} from './employerReview.validation.js';
 
 const router = Router();
 
@@ -96,6 +111,29 @@ router.get(
   listMyApplicationsHandler
 );
 
+// Verified Employer Ratings & Reviews (Phase 8.2, OD-55)
+router.get(
+  '/employers/:employerId/reviews',
+  requirePortalEnabled('PRIVATE'),
+  validateRequest({ params: employerIdParamSchema }),
+  listPublicEmployerReviewsHandler
+);
+router.post(
+  '/detail/:slug/employer-reviews',
+  requirePortalEnabled('PRIVATE'),
+  authenticate,
+  requireRole([ROLES.CANDIDATE]),
+  validateRequest({ params: jobSlugParamSchema, body: createEmployerReviewSchema }),
+  createEmployerReviewForJobHandler
+);
+router.post(
+  '/employer-reviews/:reviewId/report',
+  requirePortalEnabled('PRIVATE'),
+  authenticate,
+  validateRequest({ params: reviewIdParamSchema, body: reportEmployerReviewSchema }),
+  reportEmployerReviewHandler
+);
+
 // Employer Workspace endpoints (strictly EMPLOYER role)
 router.get('/employer/profile', authenticate, requireRole([ROLES.EMPLOYER]), getEmployerProfileHandler);
 router.put(
@@ -105,6 +143,7 @@ router.put(
   validateRequest({ body: upsertEmployerProfileSchema }),
   upsertEmployerProfileHandler
 );
+router.get('/employer/overview', authenticate, requireRole([ROLES.EMPLOYER]), getEmployerOverviewHandler);
 router.get('/employer/mine', authenticate, requireRole([ROLES.EMPLOYER]), listEmployerJobsHandler);
 router.post(
   '/employer/mine',
@@ -157,6 +196,21 @@ router.get(
   authorizePermission('jobs:read', { portal: 'PRIVATE' }),
   validateRequest({ query: listAdminJobsQuerySchema }),
   listAdminJobsHandler
+);
+
+router.get(
+  '/admin/employer-reviews',
+  authenticate,
+  authorizePermission('jobs:read', { portal: 'PRIVATE' }),
+  listAdminEmployerReviewsHandler
+);
+
+router.patch(
+  '/admin/employer-reviews/:reviewId/moderate',
+  authenticate,
+  authorizePermission('jobs:moderate', { portal: 'PRIVATE' }),
+  validateRequest({ params: reviewIdParamSchema, body: moderateEmployerReviewSchema }),
+  moderateEmployerReviewHandler
 );
 
 router.get(

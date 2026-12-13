@@ -88,6 +88,17 @@ const employerSchema = new mongoose.Schema(
       ref: 'User',
       default: null
     },
+    ratingAverage: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5
+    },
+    ratingCount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
     isDeleted: {
       type: Boolean,
       default: false

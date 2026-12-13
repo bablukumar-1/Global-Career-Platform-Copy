@@ -64,9 +64,20 @@
               </td>
               <td class="px-4 py-3 text-xs">
                 @if (app.jobId?.slug) {
-                  <a [routerLink]="['/jobs/detail', app.jobId!.slug]" class="font-semibold text-indigo-700 hover:underline">
-                    View Job &rarr;
-                  </a>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <a [routerLink]="['/jobs/detail', app.jobId!.slug]" class="font-semibold text-indigo-700 hover:underline">
+                      View Job &rarr;
+                    </a>
+                    @if (app.applyMode === 'INTERNAL') {
+                      <button
+                        type="button"
+                        (click)="openReviewForm(app.jobId!.slug)"
+                        class="text-xs font-semibold text-amber-700 hover:underline"
+                      >
+                        Review Employer
+                      </button>
+                    }
+                  </div>
                 } @else {
                   <span class="text-slate-400">Unavailable</span>
                 }
@@ -82,5 +93,68 @@
       [totalPages]="meta().totalPages"
       (pageChange)="loadApplications($event)"
     />
+  }
+
+  @if (reviewMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ reviewMessage() }}
+    </div>
+  }
+
+  @if (reviewTargetSlug()) {
+    <div class="surface-card space-y-4 p-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Write Verified Employer Review</h2>
+        <button type="button" (click)="reviewTargetSlug.set(null)" class="btn-secondary text-xs">
+          Cancel
+        </button>
+      </div>
+      @if (reviewError()) {
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+          {{ reviewError() }}
+        </div>
+      }
+      <div class="grid gap-4 sm:grid-cols-4">
+        <div>
+          <label for="emp-review-rating" class="block text-xs font-semibold text-slate-700">Rating (1-5)</label>
+          <select
+            id="emp-review-rating"
+            class="input-field mt-1"
+            [ngModel]="reviewRating()"
+            (ngModelChange)="reviewRating.set(+$event)"
+          >
+            <option [ngValue]="5">5 - Excellent</option>
+            <option [ngValue]="4">4 - Good</option>
+            <option [ngValue]="3">3 - Average</option>
+            <option [ngValue]="2">2 - Fair</option>
+            <option [ngValue]="1">1 - Poor</option>
+          </select>
+        </div>
+        <div class="sm:col-span-3">
+          <label for="emp-review-comment" class="block text-xs font-semibold text-slate-700">
+            Review Comment (min 20 characters)
+          </label>
+          <textarea
+            id="emp-review-comment"
+            rows="3"
+            maxlength="1500"
+            class="input-field mt-1"
+            [ngModel]="reviewComment()"
+            (ngModelChange)="reviewComment.set($event)"
+            placeholder="Share your authentic experience with this employer's hiring process..."
+          ></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button
+          type="button"
+          [disabled]="reviewSubmitting()"
+          (click)="submitEmployerReview()"
+          class="btn-primary text-xs"
+        >
+          {{ reviewSubmitting() ? 'Submitting...' : 'Submit Employer Review' }}
+        </button>
+      </div>
+    </div>
   }
 </section>

@@ -27,6 +27,14 @@ export const routes: Routes = [
     title: 'Global Private Jobs — Global Career Platform'
   },
   {
+    path: 'employers',
+    loadComponent: () =>
+      import('./features/employer/employer-landing/employer-landing.component').then(
+        (m) => m.EmployerLandingComponent
+      ),
+    title: 'For Employers — Global Career Platform'
+  },
+  {
     path: 'employer/jobs',
     loadComponent: () =>
       import('./features/employer/employer-jobs.component').then((m) => m.EmployerJobsComponent),
@@ -175,22 +183,14 @@ export const routes: Routes = [
   },
   {
     path: 'about',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'About Global Career Platform',
-      subtitle: 'Connecting talent and verified career opportunities worldwide.',
-      showFilters: false
-    },
+    loadComponent: () =>
+      import('./features/about/about.component').then((m) => m.AboutComponent),
     title: 'About — Global Career Platform'
   },
   {
     path: 'contact',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Contact Us',
-      subtitle: 'Support and official source correction inquiries.',
-      showFilters: false
-    },
+    loadComponent: () =>
+      import('./features/contact/contact.component').then((m) => m.ContactComponent),
     title: 'Contact — Global Career Platform'
   },
   {

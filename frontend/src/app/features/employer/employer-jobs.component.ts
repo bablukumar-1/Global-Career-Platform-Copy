@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  EmployerOverviewMetrics,
   EmployerProfile,
   JobEmploymentType,
+  JobScreeningQuestion,
+  JobScreeningQuestionType,
   JobsService,
   JobWorkMode,
   PrivateJobRecord
@@ -19,6 +22,7 @@ import { RichTextEditorComponent } from '../../shared/components/rich-text-edito
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     RouterLink,
     LoadingStateComponent,
@@ -38,8 +42,28 @@ export class EmployerJobsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly employer = signal<EmployerProfile | null>(null);
+  readonly overview = signal<EmployerOverviewMetrics>({
+    hasProfile: false,
+    activeJobs: 0,
+    totalJobs: 0,
+    pendingReviewJobs: 0,
+    draftJobs: 0,
+    totalApplicants: 0,
+    newApplicants: 0,
+    underReviewApplicants: 0,
+    shortlistedApplicants: 0,
+    hiredApplicants: 0
+  });
+  readonly activeSection = signal<'all' | 'post' | 'jobs' | 'profile'>('all');
   readonly myJobs = signal<PrivateJobRecord[]>([]);
   readonly editingJob = signal<PrivateJobRecord | null>(null);
+  readonly screeningQuestions = signal<Array<{
+    questionId?: string;
+    prompt: string;
+    type: JobScreeningQuestionType;
+    required: boolean;
+    optionsText: string;
+  }>>([]);
 
   readonly profileForm = this.fb.nonNullable.group({
     companyName: ['', [Validators.required, Validators.minLength(2)]],
@@ -66,6 +90,8 @@ export class EmployerJobsComponent implements OnInit {
     salaryCurrency: ['INR'],
     applyMode: ['EXTERNAL' as 'EXTERNAL' | 'INTERNAL', [Validators.required]],
     externalApplyUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/i)]],
+    sourceName: ['', [Validators.maxLength(160)]],
+    sourceUrl: ['', [Validators.pattern(/^https?:\/\/.+/i)]],
     submitForReview: [true]
   });
 
@@ -89,6 +115,10 @@ export class EmployerJobsComponent implements OnInit {
   loadWorkspace(): void {
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.jobsService.getEmployerOverview?.()?.subscribe({
+      next: (metrics) => this.overview.set(metrics),
+      error: () => {}
+    });
     this.jobsService.getEmployerProfile().subscribe({
       next: (prof) => {
         this.employer.set(prof);
@@ -152,8 +182,13 @@ export class EmployerJobsComponent implements OnInit {
       });
   }
 
+  setSection(section: 'all' | 'post' | 'jobs' | 'profile'): void {
+    this.activeSection.set(section);
+  }
+
   editJob(job: PrivateJobRecord): void {
     this.editingJob.set(job);
+    this.activeSection.set('post');
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.jobForm.patchValue({
@@ -172,13 +207,25 @@ export class EmployerJobsComponent implements OnInit {
       salaryCurrency: job.salaryCurrency || 'INR',
       applyMode: job.applyMode,
       externalApplyUrl: job.externalApplyUrl || '',
+      sourceName: job.sourceName || '',
+      sourceUrl: job.sourceUrl || '',
       submitForReview: job.publicationStatus === 'PENDING_REVIEW'
     });
+    this.screeningQuestions.set(
+      (job.screeningQuestions || []).map((q: JobScreeningQuestion) => ({
+        questionId: q.questionId,
+        prompt: q.prompt,
+        type: q.type,
+        required: Boolean(q.required),
+        optionsText: (q.options || []).join(', ')
+      }))
+    );
     this.syncApplyUrlValidator(job.applyMode);
   }
 
   cancelEdit(): void {
     this.editingJob.set(null);
+    this.screeningQuestions.set([]);
     this.jobForm.reset({
       title: '',
       description: '',
@@ -195,9 +242,23 @@ export class EmployerJobsComponent implements OnInit {
       salaryCurrency: 'INR',
       applyMode: 'EXTERNAL',
       externalApplyUrl: '',
+      sourceName: '',
+      sourceUrl: '',
       submitForReview: true
     });
     this.syncApplyUrlValidator('EXTERNAL');
+  }
+
+  addScreeningQuestion(): void {
+    if (this.screeningQuestions().length >= 5) return;
+    this.screeningQuestions.update((list) => [
+      ...list,
+      { prompt: '', type: 'TEXT', required: false, optionsText: '' }
+    ]);
+  }
+
+  removeScreeningQuestion(index: number): void {
+    this.screeningQuestions.update((list) => list.filter((_, idx) => idx !== index));
   }
 
   onCreateJob(): void {
@@ -226,6 +287,26 @@ export class EmployerJobsComponent implements OnInit {
       salaryCurrency: raw.salaryCurrency.trim() || null,
       applyMode: raw.applyMode,
       externalApplyUrl: raw.applyMode === 'EXTERNAL' ? raw.externalApplyUrl.trim() : null,
+      sourceName: raw.sourceName.trim() || null,
+      sourceUrl: raw.sourceUrl.trim() || null,
+      screeningQuestions:
+        raw.applyMode === 'INTERNAL'
+          ? this.screeningQuestions()
+              .filter((q) => q.prompt.trim().length > 0)
+              .map((q) => ({
+                ...(q.questionId ? { questionId: q.questionId } : {}),
+                prompt: q.prompt.trim(),
+                type: q.type,
+                required: Boolean(q.required),
+                options:
+                  q.type === 'SINGLE_CHOICE'
+                    ? q.optionsText
+                        .split(',')
+                        .map((o) => o.trim())
+                        .filter(Boolean)
+                    : []
+              }))
+          : [],
       submitForReview: raw.submitForReview
     };
 

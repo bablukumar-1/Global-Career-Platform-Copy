@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { JobApplicationRecord, JobsService } from '../../../core/services/jobs.service';
@@ -13,6 +14,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     LoadingStateComponent,
     EmptyStateComponent,
@@ -29,6 +31,12 @@ export class DashboardApplicationsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly items = signal<JobApplicationRecord[]>([]);
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  readonly reviewTargetSlug = signal<string | null>(null);
+  readonly reviewRating = signal<number>(5);
+  readonly reviewComment = signal<string>('');
+  readonly reviewSubmitting = signal(false);
+  readonly reviewMessage = signal<string | null>(null);
+  readonly reviewError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadApplications(1);
@@ -49,5 +57,42 @@ export class DashboardApplicationsComponent implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  openReviewForm(slug: string): void {
+    this.reviewTargetSlug.set(slug);
+    this.reviewRating.set(5);
+    this.reviewComment.set('');
+    this.reviewMessage.set(null);
+    this.reviewError.set(null);
+  }
+
+  submitEmployerReview(): void {
+    const slug = this.reviewTargetSlug();
+    if (!slug) return;
+    const comment = this.reviewComment().trim();
+    if (comment.length < 20) {
+      this.reviewError.set('Please write at least 20 characters for your employer review.');
+      return;
+    }
+    this.reviewSubmitting.set(true);
+    this.reviewError.set(null);
+    this.jobsService
+      .createEmployerReviewForJob(slug, {
+        rating: this.reviewRating(),
+        comment
+      })
+      .subscribe({
+        next: () => {
+          this.reviewSubmitting.set(false);
+          this.reviewTargetSlug.set(null);
+          this.reviewComment.set('');
+          this.reviewMessage.set('Your verified employer review has been published.');
+        },
+        error: (err) => {
+          this.reviewSubmitting.set(false);
+          this.reviewError.set(err?.error?.error?.message || 'Unable to submit employer review.');
+        }
+      });
   }
 }

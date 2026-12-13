@@ -1,0 +1,230 @@
+<div class="bg-slate-50/70 dark:bg-slate-950">
+  <!-- Hero Section -->
+  <section class="border-b border-slate-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white dark:border-slate-800">
+    <div class="container-page py-16 sm:py-20">
+      <div class="grid items-center gap-10 lg:grid-cols-12">
+        <div class="lg:col-span-7 space-y-6">
+          <span class="inline-flex items-center rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-200">
+            Global Career Platform for Employers
+          </span>
+          <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl">
+            Let&rsquo;s make your next great hire — simply and transparently.
+          </h1>
+          <p class="max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            Publish verified job vacancies across global markets, screen candidates with structured questions,
+            and manage your entire hiring pipeline in one organized workspace at zero cost.
+          </p>
+
+          @if (!siteContext.isPortalEnabled('PRIVATE')) {
+            <div role="status" class="rounded-xl border border-amber-400/40 bg-amber-500/15 p-3 text-xs text-amber-100">
+              Global Private Jobs is currently paused by the Platform Owner. You can still sign in to review existing drafts and applicants.
+            </div>
+          }
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            @if (isEmployer()) {
+              <a routerLink="/employer/jobs" class="rounded-xl bg-orange-500 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600">
+                Post a Job
+              </a>
+              <a routerLink="/employer/applicants" class="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">
+                Review Applicants
+              </a>
+            } @else {
+              <a
+                routerLink="/auth/register"
+                [queryParams]="{ returnUrl: '/employer/jobs' }"
+                class="rounded-xl bg-orange-500 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600"
+              >
+                Post a Job
+              </a>
+              <a
+                routerLink="/auth/login"
+                [queryParams]="{ returnUrl: '/employer/jobs' }"
+                class="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+              >
+                Employer Sign In
+              </a>
+            }
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-xs space-y-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-indigo-200">
+              Built for Real Hiring Workflows
+            </h2>
+            <ul class="space-y-3 text-sm text-slate-100">
+              <li class="flex items-start gap-2.5">
+                <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">&check;</span>
+                <span>Choose <strong>Internal</strong> on-platform apply or <strong>External</strong> careers redirect per role.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">&check;</span>
+                <span>Add up to <strong>5 screening questions</strong> (Text, Yes/No, Single Choice) for internal applicants.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">&check;</span>
+                <span>Shortlist, track review statuses, and record private hiring notes safely.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">&check;</span>
+                <span>Official source attribution &amp; verification badges build candidate confidence.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Core Hiring Capabilities -->
+  <section class="container-page py-14 sm:py-16">
+    <div class="max-w-2xl">
+      <h2 class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 sm:text-3xl">
+        Everything you need from job post to hire
+      </h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 sm:text-base">
+        Manage every stage of recruitment without spreadsheets or scattered inboxes.
+      </p>
+    </div>
+
+    <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">1. Vacancy Publishing</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Post job vacancies</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Create structured listings with role descriptions, responsibilities, work mode, experience range,
+          official source links, and draft-and-resume support.
+        </p>
+      </article>
+
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">2. Candidate Inbox</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Receive and review applications</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Collect internal applications directly on the platform with candidate profiles, cover notes,
+          skills, and strict employer ownership isolation.
+        </p>
+      </article>
+
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">3. Smart Pre-Screening</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Screen candidates with questions</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Attach up to 5 role-specific screening questions (Short Text, Yes/No, or Single Choice) with
+          immutable answer snapshots preserved per application.
+        </p>
+      </article>
+
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">4. Pipeline Control</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Shortlist and manage applicants</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Filter applicants by job or status, move candidates through Under Review, Shortlisted, Rejected,
+          or Hired, and keep private internal employer notes.
+        </p>
+      </article>
+
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">5. Live Visibility</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Track hiring progress</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Monitor live active jobs, total applicants, new submissions, shortlisted candidates, and hired
+          outcomes directly from your Employer Dashboard.
+        </p>
+      </article>
+
+      <article class="surface-card p-6 space-y-2">
+        <span class="badge-primary">6. Verified Trust</span>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Earn verified applicant reviews</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Build a credible employer brand with source-verified listings and authentic ratings restricted to
+          verified internal applicants.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 4-Step Workflow -->
+  <section class="border-y border-slate-200 bg-white py-14 dark:border-slate-800 dark:bg-slate-900/60">
+    <div class="container-page">
+      <h2 class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 sm:text-3xl">
+        How hiring works on Global Career Platform
+      </h2>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-extrabold text-white">01</span>
+          <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">Create Employer Profile</h3>
+          <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            Register an Employer account and complete your company profile with website, size, and country.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-extrabold text-white">02</span>
+          <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">Draft &amp; Submit Job</h3>
+          <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            Save as Draft anytime or submit for moderation with optional screening questions and source attribution.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-extrabold text-white">03</span>
+          <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">Verification &amp; Publishing</h3>
+          <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            Admins and the Platform Owner verify source authenticity before publishing to global candidates.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-extrabold text-white">04</span>
+          <h3 class="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">Review &amp; Shortlist</h3>
+          <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            Evaluate screening answers and candidate profiles, update statuses, and track outcomes.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section class="container-page py-14">
+    <h2 class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 sm:text-3xl">
+      Employer Frequently Asked Questions
+    </h2>
+    <div class="mt-6 space-y-3">
+      @for (faq of faqs; track $index) {
+        <div class="surface-card overflow-hidden">
+          <button
+            type="button"
+            (click)="toggleFaq($index)"
+            [attr.aria-expanded]="openFaqIndex() === $index"
+            class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-bold text-slate-900 dark:text-slate-100"
+          >
+            <span>{{ faq.q }}</span>
+            <span class="text-lg text-indigo-600">{{ openFaqIndex() === $index ? '−' : '+' }}</span>
+          </button>
+          @if (openFaqIndex() === $index) {
+            <div class="border-t border-slate-100 px-5 py-4 text-sm leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
+              {{ faq.a }}
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Employer Quick Links Band -->
+  <section class="border-t border-slate-200 bg-white py-10 dark:border-slate-800 dark:bg-slate-900/60">
+    <div class="container-page flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Ready to post your next role?</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Sign in or register an Employer account to access the hiring workspace.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3 text-sm">
+        <a routerLink="/jobs" class="btn-secondary">Browse Private Jobs</a>
+        <a routerLink="/employer/jobs" class="btn-primary">Open Employer Workspace</a>
+        <a routerLink="/contact" class="btn-secondary">Contact Support</a>
+      </div>
+    </div>
+  </section>
+</div>

@@ -15,6 +15,7 @@ import { User } from '../../models/user.model.js';
 import { AppError } from '../../utils/appError.js';
 import { sanitizeJobHtml, stripHtmlToText } from '../../utils/htmlSanitizer.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { notifyMatchingSubscribers } from '../alerts/alertMatcher.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 
 /**
@@ -530,6 +531,18 @@ export async function updateClientProject(projectId, actor, input, context = {})
 
   await project.save();
 
+  if (project.moderationStatus === 'APPROVED' && project.projectStatus === 'OPEN') {
+    void notifyMatchingSubscribers({
+      portalCode: 'FREELANCE',
+      targetType: 'FREELANCE_PROJECT',
+      targetId: project._id,
+      title: project.title,
+      countryCode: project.countryCode,
+      categoryId: project.categoryId ?? null,
+      actionRoute: `/freelance/projects/${project.slug}`
+    }).catch(() => {});
+  }
+
   await createAuditLog({
     actorId: actor.id,
     actorRole: actor.roleCode,
@@ -596,6 +609,18 @@ export async function submitClientProject(projectId, actor, input = {}, context 
   project.submittedAt = new Date();
   await project.save();
 
+  if (project.moderationStatus === 'APPROVED' && project.projectStatus === 'OPEN') {
+    void notifyMatchingSubscribers({
+      portalCode: 'FREELANCE',
+      targetType: 'FREELANCE_PROJECT',
+      targetId: project._id,
+      title: project.title,
+      countryCode: project.countryCode,
+      categoryId: project.categoryId ?? null,
+      actionRoute: `/freelance/projects/${project.slug}`
+    }).catch(() => {});
+  }
+
   await createAuditLog({
     actorId: actor.id,
     actorRole: actor.roleCode,
@@ -648,6 +673,18 @@ export async function closeClientProject(projectId, actor, input = {}, context =
   project.closedAt = new Date();
   project.closedReason = input.reason ? stripHtmlToText(input.reason).slice(0, 500) : null;
   await project.save();
+
+  if (project.moderationStatus === 'APPROVED' && project.projectStatus === 'OPEN') {
+    void notifyMatchingSubscribers({
+      portalCode: 'FREELANCE',
+      targetType: 'FREELANCE_PROJECT',
+      targetId: project._id,
+      title: project.title,
+      countryCode: project.countryCode,
+      categoryId: project.categoryId ?? null,
+      actionRoute: `/freelance/projects/${project.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: actor.id,
@@ -900,6 +937,18 @@ export async function moderateFreelanceProject(projectId, input, actor, context 
   project.moderatedAt = now;
   await project.save();
 
+  if (project.moderationStatus === 'APPROVED' && project.projectStatus === 'OPEN') {
+    void notifyMatchingSubscribers({
+      portalCode: 'FREELANCE',
+      targetType: 'FREELANCE_PROJECT',
+      targetId: project._id,
+      title: project.title,
+      countryCode: project.countryCode,
+      categoryId: project.categoryId ?? null,
+      actionRoute: `/freelance/projects/${project.slug}`
+    }).catch(() => {});
+  }
+
   await createAuditLog({
     actorId: actor.id,
     actorRole: actor.roleCode,
@@ -949,6 +998,18 @@ export async function softDeleteFreelanceProject(projectId, actor, context = {})
   project.moderatedBy = actor.id;
   project.moderatedAt = new Date();
   await project.save();
+
+  if (project.moderationStatus === 'APPROVED' && project.projectStatus === 'OPEN') {
+    void notifyMatchingSubscribers({
+      portalCode: 'FREELANCE',
+      targetType: 'FREELANCE_PROJECT',
+      targetId: project._id,
+      title: project.title,
+      countryCode: project.countryCode,
+      categoryId: project.categoryId ?? null,
+      actionRoute: `/freelance/projects/${project.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: actor.id,

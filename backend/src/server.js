@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { startAlertDigestScheduler } from './modules/alerts/alertDigest.service.js';
 import { startAnalyticsRollupScheduler } from './modules/analytics/analyticsRollup.service.js';
 
 /** @type {http.Server | null} */
@@ -63,6 +64,7 @@ async function bootstrap() {
       );
       if (env.nodeEnv !== 'test') {
         startAnalyticsRollupScheduler();
+        startAlertDigestScheduler();
       }
     });
   } catch (err) {

@@ -42,19 +42,25 @@
                 [href]="item.externalApplyUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                (click)="onApplyClick(item)"
+                (click)="onApplyClick(item, $event)"
                 class="btn-primary"
               >
-                Apply on Company Site &nearr;
+                {{ authService.isAuthenticated() ? 'Apply on Company Site ↗' : 'Sign in to Apply ↗' }}
               </a>
             } @else {
               <button
                 type="button"
-                (click)="onApplyClick(item)"
+                (click)="onApplyClick(item, $event)"
                 [disabled]="submittingApplication()"
                 class="btn-primary"
               >
-                {{ submittingApplication() ? 'Submitting...' : 'Apply Now' }}
+                {{
+                  submittingApplication()
+                    ? 'Submitting...'
+                    : authService.isAuthenticated()
+                      ? 'Apply Now'
+                      : 'Sign in to Apply'
+                }}
               </button>
             }
           </div>
@@ -85,6 +91,61 @@
               (ngModelChange)="coverNote.set($event)"
               placeholder="Briefly share why you are a strong fit for this role..."
             ></textarea>
+
+            @if (item.screeningQuestions && item.screeningQuestions.length > 0) {
+              <div class="mt-4 space-y-3 border-t border-slate-200 pt-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Employer Screening Questions
+                </h3>
+                @for (sq of item.screeningQuestions; track sq.questionId) {
+                  <div>
+                    <label [for]="'sq-' + sq.questionId" class="block text-xs font-semibold text-slate-700">
+                      {{ sq.prompt }} @if (sq.required) { <span class="text-red-600">*</span> }
+                    </label>
+                    @if (sq.type === 'YES_NO') {
+                      <select
+                        [id]="'sq-' + sq.questionId"
+                        class="input-field mt-1"
+                        [ngModel]="screeningAnswersMap()[sq.questionId] || ''"
+                        (ngModelChange)="setScreeningAnswer(sq.questionId, $event)"
+                      >
+                        <option value="">Select...</option>
+                        <option value="YES">Yes</option>
+                        <option value="NO">No</option>
+                      </select>
+                    } @else if (sq.type === 'SINGLE_CHOICE') {
+                      <select
+                        [id]="'sq-' + sq.questionId"
+                        class="input-field mt-1"
+                        [ngModel]="screeningAnswersMap()[sq.questionId] || ''"
+                        (ngModelChange)="setScreeningAnswer(sq.questionId, $event)"
+                      >
+                        <option value="">Select an option...</option>
+                        @for (opt of sq.options; track opt) {
+                          <option [value]="opt">{{ opt }}</option>
+                        }
+                      </select>
+                    } @else {
+                      <textarea
+                        [id]="'sq-' + sq.questionId"
+                        rows="2"
+                        maxlength="1000"
+                        class="input-field mt-1"
+                        [ngModel]="screeningAnswersMap()[sq.questionId] || ''"
+                        (ngModelChange)="setScreeningAnswer(sq.questionId, $event)"
+                        placeholder="Your answer..."
+                      ></textarea>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (applyResumePrompt()) {
+          <div role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+            You are signed in. Please review the job details and click Apply when you are ready to submit.
           </div>
         }
 
@@ -182,6 +243,99 @@
               </div>
             </div>
           }
+
+          @if (item.sourceName || item.sourceUrl) {
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+              <span class="font-semibold uppercase tracking-wide text-slate-500">Official Source Attribution:</span>
+              @if (item.sourceName) {
+                <span class="ml-1 font-medium text-slate-900">{{ item.sourceName }}</span>
+              }
+              @if (item.sourceUrl) {
+                <a
+                  [href]="item.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="ml-2 break-all font-semibold text-indigo-700 underline"
+                >
+                  {{ item.sourceUrl }}
+                </a>
+              }
+            </div>
+          }
+
+          <div class="border-t border-slate-100 pt-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
+                Verified Employer Reviews
+              </h2>
+              <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                @if (employerRatingCount() > 0) {
+                  {{ employerRatingAverage() }} / 5 ({{ employerRatingCount() }} verified reviews)
+                } @else {
+                  No verified reviews yet
+                }
+              </span>
+            </div>
+
+            @if (reportMessage()) {
+              <div role="status" class="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs text-indigo-800">
+                {{ reportMessage() }}
+              </div>
+            }
+
+            @if (employerReviews().length > 0) {
+              <div class="mt-4 space-y-3">
+                @for (rev of employerReviews(); track rev.id) {
+                  <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-amber-700 dark:text-amber-300">
+                        Rating: {{ rev.rating }} / 5 · {{ rev.reviewerName }}
+                      </span>
+                      <span class="text-xs text-slate-500">{{ rev.createdAt | date: 'mediumDate' }}</span>
+                    </div>
+                    <p class="mt-2 text-sm text-slate-700 dark:text-slate-200">{{ rev.comment }}</p>
+                    @if (authService.isAuthenticated()) {
+                      <div class="mt-2">
+                        @if (reportingReviewId() === rev.id) {
+                          <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                            <input
+                              type="text"
+                              class="input-field flex-1 text-xs"
+                              [ngModel]="reportReason()"
+                              (ngModelChange)="reportReason.set($event)"
+                              placeholder="Reason for reporting (min 10 chars)"
+                            />
+                            <button
+                              type="button"
+                              (click)="submitReportReview(rev.id)"
+                              class="btn-secondary text-xs"
+                            >
+                              Submit Report
+                            </button>
+                            <button
+                              type="button"
+                              (click)="reportingReviewId.set(null)"
+                              class="btn-secondary text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        } @else {
+                          <button
+                            type="button"
+                            (click)="startReportReview(rev.id)"
+                            class="text-xs font-medium text-slate-500 underline hover:text-slate-700"
+                          >
+                            Report review
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </div>
       </article>
     }

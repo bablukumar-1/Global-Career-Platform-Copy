@@ -125,6 +125,9 @@ describe('Phase 3 Milestone 3.5B-1 Employer Applicant Review & Application Mode'
   });
 
   afterEach(() => {
+    httpMock.match((req) => req.url.includes('/reviews')).forEach((r) =>
+      r.flush({ success: true, data: { items: [], employer: { ratingAverage: 0, ratingCount: 0 } } })
+    );
     httpMock.verify();
   });
 
@@ -148,6 +151,22 @@ describe('Phase 3 Milestone 3.5B-1 Employer Applicant Review & Application Mode'
     const component = fixture.componentInstance;
     fixture.detectChanges();
 
+    httpMock.expectOne('/api/v1/jobs/employer/overview').flush({
+      data: {
+        overview: {
+          hasProfile: true,
+          activeJobs: 1,
+          totalJobs: 1,
+          pendingReviewJobs: 0,
+          draftJobs: 0,
+          totalApplicants: 3,
+          newApplicants: 1,
+          underReviewApplicants: 1,
+          shortlistedApplicants: 1,
+          hiredApplicants: 0
+        }
+      }
+    });
     httpMock.expectOne('/api/v1/jobs/employer/profile').flush({
       data: {
         employer: {

@@ -28,6 +28,8 @@ export interface EmployerProfile {
   contactEmail: string | null;
   contactPhone: string | null;
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  ratingAverage?: number;
+  ratingCount?: number;
   industryCategoryId?: { _id: string; name: string; slug: string } | null;
   userId?: { _id?: string; fullName: string; email: string; status: string; isEmailVerified: boolean } | null;
   verifiedAt?: string | null;
@@ -85,11 +87,29 @@ export type JobApplicationReviewStatus =
   | 'REJECTED'
   | 'HIRED';
 
+export type JobScreeningQuestionType = 'TEXT' | 'YES_NO' | 'SINGLE_CHOICE';
+
+export interface JobScreeningQuestion {
+  questionId: string;
+  prompt: string;
+  type: JobScreeningQuestionType;
+  required: boolean;
+  options: string[];
+}
+
+export interface JobScreeningAnswer {
+  questionId: string;
+  questionPrompt: string;
+  questionType: JobScreeningQuestionType;
+  answer: string;
+}
+
 export interface EmployerApplicantRecord {
   _id: string;
   applyMode: 'INTERNAL';
   status: JobApplicationReviewStatus;
   coverNote: string | null;
+  screeningAnswers?: JobScreeningAnswer[];
   employerNote: string | null;
   appliedAt: string;
   lastActionAt: string;
@@ -129,6 +149,7 @@ export interface JobApplicationRecord {
   applyMode: 'EXTERNAL' | 'INTERNAL';
   status: JobApplicationReviewStatus | 'APPLICATION_LINK_OPENED' | 'WITHDRAWN';
   coverNote: string | null;
+  screeningAnswers?: JobScreeningAnswer[];
   appliedAt: string;
   lastActionAt: string;
   jobId: {
@@ -191,7 +212,43 @@ export interface PrivateJobRecord {
   auditHistory?: JobAuditHistoryEntry[];
   applyClickCount: number;
   applicantCount?: number;
+  screeningQuestions?: JobScreeningQuestion[];
   __v: number;
+}
+
+export interface PublicEmployerReviewItem {
+  id: string;
+  rating: number;
+  comment: string;
+  reviewerName: string;
+  jobTitle: string | null;
+  createdAt: string;
+}
+
+export interface EmployerReviewRecord {
+  _id: string;
+  employerId: { _id: string; companyName: string } | string;
+  jobId: { _id: string; title: string; slug: string } | string;
+  reviewerId?: { _id: string; fullName: string; email?: string } | string;
+  rating: number;
+  comment: string;
+  moderationStatus: 'PUBLISHED' | 'HIDDEN';
+  moderationReason?: string | null;
+  reportCount: number;
+  createdAt: string;
+}
+
+export interface EmployerOverviewMetrics {
+  hasProfile: boolean;
+  activeJobs: number;
+  totalJobs: number;
+  pendingReviewJobs: number;
+  draftJobs: number;
+  totalApplicants: number;
+  newApplicants: number;
+  underReviewApplicants: number;
+  shortlistedApplicants: number;
+  hiredApplicants: number;
 }
 
 @Injectable({
@@ -265,11 +322,18 @@ export class JobsService {
       .pipe(map((res) => res.data));
   }
 
-  applyInternalJob(slug: string, coverNote?: string | null): Observable<JobApplicationRecord> {
+  applyInternalJob(
+    slug: string,
+    coverNote?: string | null,
+    screeningAnswers: Array<{ questionId: string; answer: string }> = []
+  ): Observable<JobApplicationRecord> {
     return this.http
       .post<{ success: boolean; data: { application: JobApplicationRecord } }>(
         `${this.apiBaseUrl}/jobs/detail/${slug}/apply`,
-        { coverNote: coverNote || null }
+        {
+          coverNote: coverNote || null,
+          ...(screeningAnswers.length > 0 ? { screeningAnswers } : {})
+        }
       )
       .pipe(map((res) => res.data.application));
   }
@@ -322,6 +386,14 @@ export class JobsService {
           meta: res.meta
         }))
       );
+  }
+
+  getEmployerOverview(): Observable<EmployerOverviewMetrics> {
+    return this.http
+      .get<{ success: boolean; data: { overview: EmployerOverviewMetrics } }>(
+        `${this.apiBaseUrl}/jobs/employer/overview`
+      )
+      .pipe(map((res) => res.data.overview));
   }
 
   getEmployerProfile(): Observable<EmployerProfile | null> {
@@ -484,5 +556,62 @@ export class JobsService {
         { action, note }
       )
       .pipe(map((res) => res.data.job));
+  }
+
+  listPublicEmployerReviews(employerId: string): Observable<{
+    employer: { id: string; companyName: string; ratingAverage: number; ratingCount: number };
+    items: PublicEmployerReviewItem[];
+  }> {
+    return this.http
+      .get<{
+        success: boolean;
+        data: {
+          employer: { id: string; companyName: string; ratingAverage: number; ratingCount: number };
+          items: PublicEmployerReviewItem[];
+        };
+      }>(`${this.apiBaseUrl}/jobs/employers/${employerId}/reviews`)
+      .pipe(map((res) => res.data));
+  }
+
+  createEmployerReviewForJob(
+    slug: string,
+    payload: { rating: number; comment: string }
+  ): Observable<EmployerReviewRecord> {
+    return this.http
+      .post<{ success: boolean; data: { review: EmployerReviewRecord } }>(
+        `${this.apiBaseUrl}/jobs/detail/${slug}/employer-reviews`,
+        payload
+      )
+      .pipe(map((res) => res.data.review));
+  }
+
+  reportEmployerReview(reviewId: string, reason: string): Observable<{ reportCount: number }> {
+    return this.http
+      .post<{ success: boolean; data: { reportCount: number } }>(
+        `${this.apiBaseUrl}/jobs/employer-reviews/${reviewId}/report`,
+        { reason }
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  listAdminEmployerReviews(): Observable<EmployerReviewRecord[]> {
+    return this.http
+      .get<{ success: boolean; data: { items: EmployerReviewRecord[] } }>(
+        `${this.apiBaseUrl}/jobs/admin/employer-reviews`
+      )
+      .pipe(map((res) => res.data.items));
+  }
+
+  moderateEmployerReview(
+    reviewId: string,
+    action: 'HIDE' | 'RESTORE',
+    reason: string
+  ): Observable<EmployerReviewRecord> {
+    return this.http
+      .patch<{ success: boolean; data: { review: EmployerReviewRecord } }>(
+        `${this.apiBaseUrl}/jobs/admin/employer-reviews/${reviewId}/moderate`,
+        { action, reason }
+      )
+      .pipe(map((res) => res.data.review));
   }
 }

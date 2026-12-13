@@ -200,3 +200,18 @@ Covers Government Jobs, Results, Admit Cards, Answer Keys, Exam Calendars, Sylla
    - Indexes: `{ dateKey: 1, portalCode: 1, countryCode: 1 }` (`unique: true`), `{ date: -1, portalCode: 1, countryCode: 1 }`, `{ expiresAt: 1 }` (`expireAfterSeconds: 0` — 730-day TTL per `OD-49`).
 3. **`AnalyticsRollupLock` (`backend/src/models/analyticsRollupLock.model.js` -> `analytics_rollup_locks`):**
    - Atomic multi-process lease lock (`lockKey` unique, `lockedUntil` TTL index) preventing duplicate rollups across Node processes (`OD-50`).
+
+---
+
+## Phase 8 Schema & Index Sync (Alert Automation, Employer Trust & Support)
+
+1. **`AlertSubscription` (`backend/src/models/alertSubscription.model.js`):**
+   - Extended with `portals`, `categoryIds`, `digestFrequency`, `emailDigestConsent`, `emailDigestConsentedAt`, `digestTimezone`, `digestPreferredHour`, `lastDigestedAt` + `{ isActive: 1, emailDigestConsent: 1, digestFrequency: 1, lastDigestedAt: 1 }` index.
+2. **`AlertDigestDelivery` & `AlertDigestLock` (`alert_digest_deliveries`, `alert_digest_locks`):**
+   - `AlertDigestDelivery`: 90-day TTL + unique `digestRunKey` and listing-level deduplication.
+   - `AlertDigestLock`: atomic multi-process lease lock (`lockKey` unique, `lockedUntil` TTL).
+3. **`Employer` & `EmployerReview` (`employer_reviews`):**
+   - `Employer` extended with `ratingAverage` and `ratingCount`.
+   - `EmployerReview`: `{ employerId, jobId, applicationId, reviewerId, rating, comment, moderationStatus, reportCount, reportedBy, reports }`, unique `{ employerId: 1, reviewerId: 1, jobId: 1 }` (`unique: true`).
+4. **`SupportInquiry` (`support_inquiries`):**
+   - `{ name, email, category, portalCode, countryCode, referenceUrl, subject, message, submittedByUserId, status, resolutionNote, handledBy, handledAt }`, indexes on `{ status: 1, createdAt: -1 }`, `{ category: 1, status: 1 }`, `{ submittedByUserId: 1, createdAt: -1 }`.

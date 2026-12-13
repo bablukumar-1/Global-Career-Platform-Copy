@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   JOB_EMPLOYMENT_TYPES,
   JOB_PUBLICATION_STATUSES,
+  JOB_SCREENING_QUESTION_TYPES,
   JOB_VERIFICATION_STATUSES,
   JOB_WORK_MODES
 } from '../../models/job.model.js';
@@ -32,6 +33,34 @@ const employmentTypeEnum = z.enum(/** @type {[string, ...string[]]} */ ([...JOB_
 const workModeEnum = z.enum(/** @type {[string, ...string[]]} */ ([...JOB_WORK_MODES]));
 const pubStatusEnum = z.enum(/** @type {[string, ...string[]]} */ ([...JOB_PUBLICATION_STATUSES]));
 const verStatusEnum = z.enum(/** @type {[string, ...string[]]} */ ([...JOB_VERIFICATION_STATUSES]));
+const screeningTypeEnum = z.enum(/** @type {[string, ...string[]]} */ ([...JOB_SCREENING_QUESTION_TYPES]));
+
+const screeningQuestionSchema = z
+  .object({
+    questionId: z.string().trim().min(1).max(80).optional(),
+    prompt: z.string().trim().min(5, 'Question prompt must be at least 5 characters').max(300),
+    type: screeningTypeEnum,
+    required: z.boolean().default(false),
+    options: z.array(z.string().trim().min(1).max(120)).max(10).default([])
+  })
+  .superRefine((q, ctx) => {
+    if (q.type === 'SINGLE_CHOICE') {
+      const unique = new Set(q.options.map((o) => o.toLowerCase()));
+      if (q.options.length < 2 || unique.size < 2) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options'],
+          message: 'SINGLE_CHOICE questions require at least 2 distinct options'
+        });
+      }
+    } else if (q.options.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Options are only allowed for SINGLE_CHOICE questions'
+      });
+    }
+  });
 
 export const jobIdParamSchema = z.object({ id: objectIdSchema });
 export const jobSlugParamSchema = z.object({
@@ -78,6 +107,7 @@ const jobFieldsSchema = z.object({
   sourceName: z.string().trim().max(160).nullable().optional(),
   sourceUrl: optionalHttpUrlSchema,
   expiresAt: z.coerce.date().nullable().optional(),
+  screeningQuestions: z.array(screeningQuestionSchema).max(5, 'Maximum 5 screening questions allowed').default([]),
   submitForReview: z.boolean().default(false)
 });
 
@@ -114,6 +144,13 @@ function validateJobRanges(data, ctx) {
       message: 'externalApplyUrl is required when applyMode is EXTERNAL'
     });
   }
+  if (data.applyMode === 'EXTERNAL' && Array.isArray(data.screeningQuestions) && data.screeningQuestions.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['screeningQuestions'],
+      message: 'Screening questions are only allowed for INTERNAL applications'
+    });
+  }
   if (data.description !== undefined && stripHtmlToText(data.description).length < 20) {
     ctx.addIssue({
       code: 'custom',
@@ -132,6 +169,7 @@ export const updateEmployerJobSchema = jobFieldsSchema
     skillIds: z.array(objectIdSchema).max(30).optional(),
     locationIds: z.array(objectIdSchema).max(20).optional(),
     applyMode: z.enum(['EXTERNAL', 'INTERNAL']).optional(),
+    screeningQuestions: z.array(screeningQuestionSchema).max(5, 'Maximum 5 screening questions allowed').optional(),
     submitForReview: z.boolean().optional(),
     version: z.number().int().min(0).optional()
   })
@@ -228,7 +266,17 @@ export const recommendedJobsQuerySchema = z.object({
 });
 
 export const internalApplySchema = z.object({
-  coverNote: z.string().trim().max(2000).nullable().optional()
+  coverNote: z.string().trim().max(2000).nullable().optional(),
+  screeningAnswers: z
+    .array(
+      z.object({
+        questionId: z.string().trim().min(1).max(80),
+        answer: z.string().trim().max(1000)
+      })
+    )
+    .max(5)
+    .optional()
+    .default([])
 });
 
 export const myApplicationsQuerySchema = z.object({

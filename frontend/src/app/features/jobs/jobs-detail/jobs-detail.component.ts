@@ -1,9 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { JobsService, PrivateJobRecord } from '../../../core/services/jobs.service';
+import {
+  JobsService,
+  PrivateJobRecord,
+  PublicEmployerReviewItem
+} from '../../../core/services/jobs.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
@@ -26,6 +30,7 @@ import { VerificationBadgeComponent } from '../../../shared/components/verificat
 })
 export class JobsDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly jobsService = inject(JobsService);
   private readonly seoService = inject(SeoService);
   private readonly savedItemsService = inject(SavedItemsService);
@@ -36,13 +41,24 @@ export class JobsDetailComponent implements OnInit {
   readonly job = signal<PrivateJobRecord | null>(null);
   readonly applyClickMessage = signal<string | null>(null);
   readonly coverNote = signal<string>('');
+  readonly screeningAnswersMap = signal<Record<string, string>>({});
   readonly submittingApplication = signal(false);
   readonly saveBusy = signal(false);
   readonly saveGuestPrompt = signal(false);
   readonly saveMessage = signal<string | null>(null);
+  readonly applyResumePrompt = signal(false);
+  readonly employerReviews = signal<PublicEmployerReviewItem[]>([]);
+  readonly employerRatingAverage = signal(0);
+  readonly employerRatingCount = signal(0);
+  readonly reportingReviewId = signal<string | null>(null);
+  readonly reportReason = signal('');
+  readonly reportMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     this.savedItemsService.ensureLoaded();
+    this.route.queryParamMap.subscribe((qp) => {
+      this.applyResumePrompt.set(qp.get('intent') === 'apply' && this.authService.isAuthenticated());
+    });
     this.route.paramMap.subscribe((params) => {
       const slug = params.get('slug') || '';
       this.loadJob(slug);
@@ -62,6 +78,10 @@ export class JobsDetailComponent implements OnInit {
           description: `${record.employmentType} (${record.workMode}) role at ${record.companyName} in ${record.countryCode}.`,
           canonicalPath: `/jobs/detail/${record.slug}`
         });
+        const empId = typeof record.employerId === 'string' ? record.employerId : record.employerId?._id;
+        if (empId) {
+          this.loadEmployerReviews(empId);
+        }
       },
       error: (err) => {
         this.errorMessage.set(err?.error?.error?.message || 'Job listing not found.');
@@ -70,22 +90,79 @@ export class JobsDetailComponent implements OnInit {
     });
   }
 
-  onApplyClick(record: PrivateJobRecord): void {
-    if (record.applyMode === 'INTERNAL') {
-      if (!this.authService.isAuthenticated()) {
-        this.applyClickMessage.set('Please sign in with a candidate account to submit an application.');
-        return;
+  loadEmployerReviews(employerId: string): void {
+    this.jobsService.listPublicEmployerReviews(employerId).subscribe({
+      next: (data) => {
+        this.employerRatingAverage.set(data.employer?.ratingAverage ?? 0);
+        this.employerRatingCount.set(data.employer?.ratingCount ?? 0);
+        this.employerReviews.set(data.items ?? []);
+      },
+      error: () => {
+        this.employerReviews.set([]);
       }
+    });
+  }
+
+  startReportReview(reviewId: string): void {
+    this.reportingReviewId.set(reviewId);
+    this.reportReason.set('');
+    this.reportMessage.set(null);
+  }
+
+  submitReportReview(reviewId: string): void {
+    const reason = this.reportReason().trim();
+    if (reason.length < 10) {
+      this.reportMessage.set('Please enter at least 10 characters explaining the report.');
+      return;
+    }
+    this.jobsService.reportEmployerReview(reviewId, reason).subscribe({
+      next: () => {
+        this.reportingReviewId.set(null);
+        this.reportReason.set('');
+        this.reportMessage.set('Review reported for moderation.');
+      },
+      error: (err) => {
+        this.reportMessage.set(err?.error?.error?.message || 'Unable to report review.');
+      }
+    });
+  }
+
+  setScreeningAnswer(questionId: string, value: string): void {
+    this.screeningAnswersMap.update((prev) => ({ ...prev, [questionId]: value }));
+  }
+
+  onApplyClick(record: PrivateJobRecord, event?: Event): void {
+    if (!this.authService.isAuthenticated()) {
+      event?.preventDefault();
+      void this.router.navigate(['/auth/login'], {
+        queryParams: {
+          returnUrl: `/jobs/detail/${record.slug}`,
+          applyJobId: record._id,
+          intent: 'apply'
+        }
+      });
+      return;
+    }
+
+    if (record.applyMode === 'INTERNAL') {
       if (!this.authService.hasRole(['CANDIDATE'])) {
         this.applyClickMessage.set('Only candidate accounts can submit internal job applications.');
         return;
       }
+      const answers = (record.screeningQuestions || [])
+        .map((q) => ({
+          questionId: q.questionId,
+          answer: (this.screeningAnswersMap()[q.questionId] || '').trim()
+        }))
+        .filter((a) => a.answer.length > 0);
       this.submittingApplication.set(true);
       this.applyClickMessage.set(null);
-      this.jobsService.applyInternalJob(record.slug, this.coverNote().trim() || null).subscribe({
+      this.jobsService.applyInternalJob(record.slug, this.coverNote().trim() || null, answers).subscribe({
         next: () => {
           this.submittingApplication.set(false);
           this.coverNote.set('');
+          this.screeningAnswersMap.set({});
+          this.applyResumePrompt.set(false);
           this.applyClickMessage.set(
             'Application submitted. You can track it in Dashboard → My Applications.'
           );
@@ -98,6 +175,7 @@ export class JobsDetailComponent implements OnInit {
       return;
     }
 
+    this.applyResumePrompt.set(false);
     this.jobsService.recordApplyClick(record.slug).subscribe({
       next: (res) => {
         if (res.applicationStatus === 'APPLICATION_LINK_OPENED') {

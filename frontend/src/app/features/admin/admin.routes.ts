@@ -174,6 +174,12 @@ export const ADMIN_ROUTES: Routes = [
             (m) => m.AdminPortalsManagementComponent
           ),
         title: 'Portal Management — Global Career Platform'
+      },
+      {
+        path: 'support',
+        loadComponent: () =>
+          import('./support/admin-support.component').then((m) => m.AdminSupportComponent),
+        title: 'Support Inquiries — Global Career Platform'
       }
     ]
   }

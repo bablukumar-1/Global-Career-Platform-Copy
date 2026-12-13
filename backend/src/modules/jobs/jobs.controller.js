@@ -4,6 +4,7 @@ import {
   createEmployerJob,
   getAdminJobDetail,
   getEmployerApplicantDetail,
+  getEmployerOverview,
   getOwnEmployerProfile,
   getPublicJobDetail,
   getRecommendedJobs,
@@ -154,6 +155,15 @@ export async function upsertEmployerProfileHandler(req, res, next) {
   try {
     const employer = await upsertEmployerProfile(req.user.id, req.body, getRequestContext(req));
     res.status(200).json({ success: true, data: { employer } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getEmployerOverviewHandler(req, res, next) {
+  try {
+    const overview = await getEmployerOverview(req.user.id);
+    res.status(200).json({ success: true, data: { overview } });
   } catch (err) {
     next(err);
   }

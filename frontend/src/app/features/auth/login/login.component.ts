@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -11,18 +11,38 @@ import { AuthService } from '../../../core/services/auth.service';
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly intent = signal<string | null>(null);
+  readonly preservedQueryParams = signal<Record<string, string>>({});
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]]
   });
+
+  ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const preserved: Record<string, string> = {};
+    const returnUrl = qp.get('returnUrl');
+    const applyJobId = qp.get('applyJobId');
+    const intent = qp.get('intent');
+    if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
+      preserved['returnUrl'] = returnUrl;
+    }
+    if (applyJobId) preserved['applyJobId'] = applyJobId;
+    if (intent) {
+      preserved['intent'] = intent;
+      this.intent.set(intent);
+    }
+    this.preservedQueryParams.set(preserved);
+  }
 
   onSubmit(): void {
     if (this.form.invalid) {
@@ -36,6 +56,15 @@ export class LoginComponent {
     this.authService.login(this.form.getRawValue()).subscribe({
       next: () => {
         this.loading.set(false);
+        const qp = this.preservedQueryParams();
+        const returnUrl = qp['returnUrl'];
+        if (returnUrl) {
+          const forward: Record<string, string> = {};
+          if (qp['applyJobId']) forward['applyJobId'] = qp['applyJobId'];
+          if (qp['intent']) forward['intent'] = qp['intent'];
+          void this.router.navigate([returnUrl], { queryParams: forward });
+          return;
+        }
         void this.router.navigate(['/dashboard']);
       },
       error: (err) => {

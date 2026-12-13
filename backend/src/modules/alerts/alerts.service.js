@@ -188,11 +188,16 @@ export async function getUserAlertPreferences(userId) {
     return {
       countries: [],
       locationIds: [],
-      locations: [],
       postTypes: [],
+      portals: ['GOV', 'PRIVATE'],
+      categoryIds: [],
       qualifications: [],
       keywords: '',
       isActive: false,
+      digestFrequency: 'OFF',
+      emailDigestConsent: false,
+      digestTimezone: 'UTC',
+      digestPreferredHour: 8,
       version: 0
     };
   }
@@ -203,9 +208,17 @@ export async function getUserAlertPreferences(userId) {
     locationIds: (sub.locationIds || []).map((l) => l._id.toString()),
     locations: sub.locationIds || [],
     postTypes: sub.postTypes || [],
+    portals: sub.portals || ['GOV', 'PRIVATE'],
+    categoryIds: (sub.categoryIds || []).map((c) => c.toString()),
     qualifications: sub.qualifications || [],
     keywords: sub.keywords || '',
     isActive: Boolean(sub.isActive),
+    digestFrequency: sub.digestFrequency || 'OFF',
+    emailDigestConsent: Boolean(sub.emailDigestConsent),
+    emailDigestConsentedAt: sub.emailDigestConsentedAt || null,
+    digestTimezone: sub.digestTimezone || 'UTC',
+    digestPreferredHour: sub.digestPreferredHour ?? 8,
+    lastDigestedAt: sub.lastDigestedAt || null,
     version: sub.__v ?? 0,
     updatedAt: sub.updatedAt
   };
@@ -265,6 +278,13 @@ export async function upsertUserAlertPreferences(userId, input) {
     }
   }
 
+  const uniquePortals = [...new Set((input.portals || ['GOV', 'PRIVATE']).map((p) => p.toUpperCase()))];
+  const uniqueCategoryIds = [...new Set(input.categoryIds || [])];
+  const emailDigestConsent = Boolean(input.emailDigestConsent);
+  const digestFrequency = emailDigestConsent ? input.digestFrequency || 'OFF' : 'OFF';
+  const digestTimezone = input.digestTimezone || 'UTC';
+  const digestPreferredHour = input.digestPreferredHour ?? 8;
+
   const existing = await AlertSubscription.findOne({ userId });
 
   if (existing) {
@@ -274,9 +294,20 @@ export async function upsertUserAlertPreferences(userId, input) {
     existing.countries = uniqueCountries;
     existing.locationIds = uniqueLocationIds;
     existing.postTypes = uniquePostTypes;
+    existing.portals = uniquePortals;
+    existing.categoryIds = uniqueCategoryIds;
     existing.qualifications = uniqueQualifications;
     existing.keywords = input.keywords || '';
     existing.isActive = input.isActive;
+    existing.emailDigestConsent = emailDigestConsent;
+    existing.digestFrequency = digestFrequency;
+    if (emailDigestConsent && !existing.emailDigestConsentedAt) {
+      existing.emailDigestConsentedAt = new Date();
+    } else if (!emailDigestConsent) {
+      existing.emailDigestConsentedAt = null;
+    }
+    existing.digestTimezone = digestTimezone;
+    existing.digestPreferredHour = digestPreferredHour;
     await existing.save();
   } else {
     await AlertSubscription.create({
@@ -284,9 +315,16 @@ export async function upsertUserAlertPreferences(userId, input) {
       countries: uniqueCountries,
       locationIds: uniqueLocationIds,
       postTypes: uniquePostTypes,
+      portals: uniquePortals,
+      categoryIds: uniqueCategoryIds,
       qualifications: uniqueQualifications,
       keywords: input.keywords || '',
-      isActive: input.isActive
+      isActive: input.isActive,
+      emailDigestConsent,
+      emailDigestConsentedAt: emailDigestConsent ? new Date() : null,
+      digestFrequency,
+      digestTimezone,
+      digestPreferredHour
     });
   }
 

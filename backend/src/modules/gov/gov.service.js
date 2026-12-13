@@ -3,6 +3,7 @@ import { Location } from '../../models/location.model.js';
 import { AppError } from '../../utils/appError.js';
 import { slugify } from '../../utils/slugify.js';
 import { createAuditLog } from '../audit/audit.service.js';
+import { notifyMatchingSubscribers } from '../alerts/alertMatcher.service.js';
 import { assertPortalPublishingAllowed } from '../portals/portals.service.js';
 import { ROLES } from '../rbac/rbac.constants.js';
 
@@ -372,6 +373,19 @@ export async function updateGovPost(id, input, actor, context = {}) {
 
   await post.save();
 
+  if (post.verificationStatus === 'PUBLISHED') {
+    void notifyMatchingSubscribers({
+      portalCode: 'GOV',
+      targetType: 'GOV_POST',
+      targetId: post._id,
+      title: post.title,
+      countryCode: post.countryCode,
+      postType: post.postType,
+      locationId: post.locationId ?? null,
+      actionRoute: `/gov/${String(post.countryCode).toLowerCase()}/jobs/${post.slug}`
+    }).catch(() => {});
+  }
+
   await createAuditLog({
     actorId: actor.id,
     actorRole: actor.roleCode,
@@ -461,6 +475,19 @@ export async function transitionGovPostStatus(id, input, actor, context = {}) {
   });
 
   await post.save();
+
+  if (post.verificationStatus === 'PUBLISHED') {
+    void notifyMatchingSubscribers({
+      portalCode: 'GOV',
+      targetType: 'GOV_POST',
+      targetId: post._id,
+      title: post.title,
+      countryCode: post.countryCode,
+      postType: post.postType,
+      locationId: post.locationId ?? null,
+      actionRoute: `/gov/${String(post.countryCode).toLowerCase()}/jobs/${post.slug}`
+    }).catch(() => {});
+  }
 
   await createAuditLog({
     actorId: actor.id,

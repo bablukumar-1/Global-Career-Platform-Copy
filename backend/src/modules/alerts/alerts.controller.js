@@ -1,3 +1,4 @@
+import { unsubscribeDigestByToken } from './alertDigest.service.js';
 import {
   createAdminAlert,
   getAdminAlertDetail,
@@ -70,6 +71,22 @@ export async function getAlertPreferencesHandler(req, res, next) {
     res.status(200).json({
       success: true,
       data: { preferences }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET / POST /api/v1/alerts/digest/unsubscribe
+ */
+export async function unsubscribeAlertDigestHandler(req, res, next) {
+  try {
+    const token = req.query?.token || req.body?.token;
+    const result = await unsubscribeDigestByToken(token);
+    res.status(200).json({
+      success: true,
+      data: result
     });
   } catch (err) {
     next(err);

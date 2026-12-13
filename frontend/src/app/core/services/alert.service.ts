@@ -75,9 +75,17 @@ export interface AlertPreferences {
   locationIds: string[];
   locations?: Array<{ _id: string; name: string; levelKey: string; countryCode: string }>;
   postTypes: GovPostType[];
+  portals?: Array<'GOV' | 'PRIVATE' | 'FREELANCE'>;
+  categoryIds?: string[];
   qualifications: string[];
   keywords: string;
   isActive: boolean;
+  digestFrequency?: 'OFF' | 'DAILY' | 'WEEKLY';
+  emailDigestConsent?: boolean;
+  emailDigestConsentedAt?: string | null;
+  digestTimezone?: string;
+  digestPreferredHour?: number;
+  lastDigestedAt?: string | null;
   version: number;
   updatedAt?: string;
 }
@@ -111,9 +119,14 @@ export class AlertService {
     countries: string[];
     locationIds: string[];
     postTypes: GovPostType[];
+    portals?: string[];
     qualifications: string[];
     keywords: string;
     isActive: boolean;
+    digestFrequency?: 'OFF' | 'IMMEDIATE' | 'DAILY' | 'WEEKLY' | 'NONE';
+    emailDigestConsent?: boolean;
+    digestTimezone?: string;
+    digestPreferredHour?: number;
     version?: number;
   }): Observable<AlertPreferences> {
     return this.http
