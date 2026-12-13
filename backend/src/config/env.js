@@ -25,7 +25,18 @@ const envSchema = z.object({
   JWT_ISSUER: z.string().min(1).default('gljobfinder-api'),
   JWT_AUDIENCE: z.string().min(1).default('gljobfinder-web'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
-  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(60).default(15)
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+  PUBLIC_SITE_URL: z
+    .string()
+    .trim()
+    .default('http://localhost:4200')
+    .refine(
+      (u) => u.startsWith('http://') || u.startsWith('https://'),
+      'PUBLIC_SITE_URL must start with http:// or https://'
+    ),
+  TRUST_PROXY: z
+    .enum(['true', 'false', '1', '0'])
+    .default('false')
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -51,7 +62,9 @@ if (!parsed.success) {
  *   jwtIssuer: string,
  *   jwtAudience: string,
  *   refreshTokenTtlDays: number,
- *   passwordResetTtlMinutes: number
+ *   passwordResetTtlMinutes: number,
+ *   publicSiteUrl: string,
+ *   trustProxy: boolean
  * }}
  */
 export const env = Object.freeze({
@@ -67,5 +80,7 @@ export const env = Object.freeze({
   jwtIssuer: parsed.data.JWT_ISSUER,
   jwtAudience: parsed.data.JWT_AUDIENCE,
   refreshTokenTtlDays: parsed.data.REFRESH_TOKEN_TTL_DAYS,
-  passwordResetTtlMinutes: parsed.data.PASSWORD_RESET_TTL_MINUTES
+  passwordResetTtlMinutes: parsed.data.PASSWORD_RESET_TTL_MINUTES,
+  publicSiteUrl: parsed.data.PUBLIC_SITE_URL.replace(/\/+$/, ''),
+  trustProxy: parsed.data.TRUST_PROXY === 'true' || parsed.data.TRUST_PROXY === '1'
 });

@@ -1,7 +1,13 @@
 import { AuditLog } from '../../models/auditLog.model.js';
+import { BlogPost } from '../../models/blogPost.model.js';
+import { FreelanceProject } from '../../models/freelanceProject.model.js';
+import { FreelanceProposal } from '../../models/freelanceProposal.model.js';
+import { FreelanceReview } from '../../models/freelanceReview.model.js';
+import { FreelancerProfile } from '../../models/freelancerProfile.model.js';
 import { GOV_POST_TYPES, GOV_VERIFICATION_STATUSES, GovernmentPost } from '../../models/governmentPost.model.js';
 import { JOB_PUBLICATION_STATUSES, Job } from '../../models/job.model.js';
 import { JobApplication } from '../../models/jobApplication.model.js';
+import { Resume } from '../../models/resume.model.js';
 import { User } from '../../models/user.model.js';
 import { ALL_ROLES } from '../rbac/rbac.constants.js';
 
@@ -42,7 +48,20 @@ export async function getOwnerPlatformOverview(filters = {}) {
     recentAuditQuery.createdAt = { $gte: cutoff };
   }
 
-  const [userAgg, govAgg, jobAgg, appAgg, recentUsers, recentAudits] = await Promise.all([
+  const [
+    userAgg,
+    govAgg,
+    jobAgg,
+    appAgg,
+    recentUsers,
+    recentAudits,
+    flProfileAgg,
+    flProjectAgg,
+    flProposalAgg,
+    flReviewAgg,
+    resumeTotalCount,
+    blogAgg
+  ] = await Promise.all([
     User.aggregate([
       { $match: { isDeleted: false } },
       {
@@ -158,7 +177,34 @@ export async function getOwnerPlatformOverview(filters = {}) {
       .select('actorRole action resourceType resourceId status createdAt')
       .sort({ createdAt: -1 })
       .limit(10)
-      .lean()
+      .lean(),
+    FreelancerProfile.aggregate([
+      { $match: { isDeleted: false } },
+      { $group: { _id: '$moderationStatus', count: { $sum: 1 } } }
+    ]),
+    FreelanceProject.aggregate([
+      { $match: { isDeleted: false } },
+      {
+        $facet: {
+          byModeration: [{ $group: { _id: '$moderationStatus', count: { $sum: 1 } } }],
+          byProjectStatus: [{ $group: { _id: '$projectStatus', count: { $sum: 1 } } }],
+          disputed: [{ $match: { lifecycleStage: 'DISPUTED' } }, { $count: 'count' }]
+        }
+      }
+    ]),
+    FreelanceProposal.aggregate([
+      { $match: { isDeleted: false } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ]),
+    FreelanceReview.aggregate([
+      { $match: { isDeleted: false } },
+      { $group: { _id: '$blindStatus', count: { $sum: 1 } } }
+    ]),
+    Resume.countDocuments({ isDeleted: false }),
+    BlogPost.aggregate([
+      { $match: { isDeleted: false } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ])
   ]);
 
   const u = userAgg[0] || {};
@@ -184,6 +230,18 @@ export async function getOwnerPlatformOverview(filters = {}) {
 
   const submittedInternalApplications = a.submittedInternal?.[0]?.count ?? 0;
   const externalLinksOpened = a.externalLinksOpened?.[0]?.count ?? 0;
+
+  const flProfiles = toZeroFilledMap(flProfileAgg, ['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'HIDDEN']);
+  const fp = flProjectAgg[0] || {};
+  const flProjectsByMod = toZeroFilledMap(fp.byModeration, ['DRAFT', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'HIDDEN']);
+  const flProjectsByStatus = toZeroFilledMap(fp.byProjectStatus, ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'CLOSED', 'CANCELLED']);
+  const flProposals = toZeroFilledMap(flProposalAgg, ['SUBMITTED', 'SHORTLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']);
+  const flReviews = toZeroFilledMap(flReviewAgg, ['BLIND_PENDING', 'PUBLISHED', 'HIDDEN']);
+  const blogByStatus = toZeroFilledMap(blogAgg, ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED']);
+  const blogTotal = Object.values(blogByStatus).reduce((sum, v) => sum + v, 0);
+
+  const freelanceTotalProjects = Object.values(flProjectsByStatus).reduce((sum, v) => sum + v, 0);
+  const freelancePendingMod = flProfiles.PENDING_REVIEW + flProjectsByMod.PENDING_REVIEW;
 
   return {
     generatedAt: now.toISOString(),
@@ -232,8 +290,37 @@ export async function getOwnerPlatformOverview(filters = {}) {
         totalListings: jobTotal,
         activePublished: jobActivePublished,
         pendingVerification: jobPendingVerification
+      },
+      {
+        portal: 'FREELANCE',
+        label: 'Freelancing Marketplace',
+        totalListings: freelanceTotalProjects,
+        activePublished: flProjectsByStatus.OPEN,
+        pendingVerification: freelancePendingMod
+      },
+      {
+        portal: 'BLOG',
+        label: 'Career Blog CMS',
+        totalListings: blogTotal,
+        activePublished: blogByStatus.PUBLISHED,
+        pendingVerification: blogByStatus.SCHEDULED
       }
     ],
+    toolsAndBlog: {
+      totalResumes: resumeTotalCount,
+      blogPosts: blogByStatus
+    },
+    freelance: {
+      profiles: flProfiles,
+      projects: {
+        total: freelanceTotalProjects,
+        disputed: fp.disputed?.[0]?.count ?? 0,
+        byModeration: flProjectsByMod,
+        byStatus: flProjectsByStatus
+      },
+      proposals: flProposals,
+      reviews: flReviews
+    },
     recentRegistrations: recentUsers.map((usr) => ({
       id: usr._id.toString(),
       fullName: usr.fullName,

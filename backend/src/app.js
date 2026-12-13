@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { notFoundHandler } from './middlewares/notFoundHandler.js';
 import { sanitizeRequest } from './middlewares/sanitize.middleware.js';
+import seoRoutes from './modules/seo/seo.routes.js';
 import { createApiV1Router } from './routes/index.js';
 
 /**
@@ -20,8 +21,24 @@ import { createApiV1Router } from './routes/index.js';
 export function createApp(options = {}) {
   const app = express();
 
+  app.set('trust proxy', env.trustProxy);
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'https:'],
+          connectSrc: ["'self'"],
+          fontSrc: ["'self'", 'data:'],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"]
+        }
+      }
+    })
+  );
 
   app.use(
     cors({
@@ -48,6 +65,7 @@ export function createApp(options = {}) {
     app.use(morgan(env.nodeEnv === 'development' ? 'dev' : 'combined'));
   }
 
+  app.use('/', seoRoutes);
   app.use('/api/v1', createApiV1Router(options));
 
   app.use(notFoundHandler);

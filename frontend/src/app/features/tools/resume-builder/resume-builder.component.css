@@ -1,0 +1,11 @@
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+
+  .resume-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

@@ -50,6 +50,15 @@ export const routes: Routes = [
     title: 'Freelancing — Global Career Platform'
   },
   {
+    path: 'freelancer/dashboard',
+    loadComponent: () =>
+      import('./features/freelance/freelancer-dashboard/freelancer-dashboard.component').then(
+        (m) => m.FreelancerDashboardComponent
+      ),
+    canActivate: [authGuard, roleGuard(['FREELANCER'])],
+    title: 'Freelancer Dashboard — Global Career Platform'
+  },
+  {
     path: 'freelancer/profile',
     loadComponent: () =>
       import('./features/freelance/freelancer-profile-editor/freelancer-profile-editor.component').then(
@@ -66,6 +75,15 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard, roleGuard(['FREELANCER'])],
     title: 'My Proposals — Global Career Platform'
+  },
+  {
+    path: 'client/dashboard',
+    loadComponent: () =>
+      import('./features/freelance/client-dashboard/client-dashboard.component').then(
+        (m) => m.ClientDashboardComponent
+      ),
+    canActivate: [authGuard, roleGuard(['CLIENT'])],
+    title: 'Client Dashboard — Global Career Platform'
   },
   {
     path: 'client/projects',
@@ -124,22 +142,15 @@ export const routes: Routes = [
   {
     path: 'tools',
     canActivate: [portalEnabledGuard('TOOLS')],
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Career Tools',
-      subtitle: 'Resume builder, ATS readiness checker, and career calculators.',
-      showFilters: false
-    },
+    loadChildren: () =>
+      import('./features/tools/tools.routes').then((m) => m.TOOLS_ROUTES),
     title: 'Career Tools — Global Career Platform'
   },
   {
     path: 'blog',
     canActivate: [portalEnabledGuard('BLOG')],
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Career Blog & Guides',
-      subtitle: 'Editorial career advice, interview preparation, and exam strategies.'
-    },
+    loadChildren: () =>
+      import('./features/blog/blog.routes').then((m) => m.BLOG_ROUTES),
     title: 'Career Blog — Global Career Platform'
   },
   {
@@ -184,33 +195,24 @@ export const routes: Routes = [
   },
   {
     path: 'privacy',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Privacy Policy',
-      subtitle: 'How we protect user identity, sessions, and analytics privacy.',
-      showFilters: false
-    },
-    title: 'Privacy Policy — Global Career Platform'
+    loadComponent: () =>
+      import('./features/legal/legal-page.component').then((m) => m.LegalPageComponent),
+    data: { legalType: 'privacy' },
+    title: 'Privacy Policy (Draft) — Global Career Platform'
   },
   {
     path: 'terms',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Terms and Conditions',
-      subtitle: 'Platform usage terms for candidates, employers, freelancers, and clients.',
-      showFilters: false
-    },
-    title: 'Terms and Conditions — Global Career Platform'
+    loadComponent: () =>
+      import('./features/legal/legal-page.component').then((m) => m.LegalPageComponent),
+    data: { legalType: 'terms' },
+    title: 'Terms and Conditions (Draft) — Global Career Platform'
   },
   {
     path: 'disclaimer',
-    loadComponent: loadPortalFoundation,
-    data: {
-      heading: 'Official Source Disclaimer',
-      subtitle: 'All government updates link to verified official government portals.',
-      showFilters: false
-    },
-    title: 'Disclaimer — Global Career Platform'
+    loadComponent: () =>
+      import('./features/legal/legal-page.component').then((m) => m.LegalPageComponent),
+    data: { legalType: 'disclaimer' },
+    title: 'Official Source Disclaimer (Draft) — Global Career Platform'
   },
   {
     path: 'auth/login',

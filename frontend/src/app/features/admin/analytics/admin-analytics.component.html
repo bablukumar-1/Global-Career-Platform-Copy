@@ -1,0 +1,376 @@
+<div class="space-y-6">
+  <!-- Header & Export -->
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        Analytics &amp; Platform Insights
+      </h1>
+      <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        Privacy-safe visitor traffic, conversions, and portal performance. Website visitors and registered users are tracked separately.
+      </p>
+    </div>
+
+    @if (authService.isOwner()) {
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          [disabled]="exporting() || loading()"
+          (click)="downloadExport('csv')"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          Export CSV
+        </button>
+        <button
+          type="button"
+          [disabled]="exporting() || loading()"
+          (click)="downloadExport('json')"
+          class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          Export JSON
+        </button>
+      </div>
+    }
+  </div>
+
+  <!-- Global Filter Bar -->
+  <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Date presets">
+        @for (p of ['today', '7d', '30d', '90d', 'custom']; track p) {
+          <button
+            type="button"
+            (click)="onPresetChange($any(p))"
+            [ngClass]="
+              preset() === p
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+            "
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+          >
+            {{ p === 'today' ? 'Today' : p === 'custom' ? 'Custom' : p.toUpperCase() }}
+          </button>
+        }
+      </div>
+
+      @if (preset() === 'custom') {
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            [ngModel]="customFrom()"
+            (ngModelChange)="customFrom.set($event)"
+            aria-label="From date"
+            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          />
+          <span class="text-xs text-slate-500">to</span>
+          <input
+            type="date"
+            [ngModel]="customTo()"
+            (ngModelChange)="customTo.set($event)"
+            aria-label="To date"
+            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          />
+        </div>
+      }
+
+      <div>
+        <label class="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">Portal</label>
+        <select
+          [ngModel]="selectedPortal()"
+          (ngModelChange)="selectedPortal.set($event); applyCustomOrFilters()"
+          class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+        >
+          <option value="">All Allowed Portals</option>
+          @for (portal of availablePortals(); track portal) {
+            <option [value]="portal">{{ portal }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label class="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">Country</label>
+        <select
+          [ngModel]="selectedCountry()"
+          (ngModelChange)="selectedCountry.set($event); applyCustomOrFilters()"
+          class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+        >
+          <option value="">All Allowed Countries</option>
+          @for (c of availableCountries(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </div>
+
+      <button
+        type="button"
+        (click)="applyCustomOrFilters()"
+        class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+      >
+        Apply
+      </button>
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+      {{ error() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <div class="h-28 animate-pulse rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800/60"></div>
+      }
+    </div>
+  } @else {
+    @if (summary(); as s) {
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      @for (card of [
+        { label: 'Page Views', metric: s.kpis.pageViews },
+        { label: 'Unique Visitors', metric: s.kpis.uniqueVisitors },
+        { label: 'Sessions', metric: s.kpis.sessions },
+        { label: 'Apply Clicks', metric: s.kpis.applyClicks },
+        { label: 'Saved Items', metric: s.kpis.saves },
+        { label: 'Searches', metric: s.kpis.searches },
+        { label: 'New Users (Reg.)', metric: s.kpis.registeredUsers }
+      ]; track card.label) {
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ card.label }}</p>
+          <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{{ card.metric.current | number }}</p>
+          <p
+            class="mt-1 text-xs font-semibold"
+            [class.text-emerald-600]="card.metric.deltaPct >= 0"
+            [class.text-rose-600]="card.metric.deltaPct < 0"
+          >
+            {{ card.metric.deltaPct >= 0 ? '+' : '' }}{{ card.metric.deltaPct }}% vs prior period
+          </p>
+        </div>
+      }
+    </section>
+
+    <!-- Trends & Traffic Sources -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+        <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+            Daily Traffic Trends ({{ s.window.fromKey }} to {{ s.window.toKey }})
+          </h2>
+          <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-indigo-500"></span> Page Views</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Unique Visitors</span>
+          </div>
+        </div>
+
+        @if (trends().length === 0) {
+          <p class="py-10 text-center text-sm text-slate-500">No trend data for this period.</p>
+        } @else {
+          <svg
+            viewBox="0 0 600 160"
+            class="h-44 w-full overflow-visible"
+            role="img"
+            aria-label="Daily page views and unique visitors trend chart"
+          >
+            <polyline
+              fill="none"
+              stroke="#6366f1"
+              stroke-width="2.5"
+              [attr.points]="trendPolylinePoints()"
+            />
+            <polyline
+              fill="none"
+              stroke="#10b981"
+              stroke-width="2.5"
+              [attr.points]="visitorPolylinePoints()"
+            />
+          </svg>
+        }
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-white">Traffic Sources</h2>
+        <div class="space-y-3">
+          @for (row of trafficSourceRows(); track row.key) {
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span>{{ row.label }}</span>
+                <span>{{ row.count | number }} ({{ row.pct }}%)</span>
+              </div>
+              <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div class="h-full rounded-full bg-indigo-500" [style.width.%]="row.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Strict Separation: Visitor Countries vs Registered User Countries -->
+    @if (countries(); as c) {
+      <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+            Website Visitors by Country
+          </h2>
+          <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Anonymized first-party sessions &amp; page views (OD-21).
+          </p>
+          @if (c.visitorCountries.length === 0) {
+            <p class="py-6 text-center text-sm text-slate-500">No visitor country data yet.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <tr>
+                    <th class="py-2 pr-3">Country</th>
+                    <th class="py-2 pr-3">Visitors</th>
+                    <th class="py-2 pr-3">Sessions</th>
+                    <th class="py-2">Page Views</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  @for (row of c.visitorCountries; track row.countryCode) {
+                    <tr class="text-slate-800 dark:text-slate-200">
+                      <td class="py-2 pr-3 font-semibold">{{ row.countryCode }}</td>
+                      <td class="py-2 pr-3">{{ row.uniqueVisitorsCount | number }}</td>
+                      <td class="py-2 pr-3">{{ row.sessionsCount | number }}</td>
+                      <td class="py-2">{{ row.pageViews | number }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+            Registered Users by Country
+          </h2>
+          <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Account registrations from User.countryCode (OD-11) — kept strictly separate from visitors.
+          </p>
+          @if (c.registeredUserCountries.length === 0) {
+            <p class="py-6 text-center text-sm text-slate-500">No registered user country data.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <tr>
+                    <th class="py-2 pr-3">Country</th>
+                    <th class="py-2 pr-3">Total Accounts</th>
+                    <th class="py-2">New in Window</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  @for (row of c.registeredUserCountries; track row.countryCode) {
+                    <tr class="text-slate-800 dark:text-slate-200">
+                      <td class="py-2 pr-3 font-semibold">{{ row.countryCode }}</td>
+                      <td class="py-2 pr-3">{{ row.totalUsers | number }}</td>
+                      <td class="py-2">{{ row.newRegistrations | number }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Popular & Zero-Result Searches -->
+    @if (searches(); as sr) {
+      <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-white">Top Search Keywords</h2>
+          @if (sr.topKeywords.length === 0) {
+            <p class="py-6 text-center text-sm text-slate-500">No search queries recorded yet.</p>
+          } @else {
+            <ul class="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+              @for (kw of sr.topKeywords; track kw.keyword) {
+                <li class="flex items-center justify-between py-2 text-slate-800 dark:text-slate-200">
+                  <span class="font-medium">{{ kw.keyword }}</span>
+                  <span class="text-slate-500">{{ kw.count | number }} searches</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="mb-3 text-base font-semibold text-slate-900 dark:text-white">Zero-Result Search Gaps</h2>
+          @if (sr.zeroResultKeywords.length === 0) {
+            <p class="py-6 text-center text-sm text-slate-500">No zero-result search gaps in this window.</p>
+          } @else {
+            <ul class="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+              @for (kw of sr.zeroResultKeywords; track kw.keyword) {
+                <li class="flex items-center justify-between py-2 text-slate-800 dark:text-slate-200">
+                  <span class="font-medium">{{ kw.keyword }}</span>
+                  <span class="font-semibold text-amber-600 dark:text-amber-400">{{ kw.zeroResultCount | number }} empty results</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Portal Deep-Dive Tabs -->
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div class="mb-4 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+        @for (tab of allowedPortalTabs(); track tab.id) {
+          <button
+            type="button"
+            (click)="selectPortalTab(tab.id)"
+            [ngClass]="
+              activePortalTab() === tab.id
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            "
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+
+      @if (portalTabLoading()) {
+        <div class="h-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"></div>
+      } @else {
+        @if (portalTabData(); as pData) {
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
+          <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+            <p class="font-semibold text-slate-500 dark:text-slate-400">Portal Traffic</p>
+            <p class="mt-1 text-slate-900 dark:text-white">
+              Page Views: <strong>{{ (pData['traffic']?.pageViews ?? pData['tools']?.traffic?.pageViews ?? 0) | number }}</strong>
+            </p>
+            <p class="text-slate-900 dark:text-white">
+              Apply Clicks: <strong>{{ (pData['traffic']?.applyClicksCount ?? 0) | number }}</strong>
+            </p>
+          </div>
+          <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+            <p class="font-semibold text-slate-500 dark:text-slate-400">Saves / Engagement</p>
+            <p class="mt-1 text-slate-900 dark:text-white">
+              Saves in Window: <strong>{{ (pData['savesInWindow'] ?? pData['blog']?.savesInWindow ?? 0) | number }}</strong>
+            </p>
+            @if (pData['applicationsInWindow']) {
+              <p class="text-slate-900 dark:text-white">
+                Internal Submitted: <strong>{{ pData['applicationsInWindow'].internalSubmitted | number }}</strong>
+              </p>
+            }
+          </div>
+          <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+            <p class="font-semibold text-slate-500 dark:text-slate-400">Inventory Summary</p>
+            @for (entry of objectEntries(pData['listings']?.byStatus ?? pData['projectsByStatus'] ?? pData['blog']?.byStatus); track entry[0]) {
+              <p class="text-slate-900 dark:text-white">{{ entry[0] }}: <strong>{{ entry[1] }}</strong></p>
+            }
+          </div>
+        </div>
+        } @else {
+          <p class="text-sm text-slate-500">No portal deep-dive metrics available for this selection.</p>
+        }
+      }
+    </section>
+    }
+  }
+</div>

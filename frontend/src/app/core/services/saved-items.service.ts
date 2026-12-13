@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 import { GovPostType } from './gov.service';
 import { JobEmploymentType, JobWorkMode } from './jobs.service';
 
-export type SavedItemType = 'JOB' | 'GOV_POST';
+export type SavedItemType = 'JOB' | 'GOV_POST' | 'FREELANCE_PROJECT' | 'BLOG_POST';
 
 export interface SavedListingSummary {
   _id: string;
@@ -27,7 +27,7 @@ export interface SavedListingSummary {
 export interface SavedItemRecord {
   _id: string;
   itemType: SavedItemType;
-  portalCode: 'PRIVATE' | 'GOV';
+  portalCode: 'PRIVATE' | 'GOV' | 'FREELANCE' | 'BLOG';
   savedAt: string;
   listing: SavedListingSummary;
 }
@@ -42,6 +42,8 @@ export class SavedItemsService {
 
   readonly savedJobIds = signal<Set<string>>(new Set());
   readonly savedGovPostIds = signal<Set<string>>(new Set());
+  readonly savedFreelanceProjectIds = signal<Set<string>>(new Set());
+  readonly savedBlogPostIds = signal<Set<string>>(new Set());
   readonly guestPromptMessage = signal<string | null>(null);
   private loadedForUserId: string | null = null;
 
@@ -52,6 +54,8 @@ export class SavedItemsService {
         this.loadedForUserId = null;
         this.savedJobIds.set(new Set());
         this.savedGovPostIds.set(new Set());
+        this.savedFreelanceProjectIds.set(new Set());
+        this.savedBlogPostIds.set(new Set());
       } else if (this.loadedForUserId !== user.id) {
         this.guestPromptMessage.set(null);
       }
@@ -66,13 +70,21 @@ export class SavedItemsService {
 
     this.loadedForUserId = user.id;
     this.http
-      .get<{ success: boolean; data: { jobIds: string[]; govPostIds: string[] } }>(
-        `${this.apiBaseUrl}/saved-items/ids`
-      )
+      .get<{
+        success: boolean;
+        data: {
+          jobIds: string[];
+          govPostIds: string[];
+          freelanceProjectIds?: string[];
+          blogPostIds?: string[];
+        };
+      }>(`${this.apiBaseUrl}/saved-items/ids`)
       .subscribe({
         next: (res) => {
           this.savedJobIds.set(new Set(res.data.jobIds));
           this.savedGovPostIds.set(new Set(res.data.govPostIds));
+          this.savedFreelanceProjectIds.set(new Set(res.data.freelanceProjectIds || []));
+          this.savedBlogPostIds.set(new Set(res.data.blogPostIds || []));
         },
         error: () => {
           // Allow retry on next interaction if IDs fail to load.
@@ -83,9 +95,10 @@ export class SavedItemsService {
 
   isSaved(itemType: SavedItemType, itemId: string | undefined | null): boolean {
     if (!itemId) return false;
-    return itemType === 'JOB'
-      ? this.savedJobIds().has(itemId)
-      : this.savedGovPostIds().has(itemId);
+    if (itemType === 'JOB') return this.savedJobIds().has(itemId);
+    if (itemType === 'FREELANCE_PROJECT') return this.savedFreelanceProjectIds().has(itemId);
+    if (itemType === 'BLOG_POST') return this.savedBlogPostIds().has(itemId);
+    return this.savedGovPostIds().has(itemId);
   }
 
   dismissGuestPrompt(): void {
@@ -169,7 +182,14 @@ export class SavedItemsService {
   }
 
   private updateSet(itemType: SavedItemType, itemId: string, add: boolean): void {
-    const targetSignal = itemType === 'JOB' ? this.savedJobIds : this.savedGovPostIds;
+    const targetSignal =
+      itemType === 'JOB'
+        ? this.savedJobIds
+        : itemType === 'FREELANCE_PROJECT'
+          ? this.savedFreelanceProjectIds
+          : itemType === 'BLOG_POST'
+            ? this.savedBlogPostIds
+            : this.savedGovPostIds;
     targetSignal.update((prev) => {
       const next = new Set(prev);
       if (add) {

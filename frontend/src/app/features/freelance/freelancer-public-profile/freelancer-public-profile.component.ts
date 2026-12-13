@@ -1,7 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FreelanceService, PublicFreelancerRecord } from '../../../core/services/freelance.service';
+import {
+  FreelanceService,
+  PublicFreelancerRecord,
+  PublicReviewRecord
+} from '../../../core/services/freelance.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
@@ -29,6 +33,9 @@ export class FreelancerPublicProfileComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly profile = signal<PublicFreelancerRecord | null>(null);
   readonly photoFailed = signal(false);
+  readonly reviews = signal<PublicReviewRecord[]>([]);
+  readonly ratingAverage = signal(0);
+  readonly ratingCount = signal(0);
 
   private currentUsername = '';
 
@@ -49,6 +56,9 @@ export class FreelancerPublicProfileComponent implements OnInit {
     this.freelanceService.getPublicFreelancerByUsername(this.currentUsername).subscribe({
       next: (prof) => {
         this.profile.set(prof);
+        this.ratingAverage.set(prof.ratingAverage || 0);
+        this.ratingCount.set(prof.ratingCount || 0);
+        this.loadReviews();
         this.seoService.updateMeta({
           title: `${prof.displayName} (@${prof.username}) — Freelancer Profile`,
           description: prof.headline || `${prof.displayName} freelancer profile on Global Career Platform.`,
@@ -59,6 +69,19 @@ export class FreelancerPublicProfileComponent implements OnInit {
       error: (err) => {
         this.errorMessage.set(err?.error?.error?.message || 'Freelancer profile not found.');
         this.loading.set(false);
+      }
+    });
+  }
+
+  loadReviews(): void {
+    this.freelanceService.listPublicFreelancerReviews(this.currentUsername, 1, 10).subscribe({
+      next: (res) => {
+        this.reviews.set(res.items);
+        this.ratingAverage.set(res.ratingAverage);
+        this.ratingCount.set(res.ratingCount);
+      },
+      error: () => {
+        this.reviews.set([]);
       }
     });
   }

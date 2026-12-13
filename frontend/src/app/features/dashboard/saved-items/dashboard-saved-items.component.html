@@ -53,6 +53,34 @@
     >
       Government Posts
     </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="selectedFilter() === 'FREELANCE_PROJECT'"
+      (click)="setFilter('FREELANCE_PROJECT')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        selectedFilter() === 'FREELANCE_PROJECT'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      Freelance Projects
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="selectedFilter() === 'BLOG_POST'"
+      (click)="setFilter('BLOG_POST')"
+      class="rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+      [ngClass]="
+        selectedFilter() === 'BLOG_POST'
+          ? 'bg-indigo-600 text-white'
+          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      "
+    >
+      Blog Articles
+    </button>
   </div>
 
   @if (disabledPortals().length > 0) {

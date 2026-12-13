@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { startAnalyticsRollupScheduler } from './modules/analytics/analyticsRollup.service.js';
 
 /** @type {http.Server | null} */
 let server = null;
@@ -60,6 +61,9 @@ async function bootstrap() {
       console.info(
         `[SERVER] Global Career Platform API listening on http://localhost:${env.port}/api/v1 (${env.nodeEnv})`
       );
+      if (env.nodeEnv !== 'test') {
+        startAnalyticsRollupScheduler();
+      }
     });
   } catch (err) {
     console.error(`[SERVER] Failed to start: ${err.message}`);

@@ -251,6 +251,56 @@
         </div>
       </div>
 
+      @if (data.freelance; as fl) {
+        <div class="surface-card p-5">
+          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-700">Freelancing Marketplace Live Metrics</h3>
+          <div class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Approved Freelancers</p>
+              <p class="mt-1 text-lg font-bold text-slate-900">{{ fl.profiles['APPROVED'] || 0 }}</p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Active / Open Projects</p>
+              <p class="mt-1 text-lg font-bold text-slate-900">
+                {{ (fl.projects.byStatus['OPEN'] || 0) + (fl.projects.byStatus['IN_PROGRESS'] || 0) }}
+              </p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Disputed Projects</p>
+              <p class="mt-1 text-lg font-bold text-rose-700">{{ fl.projects.disputed }}</p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Published Reviews</p>
+              <p class="mt-1 text-lg font-bold text-emerald-700">{{ fl.reviews['PUBLISHED'] || 0 }}</p>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (data.toolsAndBlog; as tb) {
+        <div class="surface-card p-5">
+          <h3 class="text-sm font-bold uppercase tracking-wide text-slate-700">Career Tools &amp; Blog Live Metrics</h3>
+          <div class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Saved Resumes</p>
+              <p class="mt-1 text-lg font-bold text-slate-900">{{ tb.totalResumes }}</p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Published Articles</p>
+              <p class="mt-1 text-lg font-bold text-emerald-700">{{ tb.blogPosts['PUBLISHED'] || 0 }}</p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Scheduled Articles</p>
+              <p class="mt-1 text-lg font-bold text-indigo-700">{{ tb.blogPosts['SCHEDULED'] || 0 }}</p>
+            </div>
+            <div class="rounded bg-slate-50 p-3">
+              <p class="text-slate-500">Draft Articles</p>
+              <p class="mt-1 text-lg font-bold text-slate-700">{{ tb.blogPosts['DRAFT'] || 0 }}</p>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- Recent Registrations & Recent Audit Activities -->
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div class="surface-card p-5">

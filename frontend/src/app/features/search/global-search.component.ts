@@ -64,7 +64,8 @@ export class GlobalSearchComponent implements OnInit {
     this.seoService.updateMeta({
       title: 'Global Search — Global Career Platform',
       description: 'Search verified Government Posts and Private Jobs across countries.',
-      canonicalPath: '/search'
+      canonicalPath: '/search',
+      noIndex: true
     });
 
     const q = this.route.snapshot.queryParamMap.get('q') ?? '';
@@ -127,7 +128,7 @@ export class GlobalSearchComponent implements OnInit {
         next: (res) => {
           this.cards.set(
             res.items.map((item) => ({
-              itemType: item.itemType,
+              itemType: item.itemType === 'FREELANCER_PROFILE' ? undefined : item.itemType,
               itemId: item.itemId,
               title: item.title,
               organization: item.organization,

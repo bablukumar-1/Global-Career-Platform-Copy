@@ -1,5 +1,6 @@
 import { Alert } from '../../models/alert.model.js';
 import { AlertSubscription } from '../../models/alertSubscription.model.js';
+import { FreelanceProject } from '../../models/freelanceProject.model.js';
 import { GovernmentPost } from '../../models/governmentPost.model.js';
 import { Job } from '../../models/job.model.js';
 import { Location } from '../../models/location.model.js';
@@ -62,8 +63,19 @@ export async function getTickerAlerts(filters = {}) {
   const { portals } = await getAllPortalConfigs();
   const govEnabled = Boolean(portals.GOV?.enabled);
   const privateEnabled = Boolean(portals.PRIVATE?.enabled);
+  const freelanceEnabled = Boolean(portals.FREELANCE?.enabled);
 
-  const [posts, jobs] = await Promise.all([
+  const freelanceQuery = {
+    isDeleted: false,
+    moderationStatus: 'APPROVED',
+    projectStatus: 'OPEN',
+    $or: [{ deadlineAt: null }, { deadlineAt: { $gt: now } }]
+  };
+  if (filters.countryCode) {
+    freelanceQuery.countryCode = filters.countryCode.toUpperCase();
+  }
+
+  const [posts, jobs, freelanceProjects] = await Promise.all([
     govEnabled
       ? GovernmentPost.find(govQuery)
           .populate('locationIds', 'name levelKey')
@@ -74,6 +86,13 @@ export async function getTickerAlerts(filters = {}) {
     privateEnabled
       ? Job.find(jobQuery)
           .populate('locationIds', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(limit)
+          .lean()
+      : Promise.resolve([]),
+    freelanceEnabled
+      ? FreelanceProject.find(freelanceQuery)
+          .populate('locationId', 'name levelKey')
           .sort({ publishedAt: -1, createdAt: -1 })
           .limit(limit)
           .lean()
@@ -132,7 +151,21 @@ export async function getTickerAlerts(filters = {}) {
     };
   });
 
-  return [...govAlerts, ...jobAlerts]
+  const freelanceAlerts = freelanceProjects.map((proj) => ({
+    id: proj._id.toString(),
+    title: proj.title,
+    postType: 'FREELANCE_PROJECT',
+    portal: 'FREELANCE',
+    portalLabel: 'Freelance',
+    portalRoute: '/freelance/projects',
+    categoryLabel: 'Freelance Projects',
+    countryCode: proj.countryCode,
+    locationLabel: proj.workMode === 'REMOTE' ? 'Remote' : proj.locationId?.name || proj.countryCode,
+    publishedAt: proj.publishedAt || proj.createdAt,
+    route: `/freelance/projects/${proj.slug}`
+  }));
+
+  return [...govAlerts, ...jobAlerts, ...freelanceAlerts]
     .sort((a, b) => {
       const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
       const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
@@ -414,10 +447,12 @@ export async function getAlertsHub(filters = {}, userId = null) {
   const { portals } = await getAllPortalConfigs();
   const govEnabled = Boolean(portals.GOV?.enabled);
   const privateEnabled = Boolean(portals.PRIVATE?.enabled);
+  const freelanceEnabled = Boolean(portals.FREELANCE?.enabled);
 
   const disabledPortals = [];
   if (!govEnabled) disabledPortals.push('GOV');
   if (!privateEnabled) disabledPortals.push('PRIVATE');
+  if (!freelanceEnabled) disabledPortals.push('FREELANCE');
 
   if (filters.portal === 'GOV' && !govEnabled) {
     throw new AppError(
@@ -429,6 +464,13 @@ export async function getAlertsHub(filters = {}, userId = null) {
   if (filters.portal === 'PRIVATE' && !privateEnabled) {
     throw new AppError(
       portals.PRIVATE?.maintenanceMessage || 'Global Private Jobs is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+  if (filters.portal === 'FREELANCE' && !freelanceEnabled) {
+    throw new AppError(
+      portals.FREELANCE?.maintenanceMessage || 'Freelancing Marketplace is currently unavailable.',
       503,
       'PORTAL_DISABLED'
     );
@@ -458,13 +500,18 @@ export async function getAlertsHub(filters = {}, userId = null) {
   const includeGov =
     govEnabled &&
     (!filters.portal || filters.portal === 'GOV') &&
-    filters.postType !== 'PRIVATE_JOB';
+    filters.postType !== 'PRIVATE_JOB' &&
+    filters.postType !== 'FREELANCE_PROJECT';
   const includePrivate =
     privateEnabled &&
     (!filters.portal || filters.portal === 'PRIVATE') &&
     (!filters.postType || filters.postType === 'PRIVATE_JOB');
+  const includeFreelance =
+    freelanceEnabled &&
+    (!filters.portal || filters.portal === 'FREELANCE') &&
+    (!filters.postType || filters.postType === 'FREELANCE_PROJECT');
 
-  if (!includeGov && !includePrivate) {
+  if (!includeGov && !includePrivate && !includeFreelance) {
     return {
       items: [],
       meta: { page, limit, total: 0, totalPages: 1 },
@@ -476,6 +523,7 @@ export async function getAlertsHub(filters = {}, userId = null) {
   const enabledPortalCodes = [];
   if (includeGov) enabledPortalCodes.push('GOV');
   if (includePrivate) enabledPortalCodes.push('PRIVATE');
+  if (includeFreelance) enabledPortalCodes.push('FREELANCE');
 
   // 1. Curated / Pinned alerts (active, non-deleted, non-expired, within enabled portals)
   const curatedQuery = {
@@ -549,20 +597,32 @@ export async function getAlertsHub(filters = {}, userId = null) {
     jobQuery.countryCode = { $in: prefCountries };
   }
 
-  if (filters.postType && filters.postType !== 'PRIVATE_JOB') {
+  if (filters.postType && filters.postType !== 'PRIVATE_JOB' && filters.postType !== 'FREELANCE_PROJECT') {
     govQuery.postType = filters.postType;
   } else if (prefPostTypes.length > 0) {
     govQuery.postType = { $in: prefPostTypes };
   }
 
+  const freelanceQuery = {
+    isDeleted: false,
+    moderationStatus: 'APPROVED',
+    projectStatus: 'OPEN',
+    $and: [{ $or: [{ deadlineAt: null }, { deadlineAt: { $gt: now } }] }]
+  };
+  if (filters.countryCode) {
+    freelanceQuery.countryCode = filters.countryCode;
+  } else if (prefCountries.length > 0) {
+    freelanceQuery.countryCode = { $in: prefCountries };
+  }
   if (prefKeywordRegex) {
     govQuery.$and.push({ $or: [{ title: prefKeywordRegex }, { departmentName: prefKeywordRegex }] });
     jobQuery.$and.push({ $or: [{ title: prefKeywordRegex }, { companyName: prefKeywordRegex }] });
+    freelanceQuery.$and.push({ $or: [{ title: prefKeywordRegex }, { description: prefKeywordRegex }] });
   }
 
   const fetchLimit = page * limit + curatedItems.length;
 
-  const [govPosts, govTotal, jobs, jobTotal] = await Promise.all([
+  const [govPosts, govTotal, jobs, jobTotal, freelanceProjects, freelanceTotal] = await Promise.all([
     includeGov
       ? GovernmentPost.find(govQuery)
           .populate('locationIds', 'name levelKey')
@@ -578,7 +638,15 @@ export async function getAlertsHub(filters = {}, userId = null) {
           .limit(fetchLimit)
           .lean()
       : Promise.resolve([]),
-    includePrivate ? Job.countDocuments(jobQuery) : Promise.resolve(0)
+    includePrivate ? Job.countDocuments(jobQuery) : Promise.resolve(0),
+    includeFreelance
+      ? FreelanceProject.find(freelanceQuery)
+          .populate('locationId', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includeFreelance ? FreelanceProject.countDocuments(freelanceQuery) : Promise.resolve(0)
   ]);
 
   const liveItems = [];
@@ -594,6 +662,24 @@ export async function getAlertsHub(filters = {}, userId = null) {
       liveItems.push(mapJobToAlert(job));
     }
   }
+  for (const proj of freelanceProjects) {
+    const key = `FREELANCE_PROJECT:${proj._id.toString()}`;
+    if (!seenTargets.has(key)) {
+      liveItems.push({
+        id: proj._id.toString(),
+        title: proj.title,
+        postType: 'FREELANCE_PROJECT',
+        portal: 'FREELANCE',
+        portalLabel: 'Freelance',
+        countryCode: proj.countryCode,
+        locationLabel: proj.workMode === 'REMOTE' ? 'Remote' : proj.locationId?.name || proj.countryCode,
+        publishedAt: proj.publishedAt || proj.createdAt,
+        isPinned: false,
+        route: `/freelance/projects/${proj.slug}`,
+        source: 'LIVE'
+      });
+    }
+  }
 
   liveItems.sort((a, b) => {
     const tA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
@@ -603,7 +689,7 @@ export async function getAlertsHub(filters = {}, userId = null) {
 
   const combined = [...curatedItems, ...liveItems];
   const skip = (page - 1) * limit;
-  const total = govTotal + jobTotal;
+  const total = govTotal + jobTotal + freelanceTotal;
 
   return {
     items: combined.slice(skip, skip + limit),

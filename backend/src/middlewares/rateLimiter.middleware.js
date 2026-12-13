@@ -64,3 +64,19 @@ export function createContentMutationRateLimiter(options = {}) {
     handler: rateLimitHandler
   });
 }
+
+/**
+ * Rate limiter for first-party analytics ingestion (`POST /api/v1/analytics/events`).
+ *
+ * @param {{ windowMs?: number, max?: number }} [options]
+ * @returns {import('express').RequestHandler}
+ */
+export function createAnalyticsIngestRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs ?? 60 * 1000,
+    max: options.max ?? 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: rateLimitHandler
+  });
+}

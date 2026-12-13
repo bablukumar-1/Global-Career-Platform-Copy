@@ -91,6 +91,12 @@ export class DashboardSavedItemsComponent implements OnInit {
     if (record.itemType === 'JOB') {
       return `/jobs/detail/${record.listing.slug}`;
     }
+    if (record.itemType === 'FREELANCE_PROJECT') {
+      return `/freelance/projects/${record.listing.slug}`;
+    }
+    if (record.itemType === 'BLOG_POST') {
+      return `/blog/${record.listing.slug}`;
+    }
     const section = GOV_SECTIONS.find((s) => s.postType === record.listing.postType) ?? GOV_SECTIONS[0];
     return `/gov/${record.listing.countryCode.toLowerCase()}/${section.segment}/${record.listing.slug}`;
   }

@@ -34,6 +34,9 @@
         @if (siteContext.isPortalEnabled('PRIVATE')) {
           <option value="PRIVATE">Private Jobs</option>
         }
+        @if (siteContext.isPortalEnabled('FREELANCE')) {
+          <option value="FREELANCE">Freelancing Marketplace</option>
+        }
       </select>
     </div>
 

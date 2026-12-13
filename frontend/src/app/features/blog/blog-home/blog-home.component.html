@@ -1,0 +1,76 @@
+<section class="page-hero">
+  <div class="container-page">
+    <span class="badge-primary">Editorial &amp; Exam Guides</span>
+    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Career Blog</h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Actionable career advice, interview Q&amp;As, exam strategies, and freelancing insights.
+    </p>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  <form (ngSubmit)="loadPosts(1)" class="surface-card flex flex-wrap items-center gap-3 p-4">
+    <input
+      type="search"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)"
+      name="q"
+      class="form-input flex-1"
+      placeholder="Search articles, guides, or tags..."
+    />
+    <button type="submit" class="btn-primary text-xs">Search</button>
+  </form>
+
+  @if (categories().length > 0) {
+    <div class="flex flex-wrap gap-2">
+      <a
+        routerLink="/blog"
+        [class]="!activeCategorySlug() ? 'btn-primary text-xs' : 'btn-secondary text-xs'"
+      >
+        All Topics
+      </a>
+      @for (cat of categories(); track cat._id) {
+        <a
+          [routerLink]="['/blog/category', cat.slug]"
+          [class]="activeCategorySlug() === cat.slug ? 'btn-primary text-xs' : 'btn-secondary text-xs'"
+        >
+          {{ cat.name }}
+        </a>
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-state message="Loading articles..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadPosts(meta().page)" />
+  } @else if (posts().length === 0) {
+    <app-empty-state title="No articles published yet" description="Check back soon for new career guides." />
+  } @else {
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      @for (post of posts(); track post.id) {
+        <article class="surface-card flex flex-col justify-between gap-4 p-5">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              @if (post.category) {
+                <span class="badge-primary">{{ post.category.name }}</span>
+              }
+              @if (post.countryCode) {
+                <span class="badge-neutral">{{ post.countryCode }}</span>
+              }
+            </div>
+            <h2 class="mt-3 text-lg font-bold text-slate-900">
+              <a [routerLink]="['/blog', post.slug]" class="hover:text-indigo-700">{{ post.title }}</a>
+            </h2>
+            <p class="mt-2 line-clamp-3 text-xs text-slate-600">{{ post.excerpt }}</p>
+          </div>
+          <div class="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            <span>{{ post.authorName }}</span>
+            <span>{{ post.publishedAt | date: 'mediumDate' }}</span>
+          </div>
+        </article>
+      }
+    </div>
+    <app-pagination [currentPage]="meta().page" [totalPages]="meta().totalPages" (pageChange)="loadPosts($event)" />
+  }
+</section>

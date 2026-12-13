@@ -3,6 +3,9 @@
  * Respects portal availability, verification, publication, expiry, and soft-delete rules.
  */
 
+import { BlogPost } from '../../models/blogPost.model.js';
+import { FreelanceProject } from '../../models/freelanceProject.model.js';
+import { FreelancerProfile } from '../../models/freelancerProfile.model.js';
 import { GovernmentPost } from '../../models/governmentPost.model.js';
 import { Job } from '../../models/job.model.js';
 import { Location } from '../../models/location.model.js';
@@ -84,10 +87,14 @@ export async function searchPlatformListings(filters = {}) {
   const { portals } = await getAllPortalConfigs();
   const govEnabled = Boolean(portals.GOV?.enabled);
   const privateEnabled = Boolean(portals.PRIVATE?.enabled);
+  const freelanceEnabled = Boolean(portals.FREELANCE?.enabled);
+  const blogEnabled = Boolean(portals.BLOG?.enabled);
 
   const disabledPortals = [];
   if (!govEnabled) disabledPortals.push('GOV');
   if (!privateEnabled) disabledPortals.push('PRIVATE');
+  if (!freelanceEnabled) disabledPortals.push('FREELANCE');
+  if (!blogEnabled) disabledPortals.push('BLOG');
 
   if (filters.portal === 'GOV' && !govEnabled) {
     throw new AppError(
@@ -100,6 +107,22 @@ export async function searchPlatformListings(filters = {}) {
   if (filters.portal === 'PRIVATE' && !privateEnabled) {
     throw new AppError(
       portals.PRIVATE?.maintenanceMessage || 'Global Private Jobs is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
+  if (filters.portal === 'FREELANCE' && !freelanceEnabled) {
+    throw new AppError(
+      portals.FREELANCE?.maintenanceMessage || 'Freelancing Marketplace is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
+  if (filters.portal === 'BLOG' && !blogEnabled) {
+    throw new AppError(
+      portals.BLOG?.maintenanceMessage || 'Career Blog is currently unavailable.',
       503,
       'PORTAL_DISABLED'
     );
@@ -119,10 +142,24 @@ export async function searchPlatformListings(filters = {}) {
     (!filters.portal || filters.portal === 'PRIVATE') &&
     !hasGovOnlyFilter;
 
+  const includeFreelance =
+    freelanceEnabled &&
+    (!filters.portal || filters.portal === 'FREELANCE') &&
+    !hasGovOnlyFilter &&
+    !filters.employmentType;
+
+  const includeBlog =
+    blogEnabled &&
+    (!filters.portal || filters.portal === 'BLOG') &&
+    !hasGovOnlyFilter &&
+    !filters.employmentType &&
+    !filters.workMode &&
+    !filters.locationId;
+
   const page = Math.max(1, Number(filters.page) || 1);
   const limit = Math.min(30, Math.max(1, Number(filters.limit) || 12));
 
-  if (!includeGov && !includePrivate) {
+  if (!includeGov && !includePrivate && !includeFreelance && !includeBlog) {
     return {
       items: [],
       meta: { page, limit, total: 0, totalPages: 1 },
@@ -182,9 +219,78 @@ export async function searchPlatformListings(filters = {}) {
     });
   }
 
+  // Build FREELANCE queries (OD-15, OD-18, OD-39)
+  const freelanceProjQuery = {
+    isDeleted: false,
+    moderationStatus: 'APPROVED',
+    projectStatus: 'OPEN',
+    $and: [{ $or: [{ deadlineAt: null }, { deadlineAt: { $gt: now } }] }]
+  };
+  if (filters.countryCode) freelanceProjQuery.countryCode = filters.countryCode;
+  if (filters.categoryId) freelanceProjQuery.categoryId = filters.categoryId;
+  if (filters.workMode) freelanceProjQuery.workMode = filters.workMode;
+  if (locationSubtreeIds) {
+    if (locationSubtreeIds.length === 0) {
+      freelanceProjQuery._id = { $in: [] };
+    } else {
+      freelanceProjQuery.locationId = { $in: locationSubtreeIds };
+    }
+  }
+  if (keywordRegex) {
+    freelanceProjQuery.$and.push({
+      $or: [{ title: keywordRegex }, { description: keywordRegex }, { requirements: keywordRegex }]
+    });
+  }
+
+  const includeFreelancerProfiles = includeFreelance && !filters.workMode;
+  const freelancerQuery = {
+    isDeleted: false,
+    moderationStatus: 'APPROVED',
+    isPublic: true,
+    isComplete: true
+  };
+  if (filters.countryCode) freelancerQuery.countryCode = filters.countryCode;
+  if (filters.categoryId) freelancerQuery.categoryIds = filters.categoryId;
+  if (locationSubtreeIds) {
+    if (locationSubtreeIds.length === 0) {
+      freelancerQuery._id = { $in: [] };
+    } else {
+      freelancerQuery.locationId = { $in: locationSubtreeIds };
+    }
+  }
+  if (keywordRegex) {
+    freelancerQuery.$or = [
+      { displayName: keywordRegex },
+      { headline: keywordRegex },
+      { bio: keywordRegex },
+      { username: keywordRegex }
+    ];
+  }
+
+  const blogQuery = {
+    isDeleted: false,
+    status: 'PUBLISHED'
+  };
+  if (filters.countryCode) blogQuery.countryCode = filters.countryCode;
+  if (filters.categoryId) blogQuery.categoryId = filters.categoryId;
+  if (keywordRegex) {
+    blogQuery.$or = [{ title: keywordRegex }, { excerpt: keywordRegex }, { tags: keywordRegex }];
+  }
+
   const fetchLimit = page * limit;
 
-  const [govPosts, govTotal, privateJobs, privateTotal] = await Promise.all([
+  const [
+    govPosts,
+    govTotal,
+    privateJobs,
+    privateTotal,
+    freelanceProjects,
+    freelanceProjTotal,
+    freelancerProfiles,
+    freelancerTotal,
+    blogPosts,
+    blogTotal
+  ] = await Promise.all([
     includeGov
       ? GovernmentPost.find(govQuery)
           .select(
@@ -206,7 +312,37 @@ export async function searchPlatformListings(filters = {}) {
           .limit(fetchLimit)
           .lean()
       : Promise.resolve([]),
-    includePrivate ? Job.countDocuments(jobQuery) : Promise.resolve(0)
+    includePrivate ? Job.countDocuments(jobQuery) : Promise.resolve(0),
+    includeFreelance
+      ? FreelanceProject.find(freelanceProjQuery)
+          .select(
+            'title slug pricingType budgetMin budgetMax currency workMode countryCode locationId experienceLevel publishedAt createdAt deadlineAt'
+          )
+          .populate('locationId', 'name levelKey')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includeFreelance ? FreelanceProject.countDocuments(freelanceProjQuery) : Promise.resolve(0),
+    includeFreelancerProfiles
+      ? FreelancerProfile.find(freelancerQuery)
+          .select(
+            'username displayName headline countryCode locationId pricingModel hourlyRate fixedStartingPrice currency experienceYears ratingAverage ratingCount createdAt'
+          )
+          .populate('locationId', 'name levelKey')
+          .sort({ ratingAverage: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includeFreelancerProfiles ? FreelancerProfile.countDocuments(freelancerQuery) : Promise.resolve(0),
+    includeBlog
+      ? BlogPost.find(blogQuery)
+          .select('title slug excerpt countryCode relatedPortal tags publishedAt')
+          .sort({ publishedAt: -1, createdAt: -1 })
+          .limit(fetchLimit)
+          .lean()
+      : Promise.resolve([]),
+    includeBlog ? BlogPost.countDocuments(blogQuery) : Promise.resolve(0)
   ]);
 
   const mappedGov = govPosts.map((post) => {
@@ -271,14 +407,71 @@ export async function searchPlatformListings(filters = {}) {
     };
   });
 
-  const combined = [...mappedGov, ...mappedJobs].sort((a, b) => {
+  const mappedFreelanceProjects = freelanceProjects.map((proj) => ({
+    itemType: 'FREELANCE_PROJECT',
+    itemId: proj._id.toString(),
+    portalCode: 'FREELANCE',
+    portalLabel: 'Freelance Project',
+    title: proj.title,
+    organization: `${proj.pricingType} • ${proj.currency} ${proj.budgetMin}–${proj.budgetMax}`,
+    countryCode: proj.countryCode,
+    locationLabel:
+      proj.workMode === 'REMOTE'
+        ? `Remote (${proj.countryCode})`
+        : proj.locationId?.name || proj.countryCode,
+    dateLabel: proj.deadlineAt ? `Deadline: ${new Date(proj.deadlineAt).toLocaleDateString()}` : null,
+    verified: true,
+    verifiedAt: proj.publishedAt || null,
+    tags: [proj.pricingType, proj.workMode, proj.experienceLevel],
+    publishedAt: proj.publishedAt || proj.createdAt,
+    route: `/freelance/projects/${proj.slug}`
+  }));
+
+  const mappedFreelancers = freelancerProfiles.map((fl) => ({
+    itemType: 'FREELANCER_PROFILE',
+    itemId: fl._id.toString(),
+    portalCode: 'FREELANCE',
+    portalLabel: 'Freelancer',
+    title: `${fl.displayName} — ${fl.headline}`,
+    organization: `@${fl.username}`,
+    countryCode: fl.countryCode,
+    locationLabel: fl.locationId?.name || fl.countryCode,
+    dateLabel: `${fl.experienceYears} yrs exp`,
+    verified: true,
+    verifiedAt: null,
+    tags: [
+      fl.pricingModel,
+      fl.ratingCount > 0 ? `${fl.ratingAverage}/5 (${fl.ratingCount})` : 'New Talent'
+    ],
+    publishedAt: fl.createdAt,
+    route: `/freelance/freelancers/${fl.username}`
+  }));
+
+  const mappedBlogPosts = blogPosts.map((post) => ({
+    itemType: 'BLOG_POST',
+    itemId: post._id.toString(),
+    portalCode: 'BLOG',
+    portalLabel: 'Career Blog',
+    title: post.title,
+    organization: post.excerpt.slice(0, 90),
+    countryCode: post.countryCode || 'GLOBAL',
+    locationLabel: post.relatedPortal || 'GENERAL',
+    dateLabel: post.publishedAt ? `Published ${new Date(post.publishedAt).toLocaleDateString()}` : null,
+    verified: true,
+    verifiedAt: post.publishedAt || null,
+    tags: (post.tags || []).slice(0, 3),
+    publishedAt: post.publishedAt,
+    route: `/blog/${post.slug}`
+  }));
+
+  const combined = [...mappedGov, ...mappedJobs, ...mappedFreelanceProjects, ...mappedFreelancers, ...mappedBlogPosts].sort((a, b) => {
     const tA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
     const tB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
     return tB - tA;
   });
 
   const skip = (page - 1) * limit;
-  const total = govTotal + privateTotal;
+  const total = govTotal + privateTotal + freelanceProjTotal + freelancerTotal + blogTotal;
 
   return {
     items: combined.slice(skip, skip + limit),

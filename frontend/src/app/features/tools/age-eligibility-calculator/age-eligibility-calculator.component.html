@@ -1,0 +1,73 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Government Exam Utility</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        Exam Age &amp; Eligibility Calculator
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Check your exact age on an official notification cutoff date with optional category age relaxation.
+      </p>
+    </div>
+    <a routerLink="/tools" class="btn-secondary text-xs">&larr; All Tools</a>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  <div class="surface-card grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-5">
+    <div>
+      <label for="age-dob" class="block text-xs font-semibold text-slate-700">Date of Birth</label>
+      <input id="age-dob" type="date" [ngModel]="dateOfBirth()" (ngModelChange)="dateOfBirth.set($event)" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="age-cutoff" class="block text-xs font-semibold text-slate-700">Cutoff Date</label>
+      <input id="age-cutoff" type="date" [ngModel]="cutoffDate()" (ngModelChange)="cutoffDate.set($event)" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="age-min" class="block text-xs font-semibold text-slate-700">Min Age (Years)</label>
+      <input id="age-min" type="number" min="14" max="70" [ngModel]="minAge()" (ngModelChange)="minAge.set(+$event)" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="age-max" class="block text-xs font-semibold text-slate-700">Max Age (Years)</label>
+      <input id="age-max" type="number" min="18" max="80" [ngModel]="maxAge()" (ngModelChange)="maxAge.set(+$event)" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="age-relax" class="block text-xs font-semibold text-slate-700">Relaxation (Years)</label>
+      <select id="age-relax" [ngModel]="relaxationYears()" (ngModelChange)="relaxationYears.set(+$event)" class="form-input mt-1">
+        <option [value]="0">None (General / 0 yrs)</option>
+        <option [value]="3">+3 Years</option>
+        <option [value]="5">+5 Years</option>
+        <option [value]="10">+10 Years</option>
+      </select>
+    </div>
+  </div>
+
+  @if (result(); as res) {
+    @if (res.invalid) {
+      <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        Date of birth must be earlier than the cutoff date.
+      </div>
+    } @else {
+      <div class="surface-card flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <p class="text-xs font-semibold uppercase text-slate-500">Exact Age on Cutoff Date</p>
+          <p class="mt-1 text-2xl font-extrabold text-slate-900">
+            {{ res.years }} years, {{ res.months }} months, {{ res.days }} days
+          </p>
+          <p class="mt-1 text-xs text-slate-600">
+            Allowed range with relaxation: {{ minAge() }} – {{ res.effectiveMaxAge }} years
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span
+            class="rounded-full px-3 py-1 text-xs font-bold"
+            [ngClass]="res.eligible ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+          >
+            {{ res.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE' }}
+          </span>
+          <a routerLink="/gov" class="btn-secondary text-xs">Browse Gov Exams &rarr;</a>
+        </div>
+      </div>
+    }
+  }
+</section>

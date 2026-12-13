@@ -13,7 +13,7 @@ const objectIdSchema = z
 
 export const globalSearchQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
-  portal: z.enum(['GOV', 'PRIVATE']).optional(),
+  portal: z.enum(['GOV', 'PRIVATE', 'FREELANCE', 'BLOG']).optional(),
   countryCode: z
     .string()
     .trim()

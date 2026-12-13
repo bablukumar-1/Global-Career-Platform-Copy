@@ -1,0 +1,87 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Freelancer Workspace (OD-41)</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Freelancer Dashboard</h1>
+      <p class="mt-1 text-sm text-slate-600">Track profile readiness, proposals, active workspaces, and reviews.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a routerLink="/freelancer/profile" class="btn-secondary text-xs">Edit Profile</a>
+      <a routerLink="/freelancer/proposals" class="btn-secondary text-xs">My Proposals</a>
+      <a routerLink="/freelance/projects" class="btn-primary text-xs">Browse Projects</a>
+    </div>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (loading()) {
+    <app-loading-state message="Loading freelancer overview..." />
+  } @else if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" (retry)="loadOverview()" />
+  } @else {
+    @if (overview(); as data) {
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div class="surface-card p-4">
+          <p class="text-xs font-semibold text-slate-500">Submitted Proposals</p>
+          <p class="mt-1 text-2xl font-extrabold text-slate-900">{{ data.proposals.SUBMITTED }}</p>
+        </div>
+        <div class="surface-card p-4">
+          <p class="text-xs font-semibold text-slate-500">Shortlisted</p>
+          <p class="mt-1 text-2xl font-extrabold text-indigo-700">{{ data.proposals.SHORTLISTED }}</p>
+        </div>
+        <div class="surface-card p-4">
+          <p class="text-xs font-semibold text-slate-500">Completed Projects</p>
+          <p class="mt-1 text-2xl font-extrabold text-emerald-700">{{ data.profile?.completedProjectsCount ?? 0 }}</p>
+        </div>
+        <div class="surface-card p-4">
+          <p class="text-xs font-semibold text-slate-500">Verified Rating</p>
+          <p class="mt-1 text-2xl font-extrabold text-amber-600">
+            {{ data.profile?.ratingCount ? (data.profile!.ratingAverage + ' / 5') : '—' }}
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="surface-card space-y-3 p-5">
+          <h2 class="text-base font-bold text-slate-900">Active Workspaces ({{ data.activeWorkspaces.length }})</h2>
+          @if (data.activeWorkspaces.length === 0) {
+            <app-empty-state title="No active projects" description="Accepted proposals appear here." />
+          } @else {
+            <div class="space-y-2">
+              @for (ws of data.activeWorkspaces; track ws.id) {
+                <div class="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
+                  <div>
+                    <p class="font-bold text-slate-900">{{ ws.title }}</p>
+                    <p class="text-slate-500">Stage: {{ ws.lifecycleStage }}</p>
+                  </div>
+                  <a [routerLink]="['/freelance/workspace', ws.id]" class="btn-primary px-3 py-1 text-xs">Open</a>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="surface-card space-y-3 p-5">
+          <h2 class="text-base font-bold text-slate-900">Pending Reviews ({{ data.pendingReviews.length }})</h2>
+          @if (data.pendingReviews.length === 0) {
+            <p class="text-xs text-slate-500">No pending reviews on completed projects.</p>
+          } @else {
+            <div class="space-y-2">
+              @for (pr of data.pendingReviews; track pr.id) {
+                <div class="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
+                  <div>
+                    <p class="font-bold text-slate-900">{{ pr.title }}</p>
+                    @if (pr.completedAt) {
+                      <p class="text-slate-500">Completed {{ pr.completedAt | date: 'mediumDate' }}</p>
+                    }
+                  </div>
+                  <a [routerLink]="['/freelance/workspace', pr.id]" class="btn-secondary px-3 py-1 text-xs">Leave Review</a>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

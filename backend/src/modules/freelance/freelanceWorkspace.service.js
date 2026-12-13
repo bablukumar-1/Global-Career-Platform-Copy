@@ -5,7 +5,10 @@
 
 import mongoose from 'mongoose';
 import { AuditLog } from '../../models/auditLog.model.js';
+import { ClientProfile } from '../../models/clientProfile.model.js';
 import { FreelanceProject } from '../../models/freelanceProject.model.js';
+import { FreelanceProposal } from '../../models/freelanceProposal.model.js';
+import { FreelanceReview } from '../../models/freelanceReview.model.js';
 import { FreelancerProfile } from '../../models/freelancerProfile.model.js';
 import { AppError } from '../../utils/appError.js';
 import { stripHtmlToText } from '../../utils/htmlSanitizer.js';
@@ -336,6 +339,11 @@ export async function confirmProjectCompletion(projectId, actor, input = {}, con
 
       await FreelancerProfile.updateOne(
         { userId: existing.acceptedFreelancerId._id, isDeleted: false },
+        { $inc: { completedProjectsCount: 1 } },
+        { session }
+      );
+      await ClientProfile.updateOne(
+        { userId: existing.clientId._id, isDeleted: false },
         { $inc: { completedProjectsCount: 1 } },
         { session }
       );
@@ -762,6 +770,11 @@ export async function resolveProjectDispute(projectId, actor, input, context = {
           { $inc: { completedProjectsCount: 1 } },
           { session }
         );
+        await ClientProfile.updateOne(
+          { userId: existing.clientId._id, isDeleted: false },
+          { $inc: { completedProjectsCount: 1 } },
+          { session }
+        );
       }
 
       await AuditLog.create(
@@ -837,4 +850,156 @@ export async function resolveProjectDispute(projectId, actor, input, context = {
   ]);
 
   return FreelanceProject.findById(existing._id).lean();
+}
+
+/**
+ * Phase 4.7 (OD-41): Freelancer Dashboard Overview Metrics & Active Workspaces.
+ */
+export async function getFreelancerDashboardOverview(actor) {
+  const flId = new mongoose.Types.ObjectId(actor.id);
+  const [profile, proposalAgg, activeProjects, completedProjects] = await Promise.all([
+    FreelancerProfile.findOne({ userId: flId, isDeleted: false })
+      .select('username displayName moderationStatus isComplete isPublic completedProjectsCount ratingAverage ratingCount')
+      .lean(),
+    FreelanceProposal.aggregate([
+      { $match: { freelancerId: flId, isDeleted: false } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ]),
+    FreelanceProject.find({
+      acceptedFreelancerId: flId,
+      projectStatus: 'IN_PROGRESS',
+      isDeleted: false
+    })
+      .select('title slug projectStatus lifecycleStage deadlineAt currency budgetMin budgetMax updatedAt')
+      .sort({ updatedAt: -1 })
+      .limit(10)
+      .lean(),
+    FreelanceProject.find({
+      acceptedFreelancerId: flId,
+      projectStatus: 'COMPLETED',
+      isDeleted: false
+    })
+      .select('_id title slug completedAt')
+      .sort({ completedAt: -1 })
+      .limit(20)
+      .lean()
+  ]);
+
+  const proposalsByStatus = { SUBMITTED: 0, SHORTLISTED: 0, ACCEPTED: 0, REJECTED: 0, WITHDRAWN: 0 };
+  for (const row of proposalAgg) {
+    if (row._id && Object.prototype.hasOwnProperty.call(proposalsByStatus, row._id)) {
+      proposalsByStatus[row._id] = row.count;
+    }
+  }
+
+  const completedIds = completedProjects.map((p) => p._id);
+  const submittedReviewProjectIds =
+    completedIds.length > 0
+      ? await FreelanceReview.distinct('projectId', {
+          projectId: { $in: completedIds },
+          reviewerId: flId,
+          isDeleted: false
+        })
+      : [];
+  const reviewedSet = new Set(submittedReviewProjectIds.map((id) => id.toString()));
+
+  return {
+    profile: profile || null,
+    proposals: proposalsByStatus,
+    activeWorkspaces: activeProjects.map((p) => ({
+      id: p._id.toString(),
+      title: p.title,
+      slug: p.slug,
+      lifecycleStage: p.lifecycleStage || 'ACTIVE',
+      deadlineAt: p.deadlineAt ?? null,
+      isOverdue: Boolean(p.deadlineAt && new Date(p.deadlineAt).getTime() < Date.now())
+    })),
+    pendingReviews: completedProjects
+      .filter((p) => !reviewedSet.has(p._id.toString()))
+      .map((p) => ({ id: p._id.toString(), title: p.title, completedAt: p.completedAt }))
+  };
+}
+
+/**
+ * Phase 4.7 (OD-41): Client Dashboard Overview Metrics & Active Workspaces.
+ */
+export async function getClientDashboardOverview(actor) {
+  const clientId = new mongoose.Types.ObjectId(actor.id);
+  const [profile, projectAgg, activeProjects, completedProjects] = await Promise.all([
+    ClientProfile.findOne({ userId: clientId, isDeleted: false })
+      .select('displayName clientType companyName countryCode completedProjectsCount ratingAverage ratingCount')
+      .lean(),
+    FreelanceProject.aggregate([
+      { $match: { clientId, isDeleted: false } },
+      {
+        $facet: {
+          byStatus: [{ $group: { _id: '$projectStatus', count: { $sum: 1 } } }],
+          pendingModeration: [{ $match: { moderationStatus: 'PENDING_REVIEW' } }, { $count: 'count' }],
+          disputed: [{ $match: { lifecycleStage: 'DISPUTED' } }, { $count: 'count' }],
+          pendingCompletionConfirm: [
+            { $match: { projectStatus: 'IN_PROGRESS', lifecycleStage: 'COMPLETION_REQUESTED' } },
+            { $count: 'count' }
+          ]
+        }
+      }
+    ]),
+    FreelanceProject.find({
+      clientId,
+      projectStatus: 'IN_PROGRESS',
+      isDeleted: false
+    })
+      .select('title slug projectStatus lifecycleStage deadlineAt updatedAt')
+      .sort({ updatedAt: -1 })
+      .limit(10)
+      .lean(),
+    FreelanceProject.find({
+      clientId,
+      projectStatus: 'COMPLETED',
+      isDeleted: false
+    })
+      .select('_id title slug completedAt')
+      .sort({ completedAt: -1 })
+      .limit(20)
+      .lean()
+  ]);
+
+  const agg = projectAgg[0] || {};
+  const projectsByStatus = { OPEN: 0, IN_PROGRESS: 0, COMPLETED: 0, CLOSED: 0, CANCELLED: 0 };
+  for (const row of agg.byStatus || []) {
+    if (row._id && Object.prototype.hasOwnProperty.call(projectsByStatus, row._id)) {
+      projectsByStatus[row._id] = row.count;
+    }
+  }
+
+  const completedIds = completedProjects.map((p) => p._id);
+  const submittedReviewProjectIds =
+    completedIds.length > 0
+      ? await FreelanceReview.distinct('projectId', {
+          projectId: { $in: completedIds },
+          reviewerId: clientId,
+          isDeleted: false
+        })
+      : [];
+  const reviewedSet = new Set(submittedReviewProjectIds.map((id) => id.toString()));
+
+  return {
+    profile: profile || null,
+    projects: {
+      byStatus: projectsByStatus,
+      pendingModeration: agg.pendingModeration?.[0]?.count ?? 0,
+      disputed: agg.disputed?.[0]?.count ?? 0,
+      pendingCompletionConfirm: agg.pendingCompletionConfirm?.[0]?.count ?? 0
+    },
+    activeWorkspaces: activeProjects.map((p) => ({
+      id: p._id.toString(),
+      title: p.title,
+      slug: p.slug,
+      lifecycleStage: p.lifecycleStage || 'ACTIVE',
+      deadlineAt: p.deadlineAt ?? null,
+      isOverdue: Boolean(p.deadlineAt && new Date(p.deadlineAt).getTime() < Date.now())
+    })),
+    pendingReviews: completedProjects
+      .filter((p) => !reviewedSet.has(p._id.toString()))
+      .map((p) => ({ id: p._id.toString(), title: p.title, completedAt: p.completedAt }))
+  };
 }

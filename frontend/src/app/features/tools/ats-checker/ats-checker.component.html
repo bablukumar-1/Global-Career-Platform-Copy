@@ -1,0 +1,94 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Deterministic ATS Readiness (OD-46)</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">ATS Keyword Checker</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        100% client-side keyword and readiness check. Paste your resume text and target job description below.
+      </p>
+    </div>
+    <a routerLink="/tools" class="btn-secondary text-xs">&larr; All Tools</a>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (authService.isAuthenticated() && savedResumes().length > 0) {
+    <div class="surface-card flex flex-wrap items-center gap-3 p-4 text-xs">
+      <label for="ats-saved" class="font-semibold text-slate-700">Load Saved Resume:</label>
+      <select
+        id="ats-saved"
+        (change)="loadSavedResume($any($event.target).value)"
+        class="form-input max-w-xs"
+      >
+        <option value="">Select a saved resume...</option>
+        @for (r of savedResumes(); track r._id) {
+          <option [value]="r._id">{{ r.title }}</option>
+        }
+      </select>
+    </div>
+  }
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="surface-card space-y-2 p-5">
+      <label for="ats-resume" class="block text-xs font-bold uppercase text-slate-600">Resume / CV Text</label>
+      <textarea
+        id="ats-resume"
+        rows="10"
+        [ngModel]="resumeText()"
+        (ngModelChange)="resumeText.set($event)"
+        class="form-input"
+        placeholder="Paste your resume summary, experience, and skills..."
+      ></textarea>
+    </div>
+    <div class="surface-card space-y-2 p-5">
+      <label for="ats-jd" class="block text-xs font-bold uppercase text-slate-600">Target Job / Project Description</label>
+      <textarea
+        id="ats-jd"
+        rows="10"
+        [ngModel]="jobDescription()"
+        (ngModelChange)="jobDescription.set($event)"
+        class="form-input"
+        placeholder="Paste the job requirements or freelance project scope..."
+      ></textarea>
+    </div>
+  </div>
+
+  @if (analysis(); as res) {
+    <div class="surface-card space-y-5 p-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase text-slate-500">Keyword Match Score</p>
+          <p class="text-3xl font-extrabold text-indigo-700">{{ res.score }}%</p>
+          <p class="text-xs text-slate-600">Matched {{ res.matched.length }} of {{ res.totalKeywords }} extracted keywords.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <span class="badge-neutral">Words: {{ res.wordCount }}</span>
+          <span [class]="res.hasEmail ? 'badge-primary' : 'badge-neutral'">
+            {{ res.hasEmail ? 'Contact Email Detected' : 'Add Contact Email' }}
+          </span>
+          <span [class]="res.hasMetrics ? 'badge-primary' : 'badge-neutral'">
+            {{ res.hasMetrics ? 'Quantified Impact Detected' : 'Add Measurable Metrics (% / yrs)' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <h2 class="text-xs font-bold uppercase text-emerald-700">Matched Keywords ({{ res.matched.length }})</h2>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            @for (kw of res.matched; track kw) {
+              <span class="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">{{ kw }}</span>
+            }
+          </div>
+        </div>
+        <div>
+          <h2 class="text-xs font-bold uppercase text-amber-700">Missing Keywords ({{ res.missing.length }})</h2>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            @for (kw of res.missing; track kw) {
+              <span class="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ kw }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</section>

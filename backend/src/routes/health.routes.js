@@ -30,4 +30,31 @@ router.get('/health', (_req, res) => {
   });
 });
 
+router.get('/health/live', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      service: 'gljobfinder-api',
+      status: 'live',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString()
+    }
+  });
+});
+
+router.get('/health/ready', (_req, res) => {
+  const dbHealth = getDatabaseHealth();
+  const isReady = dbHealth.connected;
+
+  res.status(isReady ? 200 : 503).json({
+    success: isReady,
+    data: {
+      service: 'gljobfinder-api',
+      status: isReady ? 'ready' : 'not_ready',
+      database: dbHealth,
+      timestamp: new Date().toISOString()
+    }
+  });
+});
+
 export default router;

@@ -1,0 +1,231 @@
+<section class="page-hero print-hide">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Structured Resume Builder (OD-42)</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Resume / CV Builder</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Save up to 5 structured resumes, export JSON backups, and print clean PDFs at ₹0 cost.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a routerLink="/tools" class="btn-secondary text-xs">&larr; All Tools</a>
+      <button type="button" (click)="exportJson()" class="btn-secondary text-xs">Export JSON</button>
+      <button type="button" (click)="printPdf()" class="btn-primary text-xs">Print / Save PDF</button>
+    </div>
+  </div>
+</section>
+
+<section class="container-page space-y-6 py-8">
+  @if (!authService.isAuthenticated()) {
+    <div class="print-hide rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-xs text-indigo-900">
+      You can preview, export JSON, or print a resume as a guest. <a routerLink="/login" class="font-bold underline">Sign In</a> to save up to 5 resumes to your account.
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div role="status" class="print-hide rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="print-hide rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-state message="Loading your saved resumes..." />
+  } @else {
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Editor -->
+      <div class="print-hide space-y-4 lg:col-span-6">
+        @if (authService.isAuthenticated()) {
+          <div class="surface-card space-y-3 p-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">Saved Resumes ({{ resumes().length }} / 5)</h2>
+              <button type="button" (click)="newResume()" class="btn-secondary px-2.5 py-1 text-xs">+ New</button>
+            </div>
+            @if (resumes().length > 0) {
+              <div class="flex flex-wrap gap-2">
+                @for (r of resumes(); track r._id) {
+                  <button
+                    type="button"
+                    (click)="selectResume(r)"
+                    [class]="draft()._id === r._id ? 'btn-primary px-3 py-1 text-xs' : 'btn-secondary px-3 py-1 text-xs'"
+                  >
+                    {{ r.title }}{{ r.isDefault ? ' ★' : '' }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="surface-card space-y-4 p-5">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="res-title" class="block text-xs font-semibold text-slate-700">Resume Title *</label>
+              <input id="res-title" type="text" [(ngModel)]="draft().title" class="form-input mt-1" />
+            </div>
+            <div>
+              <label for="res-tpl" class="block text-xs font-semibold text-slate-700">Template</label>
+              <select
+                id="res-tpl"
+                [ngModel]="draft().templateKey"
+                (ngModelChange)="setTemplate($event)"
+                class="form-input mt-1"
+              >
+                <option value="CLASSIC">Classic ATS</option>
+                <option value="MODERN">Modern</option>
+                <option value="MINIMAL">Minimal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="res-name" class="block text-xs font-semibold text-slate-700">Full Name *</label>
+              <input id="res-name" type="text" [(ngModel)]="draft().personalInfo.fullName" class="form-input mt-1" />
+            </div>
+            <div>
+              <label for="res-head" class="block text-xs font-semibold text-slate-700">Headline</label>
+              <input id="res-head" type="text" [(ngModel)]="draft().personalInfo.headline" class="form-input mt-1" />
+            </div>
+            <div>
+              <label for="res-email" class="block text-xs font-semibold text-slate-700">Email</label>
+              <input id="res-email" type="email" [(ngModel)]="draft().personalInfo.email" class="form-input mt-1" />
+            </div>
+            <div>
+              <label for="res-loc" class="block text-xs font-semibold text-slate-700">Location</label>
+              <input id="res-loc" type="text" [(ngModel)]="draft().personalInfo.locationLabel" class="form-input mt-1" />
+            </div>
+          </div>
+
+          <div>
+            <label for="res-sum" class="block text-xs font-semibold text-slate-700">Professional Summary</label>
+            <textarea id="res-sum" rows="3" [(ngModel)]="draft().summary" class="form-input mt-1"></textarea>
+          </div>
+
+          <div>
+            <label for="res-skills" class="block text-xs font-semibold text-slate-700">Skills (comma-separated)</label>
+            <input
+              id="res-skills"
+              type="text"
+              [ngModel]="skillsText()"
+              (ngModelChange)="onSkillsInput($event)"
+              class="form-input mt-1"
+              placeholder="Angular, TypeScript, Node.js, MongoDB"
+            />
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-slate-600">Experience</span>
+              <button type="button" (click)="addExperience()" class="btn-secondary px-2 py-1 text-xs">+ Add Role</button>
+            </div>
+            @for (exp of draft().experience; track $index) {
+              <div class="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" [(ngModel)]="exp.role" placeholder="Role" class="form-input" />
+                  <input type="text" [(ngModel)]="exp.company" placeholder="Company" class="form-input" />
+                </div>
+                <textarea rows="2" [(ngModel)]="exp.highlights" placeholder="Key achievements..." class="form-input"></textarea>
+                <button type="button" (click)="removeExperience($index)" class="text-rose-700 hover:underline">Remove</button>
+              </div>
+            }
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-slate-600">Education</span>
+              <button type="button" (click)="addEducation()" class="btn-secondary px-2 py-1 text-xs">+ Add Degree</button>
+            </div>
+            @for (edu of draft().education; track $index) {
+              <div class="space-y-2 rounded-lg border border-slate-200 p-3 text-xs">
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" [(ngModel)]="edu.degree" placeholder="Degree" class="form-input" />
+                  <input type="text" [(ngModel)]="edu.institution" placeholder="Institution" class="form-input" />
+                </div>
+                <button type="button" (click)="removeEducation($index)" class="text-rose-700 hover:underline">Remove</button>
+              </div>
+            }
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="button" [disabled]="busy()" (click)="saveResume()" class="btn-primary text-xs">
+              {{ draft()._id ? 'Save Changes' : 'Save Resume' }}
+            </button>
+            @if (draft()._id && !draft().isDefault) {
+              <button type="button" [disabled]="busy()" (click)="markDefault(draft()._id!)" class="btn-secondary text-xs">
+                Set Default
+              </button>
+            }
+            @if (draft()._id) {
+              <button type="button" [disabled]="busy()" (click)="deleteResume(draft()._id!)" class="btn-secondary text-xs text-rose-700">
+                Delete
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Print-Ready Live Preview -->
+      <div class="lg:col-span-6">
+        <article class="resume-sheet surface-card space-y-4 p-8">
+          <header class="border-b border-slate-300 pb-3">
+            <h2 class="text-2xl font-extrabold text-slate-900">
+              {{ draft().personalInfo.fullName || 'Your Name' }}
+            </h2>
+            @if (draft().personalInfo.headline) {
+              <p class="text-sm font-semibold text-indigo-700">{{ draft().personalInfo.headline }}</p>
+            }
+            <p class="mt-1 text-xs text-slate-600">
+              {{ draft().personalInfo.email }}
+              @if (draft().personalInfo.locationLabel) { &bull; {{ draft().personalInfo.locationLabel }} }
+            </p>
+          </header>
+
+          @if (draft().summary) {
+            <section>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Summary</h3>
+              <p class="mt-1 text-xs leading-relaxed text-slate-800">{{ draft().summary }}</p>
+            </section>
+          }
+
+          @if (draft().skills.length > 0) {
+            <section>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Skills</h3>
+              <p class="mt-1 text-xs text-slate-800">{{ draft().skills.join(' • ') }}</p>
+            </section>
+          }
+
+          @if (draft().experience.length > 0) {
+            <section class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Experience</h3>
+              @for (exp of draft().experience; track $index) {
+                <div class="text-xs">
+                  <p class="font-bold text-slate-900">{{ exp.role }} — {{ exp.company }}</p>
+                  <p class="text-[11px] text-slate-500">{{ exp.startDate }} – {{ exp.endDate }}</p>
+                  @if (exp.highlights) {
+                    <p class="mt-0.5 text-slate-700">{{ exp.highlights }}</p>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          @if (draft().education.length > 0) {
+            <section class="space-y-1.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Education</h3>
+              @for (edu of draft().education; track $index) {
+                <p class="text-xs text-slate-800">
+                  <strong>{{ edu.degree }}</strong> — {{ edu.institution }} ({{ edu.startYear }}–{{ edu.endYear }})
+                </p>
+              }
+            </section>
+          }
+        </article>
+      </div>
+    </div>
+  }
+</section>

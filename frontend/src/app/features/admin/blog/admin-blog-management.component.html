@@ -1,0 +1,146 @@
+<div class="space-y-6">
+  <div class="surface-card flex flex-wrap items-center justify-between gap-4 p-6">
+    <div>
+      <span class="badge-primary">Editorial Governance (OD-43, OD-44)</span>
+      <h2 class="mt-2 text-lg font-bold text-slate-900">Career Blog CMS</h2>
+      <p class="mt-1 text-xs text-slate-600">
+        Create drafts (`blog:write`), publish or schedule articles (`blog:publish`), and manage categories.
+      </p>
+    </div>
+    @if (canWrite()) {
+      <button type="button" (click)="openCreate()" class="btn-primary text-xs">+ New Article Draft</button>
+    }
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <form (ngSubmit)="loadPosts(1)" class="surface-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:items-end">
+    <div>
+      <label for="ab-q" class="block text-xs font-semibold text-slate-700">Search</label>
+      <input id="ab-q" type="search" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" name="q" class="form-input mt-1" />
+    </div>
+    <div>
+      <label for="ab-st" class="block text-xs font-semibold text-slate-700">Status</label>
+      <select id="ab-st" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); loadPosts(1)" name="st" class="form-input mt-1">
+        <option value="">All Statuses</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="SCHEDULED">SCHEDULED</option>
+        <option value="PUBLISHED">PUBLISHED</option>
+        <option value="ARCHIVED">ARCHIVED</option>
+      </select>
+    </div>
+    <button type="submit" class="btn-primary text-xs">Filter</button>
+  </form>
+
+  @if (loading()) {
+    <app-loading-state message="Loading blog articles..." />
+  } @else if (posts().length === 0) {
+    <app-empty-state title="No blog posts" description="Create your first career guide draft." />
+  } @else {
+    <div class="table-shell">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Title &amp; Slug</th>
+            <th>Status</th>
+            <th>Views</th>
+            <th>Updated</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (post of posts(); track post._id) {
+            <tr>
+              <td>
+                <p class="font-bold text-slate-900">{{ post.title }}</p>
+                <p class="text-xs text-slate-500">/blog/{{ post.slug }}</p>
+              </td>
+              <td>
+                <span class="badge-neutral">{{ post.status }}</span>
+                @if (post.status === 'SCHEDULED' && post.scheduledFor) {
+                  <p class="mt-0.5 text-[11px] text-slate-500">{{ post.scheduledFor | date: 'short' }}</p>
+                }
+              </td>
+              <td class="text-xs">{{ post.viewCount }}</td>
+              <td class="text-xs text-slate-500">{{ post.updatedAt | date: 'mediumDate' }}</td>
+              <td class="text-right">
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  @if (canWrite()) {
+                    <button type="button" (click)="openEdit(post)" class="btn-secondary px-2 py-1 text-xs">Edit</button>
+                  }
+                  @if (canPublish() && post.status !== 'PUBLISHED') {
+                    <button type="button" [disabled]="busy()" (click)="changeStatus(post, 'PUBLISH')" class="btn-primary px-2 py-1 text-xs">
+                      Publish
+                    </button>
+                  }
+                  @if (canPublish() && post.status === 'DRAFT') {
+                    <button type="button" [disabled]="busy()" (click)="scheduleTarget.set(post)" class="btn-secondary px-2 py-1 text-xs">
+                      Schedule
+                    </button>
+                  }
+                  @if (canPublish() && post.status === 'PUBLISHED') {
+                    <button type="button" [disabled]="busy()" (click)="changeStatus(post, 'ARCHIVE')" class="btn-secondary px-2 py-1 text-xs">
+                      Archive
+                    </button>
+                  }
+                  @if (canDelete()) {
+                    <button type="button" [disabled]="busy()" (click)="deletePost(post)" class="btn-secondary px-2 py-1 text-xs text-rose-700">
+                      Delete
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [currentPage]="meta().page" [totalPages]="meta().totalPages" (pageChange)="loadPosts($event)" />
+  }
+
+  @if (showEditor()) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Blog Post Editor">
+      <div class="modal-panel max-w-2xl space-y-3">
+        <h3 class="text-base font-bold text-slate-900">{{ editingId() ? 'Edit Article' : 'New Article Draft' }}</h3>
+        <input type="text" [ngModel]="formTitle()" (ngModelChange)="formTitle.set($event)" class="form-input" placeholder="Article Title *" />
+        <textarea rows="2" [ngModel]="formExcerpt()" (ngModelChange)="formExcerpt.set($event)" class="form-input" placeholder="Short Excerpt (min 20 chars) *"></textarea>
+        <textarea rows="6" [ngModel]="formContentHtml()" (ngModelChange)="formContentHtml.set($event)" class="form-input" placeholder="Article HTML content *"></textarea>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <select [ngModel]="formCategoryId()" (ngModelChange)="formCategoryId.set($event)" class="form-input">
+            @for (c of categories(); track c._id) {
+              <option [value]="c._id">{{ c.name }}</option>
+            }
+          </select>
+          <input type="text" maxLength="2" [ngModel]="formCountryCode()" (ngModelChange)="formCountryCode.set($event)" class="form-input uppercase" placeholder="Country (optional)" />
+          <input type="url" [ngModel]="formCoverUrl()" (ngModelChange)="formCoverUrl.set($event)" class="form-input" placeholder="https:// cover URL" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="showEditor.set(false)" class="btn-secondary text-xs">Cancel</button>
+          <button type="button" [disabled]="busy()" (click)="saveDraft()" class="btn-primary text-xs">Save Draft</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (scheduleTarget(); as sched) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Schedule Article">
+      <div class="modal-panel max-w-md space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Schedule: {{ sched.title }}</h3>
+        <input type="datetime-local" [ngModel]="scheduleAt()" (ngModelChange)="scheduleAt.set($event)" class="form-input" />
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="scheduleTarget.set(null)" class="btn-secondary text-xs">Cancel</button>
+          <button type="button" [disabled]="busy()" (click)="confirmSchedule()" class="btn-primary text-xs">Confirm Schedule</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

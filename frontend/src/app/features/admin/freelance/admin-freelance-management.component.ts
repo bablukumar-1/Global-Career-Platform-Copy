@@ -4,11 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
+  AdminReviewRecord,
   FreelanceProjectRecord,
   FreelancerModerationStatus,
   FreelancerProfileRecord,
   FreelanceService,
-  ProjectModerationStatus
+  ProjectModerationStatus,
+  ReviewBlindStatus
 } from '../../../core/services/freelance.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -36,7 +38,7 @@ export class AdminFreelanceManagementComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
 
-  readonly activeTab = signal<'profiles' | 'projects'>('profiles');
+  readonly activeTab = signal<'profiles' | 'projects' | 'reviews'>('profiles');
 
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -68,16 +70,28 @@ export class AdminFreelanceManagementComponent implements OnInit {
   readonly disputeOutcome = signal<'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>('IN_PROGRESS');
   readonly disputeResolutionNote = signal('');
 
+  // Phase 4.5: Reviews Moderation
+  readonly reviewsLoading = signal(false);
+  readonly reviews = signal<AdminReviewRecord[]>([]);
+  readonly reviewsMeta = signal<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  readonly reviewStatusFilter = signal<ReviewBlindStatus | ''>('');
+  readonly reviewFlaggedOnly = signal(false);
+  readonly reviewCountryFilter = signal('');
+  readonly moderateReviewTarget = signal<{ review: AdminReviewRecord; action: 'HIDE' | 'RESTORE' } | null>(null);
+  readonly moderateReviewReason = signal('');
+
   ngOnInit(): void {
     this.loadProfiles(1);
   }
 
-  switchTab(tab: 'profiles' | 'projects'): void {
+  switchTab(tab: 'profiles' | 'projects' | 'reviews'): void {
     this.activeTab.set(tab);
     this.errorMessage.set(null);
     this.successMessage.set(null);
     if (tab === 'projects' && this.projects().length === 0) {
       this.loadProjects(1);
+    } else if (tab === 'reviews' && this.reviews().length === 0) {
+      this.loadReviews(1);
     }
   }
 
@@ -338,5 +352,73 @@ export class AdminFreelanceManagementComponent implements OnInit {
           this.errorMessage.set(err?.error?.error?.message || 'Unable to resolve dispute.');
         }
       });
+  }
+
+  loadReviews(page = 1): void {
+    this.reviewsLoading.set(true);
+    this.errorMessage.set(null);
+    this.freelanceService
+      .listAdminReviews({
+        blindStatus: this.reviewStatusFilter(),
+        flaggedOnly: this.reviewFlaggedOnly(),
+        countryCode: this.reviewCountryFilter().trim().toUpperCase() || undefined,
+        page,
+        limit: 20
+      })
+      .subscribe({
+        next: (res) => {
+          this.reviews.set(res.items);
+          this.reviewsMeta.set(res.meta);
+          this.reviewsLoading.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.error?.message || 'Failed to load freelance reviews.');
+          this.reviewsLoading.set(false);
+        }
+      });
+  }
+
+  openModerateReviewModal(review: AdminReviewRecord, action: 'HIDE' | 'RESTORE'): void {
+    this.moderateReviewTarget.set({ review, action });
+    this.moderateReviewReason.set('');
+  }
+
+  confirmModerateReview(): void {
+    const target = this.moderateReviewTarget();
+    const reason = this.moderateReviewReason().trim();
+    if (!target || reason.length < 10) {
+      this.errorMessage.set('Moderation reason must be at least 10 characters.');
+      return;
+    }
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.freelanceService.moderateReview(target.review.id, target.action, reason).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.moderateReviewTarget.set(null);
+        this.successMessage.set(`Review ${target.action === 'HIDE' ? 'hidden' : 'restored'} successfully.`);
+        this.loadReviews(this.reviewsMeta().page);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to moderate review.');
+      }
+    });
+  }
+
+  onDeleteReview(review: AdminReviewRecord): void {
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.freelanceService.deleteAdminReview(review.id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.successMessage.set('Review soft-deleted and profile rating recalculated.');
+        this.loadReviews(this.reviewsMeta().page);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to delete review.');
+      }
+    });
   }
 }

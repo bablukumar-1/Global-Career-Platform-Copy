@@ -189,7 +189,10 @@ export function toPublicProjectDto(doc) {
       companyName: clientProfile?.clientType === 'COMPANY' ? clientProfile.companyName || null : null,
       countryCode: clientProfile?.countryCode || doc.countryCode,
       bio: clientProfile?.bio || '',
-      websiteUrl: clientProfile?.websiteUrl || null
+      websiteUrl: clientProfile?.websiteUrl || null,
+      completedProjectsCount: clientProfile?.completedProjectsCount ?? 0,
+      ratingAverage: clientProfile?.ratingAverage ?? 0,
+      ratingCount: clientProfile?.ratingCount ?? 0
     }
   };
 }
@@ -432,7 +435,7 @@ export async function getClientProjectById(projectId, actor) {
     .populate('categoryId', 'name slug')
     .populate('skillIds', 'name slug')
     .populate('locationId', 'name slug levelKey countryCode')
-    .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl')
+    .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl completedProjectsCount ratingAverage ratingCount')
     .lean();
 
   if (!project) {
@@ -739,7 +742,7 @@ export async function listPublicProjects(filters = {}) {
       .populate('categoryId', 'name slug')
       .populate('skillIds', 'name slug')
       .populate('locationId', 'name slug levelKey countryCode')
-      .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl')
+      .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl completedProjectsCount ratingAverage ratingCount')
       .populate('clientId', 'fullName')
       .sort(sortStage)
       .skip(skip)
@@ -770,7 +773,7 @@ export async function getPublicProjectBySlug(slug) {
     .populate('categoryId', 'name slug')
     .populate('skillIds', 'name slug')
     .populate('locationId', 'name slug levelKey countryCode')
-    .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl')
+    .populate('clientProfileId', 'displayName clientType companyName countryCode bio websiteUrl completedProjectsCount ratingAverage ratingCount')
     .populate('clientId', 'fullName status isDeleted')
     .lean();
 

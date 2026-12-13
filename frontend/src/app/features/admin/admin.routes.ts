@@ -17,6 +17,12 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Admin Overview — Global Career Platform'
       },
       {
+        path: 'analytics',
+        loadComponent: () =>
+          import('./analytics/admin-analytics.component').then((m) => m.AdminAnalyticsComponent),
+        title: 'Analytics & Platform Insights — Global Career Platform'
+      },
+      {
         path: 'gov/verification-queue',
         loadComponent: loadAdminGov,
         data: { heading: 'Source Verification Queue', queueMode: true },
@@ -85,6 +91,14 @@ export const ADMIN_ROUTES: Routes = [
             (m) => m.AdminFreelanceManagementComponent
           ),
         title: 'Freelancer Moderation — Admin'
+      },
+      {
+        path: 'blog',
+        loadComponent: () =>
+          import('./blog/admin-blog-management.component').then(
+            (m) => m.AdminBlogManagementComponent
+          ),
+        title: 'Career Blog CMS — Admin'
       },
       {
         path: 'alerts',

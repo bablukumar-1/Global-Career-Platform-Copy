@@ -19,7 +19,7 @@ export const tickerQuerySchema = z.object({
 export const alertsHubQuerySchema = z.object({
   portal: z.enum(ALERT_PORTAL_CODES).optional(),
   countryCode: countryCodeSchema.optional(),
-  postType: z.enum(/** @type {[string, ...string[]]} */ ([...GOV_POST_TYPES, 'PRIVATE_JOB'])).optional(),
+  postType: z.enum(/** @type {[string, ...string[]]} */ ([...GOV_POST_TYPES, 'PRIVATE_JOB', 'FREELANCE_PROJECT'])).optional(),
   usePreferences: z.coerce.boolean().default(false),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(30).default(15)

@@ -105,6 +105,9 @@ describe('Phase 4.3 Freelance Proposals, Bidding & Acceptance', () => {
     fixture.detectChanges();
 
     httpMock
+      .expectOne((r) => r.url.endsWith('/saved-items/ids'))
+      .flush({ success: true, data: { jobIds: [], govPostIds: [], freelanceProjectIds: [] } });
+    httpMock
       .expectOne((r) => r.url.includes(`/freelance/projects/${sampleProject.slug}`))
       .flush({ success: true, data: { project: sampleProject } });
     httpMock

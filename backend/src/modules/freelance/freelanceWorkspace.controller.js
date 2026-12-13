@@ -6,6 +6,8 @@ import {
   confirmProjectCancellation,
   confirmProjectCompletion,
   extendProjectDeadline,
+  getClientDashboardOverview,
+  getFreelancerDashboardOverview,
   getProjectWorkspace,
   openProjectDispute,
   postProjectProgress,
@@ -225,6 +227,30 @@ export async function resolveProjectDisputeHandler(req, res, next) {
       buildContext(req)
     );
     return res.status(200).json({ success: true, data: { project } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * GET /api/v1/freelance/freelancer/overview
+ */
+export async function getFreelancerOverviewHandler(req, res, next) {
+  try {
+    const data = await getFreelancerDashboardOverview(req.user);
+    return res.status(200).json({ success: true, data });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * GET /api/v1/freelance/client/overview
+ */
+export async function getClientOverviewHandler(req, res, next) {
+  try {
+    const data = await getClientDashboardOverview(req.user);
+    return res.status(200).json({ success: true, data });
   } catch (err) {
     return next(err);
   }

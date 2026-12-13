@@ -83,6 +83,21 @@ export interface OwnerOverviewData {
     activePublished: number;
     pendingVerification: number;
   }>;
+  freelance?: {
+    profiles: Record<string, number>;
+    projects: {
+      total: number;
+      disputed: number;
+      byModeration: Record<string, number>;
+      byStatus: Record<string, number>;
+    };
+    proposals: Record<string, number>;
+    reviews: Record<string, number>;
+  };
+  toolsAndBlog?: {
+    totalResumes: number;
+    blogPosts: Record<string, number>;
+  };
   recentRegistrations: Array<{
     id: string;
     fullName: string;

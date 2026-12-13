@@ -212,7 +212,52 @@ export interface PublicProjectRecord {
     countryCode: string;
     bio: string;
     websiteUrl?: string | null;
+    completedProjectsCount?: number;
+    ratingAverage?: number;
+    ratingCount?: number;
   };
+}
+
+export interface FreelancerOverviewData {
+  profile: {
+    username: string;
+    displayName: string;
+    moderationStatus: FreelancerModerationStatus;
+    isComplete: boolean;
+    isPublic: boolean;
+    completedProjectsCount: number;
+    ratingAverage: number;
+    ratingCount: number;
+  } | null;
+  proposals: Record<'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN', number>;
+  activeWorkspaces: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    lifecycleStage: string;
+    deadlineAt: string | null;
+    isOverdue: boolean;
+  }>;
+  pendingReviews: Array<{ id: string; title: string; completedAt: string | null }>;
+}
+
+export interface ClientOverviewData {
+  profile: ClientProfileRecord | null;
+  projects: {
+    byStatus: Record<ProjectLifecycleStatus, number>;
+    pendingModeration: number;
+    disputed: number;
+    pendingCompletionConfirm: number;
+  };
+  activeWorkspaces: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    lifecycleStage: string;
+    deadlineAt: string | null;
+    isOverdue: boolean;
+  }>;
+  pendingReviews: Array<{ id: string; title: string; completedAt: string | null }>;
 }
 
 export interface FreelanceProjectRecord {
@@ -385,6 +430,76 @@ export interface UpsertFreelancerProfilePayload {
   isPublic?: boolean;
   submitForReview?: boolean;
   version?: number;
+}
+
+export type ReviewBlindStatus = 'BLIND_PENDING' | 'PUBLISHED' | 'HIDDEN';
+export type ReviewDisplayMode = 'PUBLIC' | 'ANONYMOUS';
+
+export interface PublicReviewRecord {
+  id: string;
+  projectId: string;
+  reviewerRole: 'CLIENT' | 'FREELANCER';
+  revieweeRole: 'CLIENT' | 'FREELANCER';
+  reviewerName: string;
+  isAnonymous: boolean;
+  isVerified: boolean;
+  rating: number;
+  subRatings?: { communication?: number | null; quality?: number | null; timeliness?: number | null };
+  comment: string;
+  replyText?: string | null;
+  repliedAt?: string | null;
+  blindStatus: ReviewBlindStatus;
+  publishedAt?: string | null;
+  flaggedAt?: string | null;
+  createdAt: string;
+}
+
+export interface WorkspaceReviewsState {
+  projectId: string;
+  projectStatus: ProjectLifecycleStatus;
+  completedAt: string | null;
+  revealAt: string | null;
+  canSubmit: boolean;
+  canEdit: boolean;
+  myReview: {
+    id: string;
+    rating: number;
+    subRatings: { communication?: number | null; quality?: number | null; timeliness?: number | null };
+    comment: string;
+    displayMode: ReviewDisplayMode;
+    blindStatus: ReviewBlindStatus;
+    revealAt: string;
+    publishedAt: string | null;
+    replyText: string | null;
+    repliedAt: string | null;
+    editCount: number;
+    __v: number;
+  } | null;
+  counterpartyReview:
+    | (PublicReviewRecord & { hiddenByModeration?: boolean; submitted?: boolean; revealAt?: string })
+    | { submitted: boolean; blindStatus: 'BLIND_PENDING'; revealAt: string }
+    | { id: string; blindStatus: 'HIDDEN'; hiddenByModeration: boolean }
+    | null;
+}
+
+export interface AdminReviewRecord {
+  id: string;
+  projectTitle: string;
+  projectSlug: string | null;
+  reviewerName: string;
+  revieweeName: string;
+  reviewerRole: 'CLIENT' | 'FREELANCER';
+  revieweeRole: 'CLIENT' | 'FREELANCER';
+  countryCode: string;
+  rating: number;
+  comment: string;
+  displayMode: ReviewDisplayMode;
+  blindStatus: ReviewBlindStatus;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  moderationReason: string | null;
+  publishedAt: string | null;
+  createdAt: string;
 }
 
 @Injectable({
@@ -992,5 +1107,145 @@ export class FreelanceService {
         payload
       )
       .pipe(map((res) => res.data.project));
+  }
+
+  // Phase 4.5: Double-Blind Ratings & Reviews
+  getWorkspaceReviews(projectId: string): Observable<WorkspaceReviewsState> {
+    return this.http
+      .get<{ success: boolean; data: WorkspaceReviewsState }>(
+        `${this.baseUrl}/workspace/${projectId}/reviews`
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  submitProjectReview(
+    projectId: string,
+    payload: {
+      rating: number;
+      subRatings?: { communication?: number; quality?: number; timeliness?: number };
+      comment: string;
+      displayMode?: ReviewDisplayMode;
+    }
+  ): Observable<WorkspaceReviewsState> {
+    return this.http
+      .post<{ success: boolean; data: WorkspaceReviewsState }>(
+        `${this.baseUrl}/workspace/${projectId}/reviews`,
+        payload
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  editPendingReview(
+    projectId: string,
+    reviewId: string,
+    payload: {
+      rating?: number;
+      subRatings?: { communication?: number; quality?: number; timeliness?: number };
+      comment?: string;
+      displayMode?: ReviewDisplayMode;
+      version?: number;
+    }
+  ): Observable<WorkspaceReviewsState> {
+    return this.http
+      .patch<{ success: boolean; data: WorkspaceReviewsState }>(
+        `${this.baseUrl}/workspace/${projectId}/reviews/${reviewId}`,
+        payload
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  replyToPublishedReview(reviewId: string, replyText: string): Observable<unknown> {
+    return this.http
+      .post<{ success: boolean; data: unknown }>(`${this.baseUrl}/reviews/${reviewId}/reply`, {
+        replyText
+      })
+      .pipe(map((res) => res.data));
+  }
+
+  flagPublishedReview(reviewId: string, reason: string): Observable<{ flagged: boolean }> {
+    return this.http
+      .post<{ success: boolean; data: { flagged: boolean } }>(
+        `${this.baseUrl}/reviews/${reviewId}/flag`,
+        { reason }
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  listPublicFreelancerReviews(
+    username: string,
+    page = 1,
+    limit = 10
+  ): Observable<{ ratingAverage: number; ratingCount: number; items: PublicReviewRecord[]; meta: PaginationMeta }> {
+    const params = new HttpParams().set('page', page).set('limit', limit);
+    return this.http
+      .get<{
+        success: boolean;
+        data: { ratingAverage: number; ratingCount: number; items: PublicReviewRecord[] };
+        meta: PaginationMeta;
+      }>(`${this.baseUrl}/freelancers/${encodeURIComponent(username)}/reviews`, { params })
+      .pipe(
+        map((res) => ({
+          ratingAverage: res.data.ratingAverage,
+          ratingCount: res.data.ratingCount,
+          items: res.data.items,
+          meta: res.meta
+        }))
+      );
+  }
+
+  listAdminReviews(filters: {
+    blindStatus?: ReviewBlindStatus | '';
+    flaggedOnly?: boolean;
+    countryCode?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: AdminReviewRecord[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 1)
+      .set('limit', filters.limit ?? 20);
+    if (filters.blindStatus) params = params.set('blindStatus', filters.blindStatus);
+    if (filters.flaggedOnly) params = params.set('flaggedOnly', 'true');
+    if (filters.countryCode) params = params.set('countryCode', filters.countryCode);
+
+    return this.http
+      .get<{ success: boolean; data: { items: AdminReviewRecord[] }; meta: PaginationMeta }>(
+        `${this.baseUrl}/admin/reviews`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  moderateReview(
+    reviewId: string,
+    action: 'HIDE' | 'RESTORE',
+    reason: string
+  ): Observable<{ id: string; blindStatus: ReviewBlindStatus }> {
+    return this.http
+      .patch<{ success: boolean; data: { id: string; blindStatus: ReviewBlindStatus } }>(
+        `${this.baseUrl}/admin/reviews/${reviewId}/moderate`,
+        { action, reason }
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  deleteAdminReview(reviewId: string): Observable<{ deleted: boolean }> {
+    return this.http
+      .delete<{ success: boolean; data: { deleted: boolean } }>(
+        `${this.baseUrl}/admin/reviews/${reviewId}`
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  // Phase 4.7: Role Overview Dashboards (OD-41)
+  getFreelancerOverview(): Observable<FreelancerOverviewData> {
+    return this.http
+      .get<{ success: boolean; data: FreelancerOverviewData }>(`${this.baseUrl}/freelancer/overview`)
+      .pipe(map((res) => res.data));
+  }
+
+  getClientOverview(): Observable<ClientOverviewData> {
+    return this.http
+      .get<{ success: boolean; data: ClientOverviewData }>(`${this.baseUrl}/client/overview`)
+      .pipe(map((res) => res.data));
   }
 }

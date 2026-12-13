@@ -3,6 +3,8 @@
  * Enforces user ownership, database-level duplicate safety, and portal availability rules.
  */
 
+import { BlogPost } from '../../models/blogPost.model.js';
+import { FreelanceProject } from '../../models/freelanceProject.model.js';
 import { GovernmentPost } from '../../models/governmentPost.model.js';
 import { Job } from '../../models/job.model.js';
 import { SavedItem } from '../../models/savedItem.model.js';
@@ -19,6 +21,12 @@ import { getPortalAvailability } from '../portals/portals.service.js';
 function resolveItemMetadata(itemType) {
   if (itemType === 'JOB') {
     return { portalCode: 'PRIVATE', itemModel: 'Job' };
+  }
+  if (itemType === 'FREELANCE_PROJECT') {
+    return { portalCode: 'FREELANCE', itemModel: 'FreelanceProject' };
+  }
+  if (itemType === 'BLOG_POST') {
+    return { portalCode: 'BLOG', itemModel: 'BlogPost' };
   }
   return { portalCode: 'GOV', itemModel: 'GovernmentPost' };
 }
@@ -63,6 +71,32 @@ async function assertPublishedListingExists(itemType, itemId) {
       throw new AppError('Published private job not found', 404, 'LISTING_NOT_FOUND');
     }
     return job;
+  }
+
+  if (itemType === 'FREELANCE_PROJECT') {
+    const project = await FreelanceProject.findOne({
+      _id: itemId,
+      moderationStatus: 'APPROVED',
+      isDeleted: false
+    }).lean();
+
+    if (!project) {
+      throw new AppError('Published freelance project not found', 404, 'LISTING_NOT_FOUND');
+    }
+    return project;
+  }
+
+  if (itemType === 'BLOG_POST') {
+    const post = await BlogPost.findOne({
+      _id: itemId,
+      status: 'PUBLISHED',
+      isDeleted: false
+    }).lean();
+
+    if (!post) {
+      throw new AppError('Published blog article not found', 404, 'LISTING_NOT_FOUND');
+    }
+    return post;
   }
 
   const govPost = await GovernmentPost.findOne({
@@ -162,14 +196,18 @@ export async function saveItemForUser(actor, input, context = {}) {
  * @throws {AppError} 503 PORTAL_DISABLED if filtering specifically for a disabled portal.
  */
 export async function listSavedItemsForUser(userId, filters = {}) {
-  const [privatePortal, govPortal] = await Promise.all([
+  const [privatePortal, govPortal, freelancePortal, blogPortal] = await Promise.all([
     getPortalAvailability('PRIVATE'),
-    getPortalAvailability('GOV')
+    getPortalAvailability('GOV'),
+    getPortalAvailability('FREELANCE'),
+    getPortalAvailability('BLOG')
   ]);
 
   const disabledPortals = [];
   if (!privatePortal.enabled) disabledPortals.push('PRIVATE');
   if (!govPortal.enabled) disabledPortals.push('GOV');
+  if (!freelancePortal.enabled) disabledPortals.push('FREELANCE');
+  if (!blogPortal.enabled) disabledPortals.push('BLOG');
 
   if (filters.itemType === 'JOB' && !privatePortal.enabled) {
     throw new AppError(
@@ -187,12 +225,30 @@ export async function listSavedItemsForUser(userId, filters = {}) {
     );
   }
 
+  if (filters.itemType === 'FREELANCE_PROJECT' && !freelancePortal.enabled) {
+    throw new AppError(
+      freelancePortal.maintenanceMessage || 'Freelancing Marketplace is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
+  if (filters.itemType === 'BLOG_POST' && !blogPortal.enabled) {
+    throw new AppError(
+      blogPortal.maintenanceMessage || 'Career Blog is currently unavailable.',
+      503,
+      'PORTAL_DISABLED'
+    );
+  }
+
   const allowedTypes = [];
   if (filters.itemType) {
     allowedTypes.push(filters.itemType);
   } else {
     if (privatePortal.enabled) allowedTypes.push('JOB');
     if (govPortal.enabled) allowedTypes.push('GOV_POST');
+    if (freelancePortal.enabled) allowedTypes.push('FREELANCE_PROJECT');
+    if (blogPortal.enabled) allowedTypes.push('BLOG_POST');
   }
 
   const page = Math.max(1, Number(filters.page) || 1);
@@ -218,7 +274,7 @@ export async function listSavedItemsForUser(userId, filters = {}) {
       .populate({
         path: 'itemId',
         select:
-          'title slug companyName departmentName postType countryCode workMode employmentType verificationStatus publicationStatus officialNotificationUrl officialApplicationUrl applyMode externalApplyUrl publishedAt expiresAt isDeleted'
+          'title slug companyName departmentName postType countryCode workMode employmentType verificationStatus publicationStatus moderationStatus projectStatus pricingType budgetMin budgetMax currency status officialNotificationUrl officialApplicationUrl applyMode externalApplyUrl publishedAt expiresAt isDeleted'
       })
       .sort({ savedAt: -1 })
       .skip(skip)
@@ -232,6 +288,12 @@ export async function listSavedItemsForUser(userId, filters = {}) {
       if (!entry.itemId || entry.itemId.isDeleted) return false;
       if (entry.itemType === 'JOB') {
         return entry.itemId.publicationStatus === 'PUBLISHED';
+      }
+      if (entry.itemType === 'FREELANCE_PROJECT') {
+        return entry.itemId.moderationStatus === 'APPROVED';
+      }
+      if (entry.itemType === 'BLOG_POST') {
+        return entry.itemId.status === 'PUBLISHED';
       }
       return entry.itemId.verificationStatus === 'PUBLISHED';
     })
@@ -257,17 +319,21 @@ export async function listSavedItemsForUser(userId, filters = {}) {
  * @returns {Promise<{ jobIds: string[], govPostIds: string[] }>}
  */
 export async function listSavedItemIdsForUser(userId) {
-  const [privatePortal, govPortal] = await Promise.all([
+  const [privatePortal, govPortal, freelancePortal, blogPortal] = await Promise.all([
     getPortalAvailability('PRIVATE'),
-    getPortalAvailability('GOV')
+    getPortalAvailability('GOV'),
+    getPortalAvailability('FREELANCE'),
+    getPortalAvailability('BLOG')
   ]);
 
   const allowedTypes = [];
   if (privatePortal.enabled) allowedTypes.push('JOB');
   if (govPortal.enabled) allowedTypes.push('GOV_POST');
+  if (freelancePortal.enabled) allowedTypes.push('FREELANCE_PROJECT');
+  if (blogPortal.enabled) allowedTypes.push('BLOG_POST');
 
   if (allowedTypes.length === 0) {
-    return { jobIds: [], govPostIds: [] };
+    return { jobIds: [], govPostIds: [], freelanceProjectIds: [], blogPostIds: [] };
   }
 
   const rows = await SavedItem.find({
@@ -280,6 +346,8 @@ export async function listSavedItemIdsForUser(userId) {
 
   const jobIds = [];
   const govPostIds = [];
+  const freelanceProjectIds = [];
+  const blogPostIds = [];
 
   for (const row of rows) {
     const idStr = row.itemId.toString();
@@ -287,10 +355,14 @@ export async function listSavedItemIdsForUser(userId) {
       jobIds.push(idStr);
     } else if (row.itemType === 'GOV_POST') {
       govPostIds.push(idStr);
+    } else if (row.itemType === 'FREELANCE_PROJECT') {
+      freelanceProjectIds.push(idStr);
+    } else if (row.itemType === 'BLOG_POST') {
+      blogPostIds.push(idStr);
     }
   }
 
-  return { jobIds, govPostIds };
+  return { jobIds, govPostIds, freelanceProjectIds, blogPostIds };
 }
 
 /**

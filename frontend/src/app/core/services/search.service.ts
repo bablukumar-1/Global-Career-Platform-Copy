@@ -8,9 +8,9 @@ import { JobEmploymentType, JobWorkMode } from './jobs.service';
 import { SavedItemType } from './saved-items.service';
 
 export interface GlobalSearchResultItem {
-  itemType: SavedItemType;
+  itemType: SavedItemType | 'FREELANCER_PROFILE';
   itemId: string;
-  portalCode: 'GOV' | 'PRIVATE';
+  portalCode: 'GOV' | 'PRIVATE' | 'FREELANCE' | 'BLOG';
   portalLabel: string;
   title: string;
   organization: string;
@@ -26,7 +26,7 @@ export interface GlobalSearchResultItem {
 
 export interface GlobalSearchParams {
   q?: string;
-  portal?: 'GOV' | 'PRIVATE' | '';
+  portal?: 'GOV' | 'PRIVATE' | 'FREELANCE' | 'BLOG' | '';
   countryCode?: string;
   locationId?: string;
   categoryId?: string;

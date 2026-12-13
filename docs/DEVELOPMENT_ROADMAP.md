@@ -42,31 +42,39 @@ Google Antigravity executes **one approved phase at a time**. Work on any subseq
 
 ## Phase 4: Freelancing Marketplace
 - **Milestone 4.1 (COMPLETE — Committed `c6a9bdc`):** Freelancer Profiles & Public Directory (`FreelancerProfile` in `freelancer_profiles`, pre-moderation `OD-22`, HTTPS-only media URLs `OD-23`, contact privacy `OD-18`, `/freelance`, `/freelance/freelancers`, `/freelance/freelancers/:username`, `/freelancer/profile`, `/admin/freelance`).
-- **Remaining Milestones (4.2–4.5 PLANNED — Not Implemented):**
-  - Milestone 4.2 (**COMPLETE — Committed `7414230`:** [PHASE_4_MILESTONE_4_2_BLUEPRINT.md](PHASE_4_MILESTONE_4_2_BLUEPRINT.md)): Project Posting, Pre-Moderation (`OD-15`), Lightweight `ClientProfile` (`OD-24`), Public Project Discovery (`OD-25`, `OD-26`), Client Workspace, and Admin/Owner Projects Moderation (`/freelance/projects`, `/freelance/projects/:slug`, `/client/projects*`, `/admin/freelance` Projects tab).
-  - Milestone 4.3 (**COMPLETE — Committed `c8cc094`:** [PHASE_4_MILESTONE_4_3_BLUEPRINT.md](PHASE_4_MILESTONE_4_3_BLUEPRINT.md)): Proposals, Bidding, 1 Withdrawal-and-Revision Cycle (`OD-16`), Transactional Acceptance (`OD-28`), Currency Precision & Budget Flexibility (`OD-29`), Mandatory Approved Freelancer Profile (`OD-27`), and Contact Reveal (`OD-18`).
-  - Milestone 4.4 (**COMPLETE — Awaiting Owner Review:** [PHASE_4_MILESTONE_4_4_BLUEPRINT.md](PHASE_4_MILESTONE_4_4_BLUEPRINT.md)): Active Project Workspace, Freelancer Completion Request (`OD-30`), Client Confirmation/Rejection (`OD-31`), Mutual Cancellation (`OD-32`), Formal `DISPUTED` Resolution (`OD-33`), Forward Deadline Extensions (`OD-35`), and 90-day TTL In-App Notifications (`OD-19`, `OD-34`).
-  - Milestone 4.5: Double-Blind Ratings & Reviews (`OD-17`).
-- **Exit Criteria:** Project lifecycle and atomic proposal acceptance verified.
+- **Milestone 4.2 (COMPLETE — Committed `7414230`):** [PHASE_4_MILESTONE_4_2_BLUEPRINT.md](PHASE_4_MILESTONE_4_2_BLUEPRINT.md) — Project Posting, Pre-Moderation (`OD-15`), Lightweight `ClientProfile` (`OD-24`), Public Project Discovery (`OD-25`, `OD-26`), Client Workspace, and Admin/Owner Projects Moderation (`/freelance/projects`, `/freelance/projects/:slug`, `/client/projects*`, `/admin/freelance` Projects tab).
+- **Milestone 4.3 (COMPLETE — Committed `c8cc094`):** [PHASE_4_MILESTONE_4_3_BLUEPRINT.md](PHASE_4_MILESTONE_4_3_BLUEPRINT.md) — Proposals, Bidding, 1 Withdrawal-and-Revision Cycle (`OD-16`), Transactional Acceptance (`OD-28`), Currency Precision & Budget Flexibility (`OD-29`), Mandatory Approved Freelancer Profile (`OD-27`), and Contact Reveal (`OD-18`).
+- **Milestone 4.4 (COMPLETE — Committed `a3ac3ee`):** [PHASE_4_MILESTONE_4_4_BLUEPRINT.md](PHASE_4_MILESTONE_4_4_BLUEPRINT.md) — Active Project Workspace, Freelancer Completion Request (`OD-30`), Client Confirmation/Rejection (`OD-31`), Mutual Cancellation (`OD-32`), Formal `DISPUTED` Resolution (`OD-33`), Forward Deadline Extensions (`OD-35`), and 90-day TTL In-App Notifications (`OD-19`, `OD-34`).
+- **Remaining Milestones (4.5–4.8 COMPLETE — Awaiting Owner Review & Commit):**
+  - Milestone 4.5 (**COMPLETE:** [PHASE_4_MILESTONE_4_5_BLUEPRINT.md](PHASE_4_MILESTONE_4_5_BLUEPRINT.md)): Double-Blind Ratings, Reviews & Moderation (`OD-14`, `OD-17` 7-day reveal, `OD-36`, `OD-37`).
+  - Milestone 4.6 (**COMPLETE:** [PHASE_4_MILESTONE_4_6_BLUEPRINT.md](PHASE_4_MILESTONE_4_6_BLUEPRINT.md)): Marketplace Discovery Integration — Saved Freelance Projects (`OD-38`), Global Search (`OD-39`), and Freelance Alerts.
+  - Milestone 4.7 (**COMPLETE:** [PHASE_4_MILESTONE_4_7_BLUEPRINT.md](PHASE_4_MILESTONE_4_7_BLUEPRINT.md)): Role Dashboards (`/freelancer/dashboard`, `/client/dashboard`, `OD-41`), Public Client Summary (`OD-40`), and Owner Live Overview Freelance Metrics (`OD-12`).
+  - Milestone 4.8 (**COMPLETE:** [PHASE_4_MILESTONE_4_8_BLUEPRINT.md](PHASE_4_MILESTONE_4_8_BLUEPRINT.md)): Phase 4 End-to-End Integration, Security/Privacy Audit, Index Audit, and Module Sign-Off.
+- **Exit Criteria:** Complete Freelancing Marketplace (profiles, projects, proposals, active lifecycle, double-blind reviews, saved items/search/alerts, role dashboards, Owner overview, and full E2E/security/responsive QA) verified before Phase 5.
 
-## Phase 5: Career Tools & Career Blog Portal
-- **Scope:**
-  - Implement `Resumes` and `BlogPosts`.
-  - Build Resume Builder, ATS Keyword Checker, Age/Eligibility Calculator, and Salary Calculator (`/tools/...`).
-  - Build Career Blog (`/blog/...`) with Admin publishing workflow.
-- **Exit Criteria:** Resume CRUD/export and blog publishing verified.
+## Phase 5: Career Tools & Career Blog Portal (COMPLETE — Awaiting Owner Review & Commit)
+- **Blueprint:** [PHASE_5_TOOLS_AND_BLOG_BLUEPRINT.md](PHASE_5_TOOLS_AND_BLOG_BLUEPRINT.md) (`OD-42`–`OD-46` implemented).
+- **Milestones (4 Milestones / 24 Tasks):**
+  - **Milestone 5.1 (`T5.1-01`–`T5.1-06`):** Career Tools Hub (`/tools`), ATS Keyword Checker (`/tools/ats-checker`), Gov Age/Eligibility Calculator (`/tools/age-eligibility-calculator`), Salary & Freelance Rate Calculator (`/tools/salary-calculator`).
+  - **Milestone 5.2 (`T5.2-01`–`T5.2-06`):** Structured `Resume` model (`resumes`), Resume Builder (`/tools/resume-builder`), print-to-PDF (`@media print`), JSON export/import, ATS integration.
+  - **Milestone 5.3 (`T5.3-01`–`T5.3-07`):** `BlogPost` model (`blog_posts`), Public Blog (`/blog`, `/blog/category/:categorySlug`, `/blog/:slug` with SEO/JSON-LD & related listings), Admin/Owner Blog CMS (`/admin/blog` with `blog:read`/`write`/`publish`/`delete` + scheduling).
+  - **Milestone 5.4 (`T5.4-01`–`T5.4-05`):** Optional `SavedItem` (`BLOG_POST`) & `GlobalSearch` (`BLOG`) integration (`OD-45`), `OwnerOverview` `TOOLS`/`BLOG` metrics, security/XSS/PII/`OD-13` audit, responsive QA, and doc sync.
+- **Exit Criteria:** Resume CRUD/export, calculators, blog CMS/scheduling, `OD-13` portal gating, and full regression verified.
 
-## Phase 6: Portal-Wise Analytics & Personalized Alerts
-- **Scope:**
-  - Implement `AnalyticsEvents` ingestion, bot filtering, and `DailyAnalytics` rollup job.
-  - **Country-Wise Visitor Analytics (Approved Planning):** Track country-wise visitors, unique visitors, sessions, page views, and portal-wise breakdown using privacy-conscious ₹0 country-level GeoIP without storing raw IP addresses, supporting `Today`, `7d`, `30d`, `90d`, and custom date filters.
-  - Strictly separate website visitor metrics from existing Phase 3 `User.countryCode` registered-user metrics (never mix or double-count).
-  - Build Owner/Admin Analytics Dashboard (`/admin/analytics`) showing portal-wise and country-wise page views, sessions, unique visitors, new vs. returning users, apply clicks, alert clicks, searches, and traffic sources.
-  - Enable personalized user alert matching & notifications.
-- **Exit Criteria:** Verified that page views never inflate unique visitor counts; accurate portal/country breakdowns.
+## Phase 6: Analytics & Platform Insights (COMPLETE — Awaiting Owner Review & Commit)
+- **Blueprint:** [PHASE_6_ANALYTICS_BLUEPRINT.md](PHASE_6_ANALYTICS_BLUEPRINT.md) (`OD-21`, `OD-47`–`OD-50` **APPROVED** & implemented).
+- **Milestones (4 Milestones / 22 Tasks):**
+  - **Milestone 6.1 (`T6.1-01`–`T6.1-06`):** Privacy-conscious `AnalyticsEvent` (90-day TTL) & `DailyAnalytics` models, bot filtering, `POST /api/v1/analytics/events`, idempotent `$addToSet`/`$size` daily rollup, and SSR-safe `AnalyticsTrackerService`.
+  - **Milestone 6.2 (`T6.2-01`–`T6.2-06`):** Scoped Analytics Reporting APIs (`/api/v1/analytics/summary`, `/trends`, `/portals/*`, `/countries`, `/searches`), prior-period comparisons, and formula-injection-safe CSV/JSON export (`/export`).
+  - **Milestone 6.3 (`T6.3-01`–`T6.3-06`):** Owner & scoped Admin Analytics Dashboard (`/admin/analytics`) with date presets (`today`, `7d`, `30d`, `90d`, `custom`), lightweight SVG/CSS charts, side-by-side Visitor vs. Registered User country tables, popular/zero-result searches, and portal deep-dives.
+  - **Milestone 6.4 (`T6.4-01`–`T6.4-04`):** Index/query-plan audit, privacy/bot/PII/export security audit, responsive (`1440px`/`768px`/`390px`) & theme QA, and documentation sync.
+- **Exit Criteria:** Verified that page views never inflate unique visitor counts, visitor vs. registered-user metrics remain strictly separated, `ADMIN` `analytics:read` is strictly scope-bound, and zero raw IPs or PII are stored.
 
-## Phase 7: SEO Hardening, SSR, Security Audit & Zero-Cost Launch Prep
-- **Scope:**
-  - Enable Angular SSR, dynamic XML sitemaps, `robots.txt`, JSON-LD structured data, and `hreflang` tags.
-  - Run full security & performance audit, Core Web Vitals tuning, and backup/restore verification.
-- **Exit Criteria:** Production readiness sign-off from Owner.
+## Phase 7: SEO Hardening, SSR, Security Audit & Zero-Cost Launch Prep (COMPLETE — Awaiting Owner Review & Commit)
+- **Blueprint:** [PHASE_7_SEO_SSR_PRODUCTION_BLUEPRINT.md](PHASE_7_SEO_SSR_PRODUCTION_BLUEPRINT.md) (`OD-07`, `OD-09`, `OD-10`, `OD-51`–`OD-53` **APPROVED** & implemented; hosting provider selection remains deferred per `OD-09`).
+- **Milestones (4 Milestones / 20 Tasks):**
+  - **Milestone 7.1 (`T7.1-01`–`T7.1-05`):** Dynamic XML sitemaps (`/sitemap.xml`, `/sitemaps/*.xml`), `robots.txt`, `PUBLIC_SITE_URL`/`TRUST_PROXY` env config, `410 Gone` vs `200 + noindex` (`OD-07`), `X-Robots-Tag: noindex` on `/api/v1/*`.
+  - **Milestone 7.2 (`T7.2-01`–`T7.2-06`):** Angular 19 SSR (`@angular/ssr` Node server + hydration per `OD-51`), upgraded `SeoService` (single canonical domain + genuine-equivalent `hreflang` per `OD-52`, Open Graph, `robots`, deduplicated JSON-LD), and SSR safety/smoke tests.
+  - **Milestone 7.3 (`T7.3-01`–`T7.3-04`):** Public read caching (`Cache-Control`/`ETag`), CLS/image optimization, bundle-size check, and MongoDB `explain` query audit.
+  - **Milestone 7.4 (`T7.4-01`–`T7.4-05`):** Helmet CSP hardening, `/health/live` & `/health/ready`, draft legal pages requiring review (`OD-10`), automated encrypted `mongodump` + tested restore procedure (`OD-53`), portable zero-cost architecture (`OD-09`), and final launch sign-off.
+- **Exit Criteria:** SSR HTML/meta/JSON-LD verified, valid sitemaps & `robots.txt`, CSP/health/backup checks passing, and Owner production readiness sign-off.

@@ -9,6 +9,8 @@ import {
   FreelanceService,
   PublicProjectRecord
 } from '../../../core/services/freelance.service';
+import { SavedItemsService } from '../../../core/services/saved-items.service';
+import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 
@@ -30,6 +32,8 @@ export class ProjectPublicDetailComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly freelanceService = inject(FreelanceService);
+  private readonly seoService = inject(SeoService);
+  readonly savedItemsService = inject(SavedItemsService);
   readonly authService = inject(AuthService);
 
   readonly loading = signal(true);
@@ -52,6 +56,9 @@ export class ProjectPublicDetailComponent implements OnInit {
   ngOnInit(): void {
     const slug = this.route.snapshot.paramMap.get('slug') || '';
     this.loadProject(slug);
+    if (this.authService.isAuthenticated()) {
+      this.savedItemsService.ensureLoaded();
+    }
     if (this.authService.hasRole(['FREELANCER'])) {
       this.freelanceService.getOwnProfile().subscribe({
         next: (res) => {
@@ -73,6 +80,11 @@ export class ProjectPublicDetailComponent implements OnInit {
       next: (project) => {
         this.project.set(project);
         this.proposalForm.patchValue({ proposedAmount: project.budgetMin || 100 });
+        this.seoService.updateMeta({
+          title: `${project.title} — Freelance Project`,
+          description: `${project.pricingType} project (${project.currency} ${project.budgetMin}–${project.budgetMax}) in ${project.countryCode}.`,
+          canonicalPath: `/freelance/projects/${project.slug}`
+        });
         this.loading.set(false);
       },
       error: (err) => {
@@ -133,5 +145,9 @@ export class ProjectPublicDetailComponent implements OnInit {
           this.submittingProposal.set(false);
         }
       });
+  }
+
+  toggleSaveProject(projectId: string): void {
+    this.savedItemsService.toggleSave('FREELANCE_PROJECT', projectId).subscribe();
   }
 }

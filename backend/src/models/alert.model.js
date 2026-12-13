@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
-export const ALERT_TARGET_TYPES = Object.freeze(['GOV_POST', 'JOB']);
-export const ALERT_TARGET_MODELS = Object.freeze(['GovernmentPost', 'Job']);
-export const ALERT_PORTAL_CODES = Object.freeze(['GOV', 'PRIVATE']);
+export const ALERT_TARGET_TYPES = Object.freeze(['GOV_POST', 'JOB', 'FREELANCE_PROJECT']);
+export const ALERT_TARGET_MODELS = Object.freeze(['GovernmentPost', 'Job', 'FreelanceProject']);
+export const ALERT_PORTAL_CODES = Object.freeze(['GOV', 'PRIVATE', 'FREELANCE']);
 
 const alertSchema = new mongoose.Schema(
   {

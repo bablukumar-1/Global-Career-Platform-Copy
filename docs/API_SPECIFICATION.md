@@ -189,3 +189,19 @@ All backend endpoints are served under the fixed prefix `/api/v1/` using JSON re
 - **Owner Governance (`OWNER`):** `GET /api/v1/owner/overview`, `GET /api/v1/owner/portals`, `PATCH /api/v1/owner/portals/:code/status`, `GET/POST /api/v1/owner/admins*`, `PATCH/DELETE /api/v1/owner/admins/:id/permissions`.
 - **User Management (`OWNER` / scoped `ADMIN`):** `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:id`, `PATCH /api/v1/admin/users/:id/status`.
 - **Public Portal Status:** `GET /api/v1/portals/status`.
+
+---
+
+## Phase 6 Implemented Endpoints Sync (`/api/v1/analytics`)
+
+- **Public Event Ingestion:** `POST /api/v1/analytics/events` (single or batch max 10; rate-limited, `DNT: 1` opt-out, bot-filtered, `OD-13` portal-gated, `OD-21` trusted-proxy country resolution).
+- **Scoped Analytics Reporting (`OWNER` or `ADMIN` with `analytics:read` restricted to `delegatedScope.portals` & `delegatedScope.countries` per `OD-48`):**
+  - `GET /api/v1/analytics/summary`
+  - `GET /api/v1/analytics/trends`
+  - `GET /api/v1/analytics/portals/gov`
+  - `GET /api/v1/analytics/portals/private-jobs`
+  - `GET /api/v1/analytics/portals/freelance`
+  - `GET /api/v1/analytics/portals/tools-blog`
+  - `GET /api/v1/analytics/countries` (strictly separates `visitorCountries` from `registeredUserCountries`)
+  - `GET /api/v1/analytics/searches` (`topKeywords` & `zeroResultKeywords`)
+- **`OWNER`-Only Export (`OD-49`):** `GET /api/v1/analytics/export?format=csv|json` (formula-injection-safe CSV, audited in `AuditLog` as `ANALYTICS_EXPORTED`).

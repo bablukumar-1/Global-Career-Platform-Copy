@@ -60,6 +60,8 @@ import {
   confirmProjectCancellationHandler,
   confirmProjectCompletionHandler,
   extendProjectDeadlineHandler,
+  getClientOverviewHandler,
+  getFreelancerOverviewHandler,
   getProjectWorkspaceHandler,
   openProjectDisputeHandler,
   postProjectProgressHandler,
@@ -80,6 +82,29 @@ import {
   resolveDisputeSchema,
   workspaceProjectIdParamSchema
 } from './freelanceWorkspace.validation.js';
+import {
+  deleteReviewHandler,
+  editPendingReviewHandler,
+  flagPublishedReviewHandler,
+  getWorkspaceReviewsHandler,
+  listAdminReviewsHandler,
+  listPublicFreelancerReviewsHandler,
+  moderateReviewHandler,
+  replyToPublishedReviewHandler,
+  submitProjectReviewHandler
+} from './freelanceReview.controller.js';
+import {
+  editReviewSchema,
+  flagReviewSchema,
+  listAdminReviewsQuerySchema,
+  listPublicReviewsQuerySchema,
+  moderateReviewSchema,
+  replyReviewSchema,
+  reviewIdParamSchema,
+  reviewProjectIdParamSchema,
+  reviewUsernameParamSchema,
+  submitReviewSchema
+} from './freelanceReview.validation.js';
 import {
   checkUsernameHandler,
   deleteFreelancerProfileHandler,
@@ -123,6 +148,12 @@ router.get(
   requirePortalEnabled('FREELANCE'),
   validateRequest({ params: usernameParamSchema }),
   getPublicFreelancerDetailHandler
+);
+router.get(
+  '/freelancers/:username/reviews',
+  requirePortalEnabled('FREELANCE'),
+  validateRequest({ params: reviewUsernameParamSchema, query: listPublicReviewsQuerySchema }),
+  listPublicFreelancerReviewsHandler
 );
 
 // Authenticated FREELANCER Self-Service Profile Management
@@ -417,6 +448,82 @@ router.patch(
   authorizePermission('freelance:moderate', 'FREELANCE'),
   validateRequest({ params: workspaceProjectIdParamSchema, body: resolveDisputeSchema }),
   resolveProjectDisputeHandler
+);
+
+// Phase 4.5: Double-Blind Ratings & Reviews
+router.get(
+  '/workspace/:projectId/reviews',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  validateRequest({ params: reviewProjectIdParamSchema }),
+  getWorkspaceReviewsHandler
+);
+router.post(
+  '/workspace/:projectId/reviews',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  projectMutationLimiter,
+  validateRequest({ params: reviewProjectIdParamSchema, body: submitReviewSchema }),
+  submitProjectReviewHandler
+);
+router.patch(
+  '/workspace/:projectId/reviews/:reviewId',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  projectMutationLimiter,
+  validateRequest({ params: reviewProjectIdParamSchema.merge(reviewIdParamSchema), body: editReviewSchema }),
+  editPendingReviewHandler
+);
+router.post(
+  '/reviews/:reviewId/reply',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  projectMutationLimiter,
+  validateRequest({ params: reviewIdParamSchema, body: replyReviewSchema }),
+  replyToPublishedReviewHandler
+);
+router.post(
+  '/reviews/:reviewId/flag',
+  authenticate,
+  requireRole([ROLES.CLIENT, ROLES.FREELANCER]),
+  projectMutationLimiter,
+  validateRequest({ params: reviewIdParamSchema, body: flagReviewSchema }),
+  flagPublishedReviewHandler
+);
+router.get(
+  '/admin/reviews',
+  authenticate,
+  authorizePermission('freelance:read', 'FREELANCE'),
+  validateRequest({ query: listAdminReviewsQuerySchema }),
+  listAdminReviewsHandler
+);
+router.patch(
+  '/admin/reviews/:reviewId/moderate',
+  authenticate,
+  authorizePermission('freelance:moderate', 'FREELANCE'),
+  validateRequest({ params: reviewIdParamSchema, body: moderateReviewSchema }),
+  moderateReviewHandler
+);
+router.delete(
+  '/admin/reviews/:reviewId',
+  authenticate,
+  authorizePermission('freelance:delete', 'FREELANCE'),
+  validateRequest({ params: reviewIdParamSchema }),
+  deleteReviewHandler
+);
+
+// Phase 4.7: Freelancer & Client Overview Dashboards (OD-41)
+router.get(
+  '/freelancer/overview',
+  authenticate,
+  requireRole([ROLES.FREELANCER]),
+  getFreelancerOverviewHandler
+);
+router.get(
+  '/client/overview',
+  authenticate,
+  requireRole([ROLES.CLIENT]),
+  getClientOverviewHandler
 );
 
 export default router;

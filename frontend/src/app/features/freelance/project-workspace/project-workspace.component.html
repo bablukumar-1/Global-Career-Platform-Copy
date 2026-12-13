@@ -121,6 +121,141 @@
             </div>
           }
         </div>
+
+        @if (ws.projectStatus === 'COMPLETED' && reviewsState(); as revState) {
+          <div class="surface-card space-y-4 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900">Double-Blind Project Review (OD-17)</h2>
+              @if (revState.revealAt) {
+                <span class="text-xs text-slate-500">7-day auto-reveal: {{ revState.revealAt | date: 'mediumDate' }}</span>
+              }
+            </div>
+
+            @if (revState.canSubmit || editingReview()) {
+              <div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label for="ws-rev-rating" class="block text-xs font-semibold text-slate-700">Rating (1–5)</label>
+                    <select
+                      id="ws-rev-rating"
+                      [ngModel]="reviewRating()"
+                      (ngModelChange)="reviewRating.set(+$event)"
+                      class="form-input mt-1"
+                    >
+                      <option [value]="5">5 — Exceptional</option>
+                      <option [value]="4">4 — Great</option>
+                      <option [value]="3">3 — Good</option>
+                      <option [value]="2">2 — Fair</option>
+                      <option [value]="1">1 — Poor</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="ws-rev-display" class="block text-xs font-semibold text-slate-700">Public Identity (OD-37)</label>
+                    <select
+                      id="ws-rev-display"
+                      [ngModel]="reviewDisplayMode()"
+                      (ngModelChange)="reviewDisplayMode.set($event)"
+                      class="form-input mt-1"
+                    >
+                      <option value="PUBLIC">Show My Name</option>
+                      <option value="ANONYMOUS">Anonymous (Verified Badge)</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label for="ws-rev-comment" class="block text-xs font-semibold text-slate-700">Review Comment (min 20 chars)</label>
+                  <textarea
+                    id="ws-rev-comment"
+                    rows="3"
+                    [ngModel]="reviewComment()"
+                    (ngModelChange)="reviewComment.set($event)"
+                    class="form-input mt-1"
+                    placeholder="Share verified plain-text feedback..."
+                  ></textarea>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" [disabled]="busy()" (click)="submitOrEditReview()" class="btn-primary text-xs">
+                    {{ editingReview() ? 'Update Blind Review' : 'Submit Double-Blind Review' }}
+                  </button>
+                  @if (editingReview()) {
+                    <button type="button" (click)="editingReview.set(false)" class="btn-secondary text-xs">Cancel</button>
+                  }
+                </div>
+              </div>
+            } @else {
+              @if (revState.myReview; as myRev) {
+              <div class="rounded-lg border border-slate-200 p-4 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900">Your Review ({{ myRev.rating }}/5 ★)</span>
+                  <span class="badge-neutral">{{ myRev.blindStatus }}</span>
+                </div>
+                <p class="mt-2 text-slate-700">{{ myRev.comment }}</p>
+                @if (revState.canEdit) {
+                  <button type="button" (click)="editingReview.set(true)" class="btn-secondary mt-2 px-2.5 py-1 text-xs">
+                    Edit Before Publication
+                  </button>
+                }
+              </div>
+              }
+            }
+
+            @if (revState.counterpartyReview; as cpRev) {
+              @if (cpRev.blindStatus === 'BLIND_PENDING') {
+                <div class="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+                  Counterparty submitted their blind review. It will be revealed once you submit yours or after the 7-day window.
+                </div>
+              } @else {
+                @if (asPublishedReview(cpRev); as pubRev) {
+                <div class="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-900">{{ pubRev.reviewerName }} ({{ pubRev.rating }}/5 ★)</span>
+                    @if (!pubRev.flaggedAt) {
+                      <button type="button" (click)="showFlagModal.set(true)" class="text-rose-700 hover:underline">
+                        Report Review
+                      </button>
+                    }
+                  </div>
+                  <p class="mt-2 text-slate-700">{{ pubRev.comment }}</p>
+                  @if (pubRev.replyText) {
+                    <p class="mt-2 rounded bg-white p-2 text-slate-700"><strong>Your Reply:</strong> {{ pubRev.replyText }}</p>
+                  } @else {
+                    <div class="mt-3 flex gap-2">
+                      <input
+                        type="text"
+                        [ngModel]="replyDraft()"
+                        (ngModelChange)="replyDraft.set($event)"
+                        class="form-input flex-1 text-xs"
+                        placeholder="Write a reply (min 10 chars)..."
+                      />
+                      <button type="button" [disabled]="busy()" (click)="submitReply(pubRev.id)" class="btn-secondary px-3 py-1 text-xs">
+                        Reply
+                      </button>
+                    </div>
+                  }
+
+                  @if (showFlagModal()) {
+                    <div class="mt-3 space-y-2 rounded border border-rose-200 bg-white p-3">
+                      <textarea
+                        rows="2"
+                        [ngModel]="flagDraft()"
+                        (ngModelChange)="flagDraft.set($event)"
+                        class="form-input text-xs"
+                        placeholder="Reason for reporting (min 10 chars)..."
+                      ></textarea>
+                      <div class="flex gap-2">
+                        <button type="button" (click)="showFlagModal.set(false)" class="btn-secondary px-2 py-1 text-xs">Cancel</button>
+                        <button type="button" [disabled]="busy()" (click)="submitFlag(pubRev.id)" class="btn-accent px-2 py-1 text-xs">
+                          Submit Report
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+                }
+              }
+            }
+          </div>
+        }
       </div>
 
       <aside class="space-y-4">

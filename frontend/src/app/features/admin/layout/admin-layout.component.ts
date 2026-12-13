@@ -77,6 +77,13 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   private readonly allNavItems: ReadonlyArray<AdminNavItem> = [
     { label: 'Overview', route: '/admin', icon: 'overview', iconColorClass: 'text-indigo-400', exact: true, visible: () => true },
     {
+      label: 'Analytics',
+      route: '/admin/analytics',
+      icon: 'overview',
+      iconColorClass: 'text-cyan-400',
+      visible: () => this.authService.isOwner() || this.authService.hasPermission('analytics:read')
+    },
+    {
       label: 'Verification Queue',
       route: '/admin/gov/verification-queue',
       icon: 'verify',
@@ -163,6 +170,14 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       iconColorClass: 'text-violet-400',
       portal: 'FREELANCE',
       visible: () => this.authService.hasPermission('freelance:read')
+    },
+    {
+      label: 'Career Blog',
+      route: '/admin/blog',
+      icon: 'clipboard',
+      iconColorClass: 'text-sky-400',
+      portal: 'BLOG',
+      visible: () => this.authService.hasPermission('blog:read')
     },
     {
       label: 'Alerts Console',

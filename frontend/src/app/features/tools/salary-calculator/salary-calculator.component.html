@@ -1,0 +1,105 @@
+<section class="page-hero">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-primary">Compensation Estimator</span>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        Salary &amp; Freelance Rate Calculator
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Estimate gross-to-net take-home pay with country presets and convert freelance hourly rates to annual income.
+      </p>
+    </div>
+    <a routerLink="/tools" class="btn-secondary text-xs">&larr; All Tools</a>
+  </div>
+</section>
+
+<section class="container-page grid grid-cols-1 gap-6 py-8 lg:grid-cols-2">
+  <div class="surface-card space-y-4 p-6">
+    <h2 class="text-base font-bold text-slate-900">Gross-to-Net Salary Estimator</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div>
+        <label for="sal-country" class="block text-xs font-semibold text-slate-700">Country Preset</label>
+        <select
+          id="sal-country"
+          [ngModel]="selectedCountry()"
+          (ngModelChange)="onCountryChange($event)"
+          class="form-input mt-1"
+        >
+          @for (p of presets; track p.code) {
+            <option [value]="p.code">{{ p.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="sal-gross" class="block text-xs font-semibold text-slate-700">
+          Annual Gross ({{ currentPreset().currency }})
+        </label>
+        <input id="sal-gross" type="number" min="0" [ngModel]="annualGross()" (ngModelChange)="annualGross.set(+$event)" class="form-input mt-1" />
+      </div>
+      <div>
+        <label for="sal-tax" class="block text-xs font-semibold text-slate-700">Est. Tax/Deduction (%)</label>
+        <input id="sal-tax" type="number" min="0" max="80" [ngModel]="deductionPct()" (ngModelChange)="deductionPct.set(+$event)" class="form-input mt-1" />
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 p-4 text-xs">
+      <div>
+        <p class="text-slate-500">Monthly Take-Home</p>
+        <p class="mt-1 text-lg font-extrabold text-emerald-700">
+          {{ currentPreset().currency }} {{ salaryBreakdown().monthlyNet | number }}
+        </p>
+      </div>
+      <div>
+        <p class="text-slate-500">Annual Net</p>
+        <p class="mt-1 text-lg font-bold text-slate-900">
+          {{ currentPreset().currency }} {{ salaryBreakdown().annualNet | number }}
+        </p>
+      </div>
+      <div>
+        <p class="text-slate-500">Est. Deductions</p>
+        <p class="mt-1 text-lg font-bold text-slate-700">
+          {{ currentPreset().currency }} {{ salaryBreakdown().annualDeduction | number }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="surface-card space-y-4 p-6">
+    <h2 class="text-base font-bold text-slate-900">Freelance Hourly-to-Annual Converter</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div>
+        <label for="fl-rate" class="block text-xs font-semibold text-slate-700">
+          Hourly Rate ({{ currentPreset().currency }})
+        </label>
+        <input id="fl-rate" type="number" min="0" [ngModel]="hourlyRate()" (ngModelChange)="hourlyRate.set(+$event)" class="form-input mt-1" />
+      </div>
+      <div>
+        <label for="fl-hrs" class="block text-xs font-semibold text-slate-700">Billable Hours / Week</label>
+        <input id="fl-hrs" type="number" min="1" max="80" [ngModel]="billableHoursPerWeek()" (ngModelChange)="billableHoursPerWeek.set(+$event)" class="form-input mt-1" />
+      </div>
+      <div>
+        <label for="fl-wks" class="block text-xs font-semibold text-slate-700">Billable Weeks / Year</label>
+        <input id="fl-wks" type="number" min="1" max="52" [ngModel]="billableWeeksPerYear()" (ngModelChange)="billableWeeksPerYear.set(+$event)" class="form-input mt-1" />
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 p-4 text-xs">
+      <div>
+        <p class="text-slate-500">Weekly Gross</p>
+        <p class="mt-1 text-lg font-bold text-slate-900">
+          {{ currentPreset().currency }} {{ freelanceBreakdown().weekly | number }}
+        </p>
+      </div>
+      <div>
+        <p class="text-slate-500">Monthly Avg</p>
+        <p class="mt-1 text-lg font-bold text-indigo-700">
+          {{ currentPreset().currency }} {{ freelanceBreakdown().monthlyGross | number }}
+        </p>
+      </div>
+      <div>
+        <p class="text-slate-500">Annual Gross</p>
+        <p class="mt-1 text-lg font-extrabold text-emerald-700">
+          {{ currentPreset().currency }} {{ freelanceBreakdown().annualGross | number }}
+        </p>
+      </div>
+    </div>
+  </div>
+</section>

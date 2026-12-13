@@ -5,7 +5,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import {
   FreelanceService,
-  ProjectWorkspaceRecord
+  ProjectWorkspaceRecord,
+  PublicReviewRecord,
+  ReviewDisplayMode,
+  WorkspaceReviewsState
 } from '../../../core/services/freelance.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
@@ -50,6 +53,16 @@ export class ProjectWorkspaceComponent implements OnInit {
   readonly showDisputeModal = signal(false);
   readonly disputeReason = signal('');
 
+  // Phase 4.5: Double-Blind Reviews
+  readonly reviewsState = signal<WorkspaceReviewsState | null>(null);
+  readonly reviewRating = signal(5);
+  readonly reviewComment = signal('');
+  readonly reviewDisplayMode = signal<ReviewDisplayMode>('PUBLIC');
+  readonly editingReview = signal(false);
+  readonly replyDraft = signal('');
+  readonly flagDraft = signal('');
+  readonly showFlagModal = signal(false);
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('projectId') || '';
     this.loadWorkspace(id);
@@ -63,6 +76,9 @@ export class ProjectWorkspaceComponent implements OnInit {
       next: (ws) => {
         this.workspace.set(ws);
         this.loading.set(false);
+        if (ws.projectStatus === 'COMPLETED') {
+          this.loadReviews(ws.id);
+        }
       },
       error: (err) => {
         this.errorMessage.set(err?.error?.error?.message || 'Unable to load project workspace.');
@@ -295,5 +311,120 @@ export class ProjectWorkspaceComponent implements OnInit {
           this.busy.set(false);
         }
       });
+  }
+
+  loadReviews(projectId: string): void {
+    this.freelanceService.getWorkspaceReviews(projectId).subscribe({
+      next: (rev) => {
+        this.reviewsState.set(rev);
+        if (rev.myReview) {
+          this.reviewRating.set(rev.myReview.rating);
+          this.reviewComment.set(rev.myReview.comment);
+          this.reviewDisplayMode.set(rev.myReview.displayMode);
+        }
+      },
+      error: () => {
+        this.reviewsState.set(null);
+      }
+    });
+  }
+
+  submitOrEditReview(): void {
+    const ws = this.workspace();
+    const state = this.reviewsState();
+    const comment = this.reviewComment().trim();
+    if (!ws || comment.length < 20) {
+      this.errorMessage.set('Review comment must be at least 20 characters.');
+      return;
+    }
+
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    const obs =
+      this.editingReview() && state?.myReview
+        ? this.freelanceService.editPendingReview(ws.id, state.myReview.id, {
+            rating: this.reviewRating(),
+            comment,
+            displayMode: this.reviewDisplayMode(),
+            version: state.myReview.__v
+          })
+        : this.freelanceService.submitProjectReview(ws.id, {
+            rating: this.reviewRating(),
+            comment,
+            displayMode: this.reviewDisplayMode()
+          });
+
+    obs.subscribe({
+      next: (rev) => {
+        this.reviewsState.set(rev);
+        this.editingReview.set(false);
+        this.busy.set(false);
+        this.successMessage.set(
+          rev.myReview?.blindStatus === 'PUBLISHED'
+            ? 'Review published! Both reviews are now visible.'
+            : 'Blind review saved. It will publish when your counterparty submits or after 7 days.'
+        );
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to save review.');
+        this.busy.set(false);
+      }
+    });
+  }
+
+  submitReply(reviewId: string): void {
+    const ws = this.workspace();
+    const replyText = this.replyDraft().trim();
+    if (!ws || replyText.length < 10) {
+      this.errorMessage.set('Reply must be at least 10 characters.');
+      return;
+    }
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.freelanceService.replyToPublishedReview(reviewId, replyText).subscribe({
+      next: () => {
+        this.replyDraft.set('');
+        this.busy.set(false);
+        this.successMessage.set('Reply posted.');
+        this.loadReviews(ws.id);
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to post reply.');
+        this.busy.set(false);
+      }
+    });
+  }
+
+  asPublishedReview(
+    cpRev: WorkspaceReviewsState['counterpartyReview']
+  ): PublicReviewRecord | null {
+    if (!cpRev || cpRev.blindStatus !== 'PUBLISHED') return null;
+    return cpRev as PublicReviewRecord;
+  }
+
+  submitFlag(reviewId: string): void {
+    const ws = this.workspace();
+    const reason = this.flagDraft().trim();
+    if (!ws || reason.length < 10) {
+      this.errorMessage.set('Report reason must be at least 10 characters.');
+      return;
+    }
+    this.busy.set(true);
+    this.errorMessage.set(null);
+    this.freelanceService.flagPublishedReview(reviewId, reason).subscribe({
+      next: () => {
+        this.flagDraft.set('');
+        this.showFlagModal.set(false);
+        this.busy.set(false);
+        this.successMessage.set('Review reported for moderation.');
+        this.loadReviews(ws.id);
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to report review.');
+        this.busy.set(false);
+      }
+    });
   }
 }

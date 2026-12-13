@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
-export const SAVED_ITEM_TYPES = Object.freeze(['JOB', 'GOV_POST']);
-export const SAVED_ITEM_MODELS = Object.freeze(['Job', 'GovernmentPost']);
-export const SAVED_ITEM_PORTALS = Object.freeze(['PRIVATE', 'GOV']);
+export const SAVED_ITEM_TYPES = Object.freeze(['JOB', 'GOV_POST', 'FREELANCE_PROJECT', 'BLOG_POST']);
+export const SAVED_ITEM_MODELS = Object.freeze(['Job', 'GovernmentPost', 'FreelanceProject', 'BlogPost']);
+export const SAVED_ITEM_PORTALS = Object.freeze(['PRIVATE', 'GOV', 'FREELANCE', 'BLOG']);
 
 const savedItemSchema = new mongoose.Schema(
   {

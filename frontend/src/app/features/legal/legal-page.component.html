@@ -1,0 +1,48 @@
+<div class="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+  <!-- Mandatory OD-10 Draft Banner -->
+  <div
+    role="status"
+    class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+  >
+    <p class="font-semibold">DRAFT DOCUMENT — PENDING LEGAL REVIEW</p>
+    <p class="mt-1 text-xs">
+      This page is an unreviewed draft prepared for platform development (OD-10). It has not been legally reviewed or approved for public regulatory compliance.
+    </p>
+  </div>
+
+  <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+    @switch (docType()) {
+      @case ('privacy') {
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Privacy Policy (Draft)</h1>
+        <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Global Career Platform collects only the account information necessary to provide job applications, saved items, alerts, resumes, and freelance project workflows.
+        </p>
+        <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
+          <li><strong>First-Party Analytics:</strong> Uses anonymized visitor/session identifiers with automatic 90-day raw event expiration. Raw IP addresses are never stored.</li>
+          <li><strong>Do-Not-Track (DNT: 1):</strong> When your browser sends DNT: 1 or Global Privacy Control, no visitor/session identifiers are generated or persisted and no tracking events are sent.</li>
+          <li><strong>Contact Privacy (OD-18):</strong> Freelancer and Client direct contact details remain private until a proposal is accepted.</li>
+        </ul>
+      }
+      @case ('terms') {
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Terms &amp; Conditions (Draft)</h1>
+        <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          By using Global Career Platform, candidates, employers, freelancers, and clients agree to provide accurate listing and profile information without spam, misleading URLs, or unauthorized scraping.
+        </p>
+        <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
+          <li><strong>Direct-Connect Marketplace (OD-06):</strong> The platform currently operates without on-platform escrow or payment processing.</li>
+          <li><strong>Pre-Moderation:</strong> Employer jobs, freelance profiles, and freelance projects undergo moderation before public listing.</li>
+        </ul>
+      }
+      @case ('disclaimer') {
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Official Source Disclaimer (Draft)</h1>
+        <p class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Global Career Platform is an independent career information portal and is not affiliated with any government agency or examination board.
+        </p>
+        <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
+          <li>Every Government Job, Result, Admit Card, Answer Key, Scholarship, Admission, and Exam Calendar links to an official source URL.</li>
+          <li>Users must verify dates, eligibility, and application instructions directly on the official government website before applying.</li>
+        </ul>
+      }
+    }
+  </article>
+</div>

@@ -187,3 +187,16 @@ Covers Government Jobs, Results, Admit Cards, Answer Keys, Exam Calendars, Sylla
 5. **`GovernmentPost` (`backend/src/models/governmentPost.model.js`):**
    - Added `{ verificationStatus: 1, isDeleted: 1, publishedAt: -1 }` for cross-country/cross-type Global Search and Alerts Hub queries.
 6. **Production Index Sync Note:** Ensure `syncIndexes()` (or explicit index migration) runs on deployment when `autoIndex` is disabled in production.
+
+---
+
+## Phase 6 Schema & Index Sync (Analytics & Platform Insights)
+
+1. **`AnalyticsEvent` (`backend/src/models/analyticsEvent.model.js` -> `analytics_events`):**
+   - Privacy-conscious first-party events (`PAGE_VIEW`, `LISTING_VIEW`, `APPLY_CLICK`, `ALERT_CLICK`, `SEARCH`, `TOOL_USE`, `RESUME_EXPORT`, `SAVE_ITEM`). Stores zero raw IPs, zero verbatim User-Agents, and zero user IDs/emails.
+   - Indexes: `{ expiresAt: 1 }` (`expireAfterSeconds: 0` — 90-day TTL per `OD-49`), `{ dateKey: 1, portalCode: 1, countryCode: 1, eventType: 1 }`, `{ dateKey: 1, eventType: 1, searchKeyword: 1 }`.
+2. **`DailyAnalytics` (`backend/src/models/dailyAnalytics.model.js` -> `daily_analytics`):**
+   - Pre-aggregated UTC daily summaries computed via `$addToSet` (`visitorId`, `sessionId`) + `$size` so page views never inflate unique visitors.
+   - Indexes: `{ dateKey: 1, portalCode: 1, countryCode: 1 }` (`unique: true`), `{ date: -1, portalCode: 1, countryCode: 1 }`, `{ expiresAt: 1 }` (`expireAfterSeconds: 0` — 730-day TTL per `OD-49`).
+3. **`AnalyticsRollupLock` (`backend/src/models/analyticsRollupLock.model.js` -> `analytics_rollup_locks`):**
+   - Atomic multi-process lease lock (`lockKey` unique, `lockedUntil` TTL index) preventing duplicate rollups across Node processes (`OD-50`).

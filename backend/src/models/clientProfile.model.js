@@ -55,6 +55,22 @@ const clientProfileSchema = new mongoose.Schema(
       maxlength: 500,
       default: null
     },
+    completedProjectsCount: {
+      type: Number,
+      min: 0,
+      default: 0
+    },
+    ratingAverage: {
+      type: Number,
+      min: 0,
+      max: 5,
+      default: 0
+    },
+    ratingCount: {
+      type: Number,
+      min: 0,
+      default: 0
+    },
     isDeleted: {
       type: Boolean,
       default: false
