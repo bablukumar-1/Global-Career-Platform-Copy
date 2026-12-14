@@ -33,7 +33,12 @@ export class AdminManagementComponent implements OnInit {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
+  readonly showAdminPassword = signal(false);
   readonly admins = signal<SafeUser[]>([]);
+
+  toggleAdminPasswordVisibility(): void {
+    this.showAdminPassword.update((v) => !v);
+  }
   readonly confirmRevokeId = signal<string | null>(null);
 
   readonly manageOpen = signal(false);

@@ -221,6 +221,7 @@ export const listPublicJobsQuerySchema = z.object({
   salaryCurrency: z.string().trim().toUpperCase().max(10).optional(),
   employerId: objectIdSchema.optional(),
   publishedAfter: z.coerce.date().optional(),
+  sort: z.enum(['newest', 'salary_desc', 'experience_asc']).optional().default('newest'),
   q: z.string().trim().max(120).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12)

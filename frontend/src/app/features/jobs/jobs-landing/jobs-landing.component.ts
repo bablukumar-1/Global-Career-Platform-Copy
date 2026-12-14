@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import {
   JobEmploymentType,
@@ -24,6 +25,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     ListingCardComponent,
     LoadingStateComponent,
     EmptyStateComponent,
@@ -48,6 +50,17 @@ export class JobsLandingComponent implements OnInit {
   readonly locations = signal<LocationNode[]>([]);
   readonly categories = signal<CategoryRecord[]>([]);
   readonly skills = signal<SkillRecord[]>([]);
+  readonly mobileFiltersOpen = signal(false);
+  private readonly filterRevision = signal(0);
+  readonly openGroups = signal<Record<string, boolean>>({
+    location: true,
+    experience: true,
+    salary: true,
+    type: true,
+    workMode: true,
+    datePosted: true,
+    taxonomy: true
+  });
 
   readonly filterForm = this.fb.nonNullable.group({
     q: [''],
@@ -59,8 +72,54 @@ export class JobsLandingComponent implements OnInit {
     workMode: ['' as JobWorkMode | ''],
     experienceYears: [''],
     salaryMin: [''],
-    salaryCurrency: ['']
+    salaryMax: [''],
+    salaryCurrency: [''],
+    datePostedDays: [''],
+    sort: ['newest' as 'newest' | 'salary_desc' | 'experience_asc']
   });
+
+  readonly activeFilterChips = computed(() => {
+    this.filterRevision();
+    const raw = this.filterForm.getRawValue();
+    const chips: Array<{ key: string; label: string }> = [];
+    if (raw.q.trim()) chips.push({ key: 'q', label: `Keyword: ${raw.q.trim()}` });
+    if (raw.countryCode) chips.push({ key: 'countryCode', label: `Country: ${raw.countryCode}` });
+    if (raw.locationId) {
+      const loc = this.locations().find((l) => l._id === raw.locationId);
+      chips.push({ key: 'locationId', label: `Location: ${loc?.name || 'Selected'}` });
+    }
+    if (raw.employmentType) chips.push({ key: 'employmentType', label: raw.employmentType.replace('_', ' ') });
+    if (raw.workMode) chips.push({ key: 'workMode', label: raw.workMode });
+    if (raw.experienceYears !== '') chips.push({ key: 'experienceYears', label: `${raw.experienceYears}+ yrs exp` });
+    if (raw.salaryMin !== '') chips.push({ key: 'salaryMin', label: `Min Salary: ${raw.salaryCurrency || ''} ${raw.salaryMin}`.trim() });
+    if (raw.salaryMax !== '') chips.push({ key: 'salaryMax', label: `Max Salary: ${raw.salaryCurrency || ''} ${raw.salaryMax}`.trim() });
+    if (raw.datePostedDays) chips.push({ key: 'datePostedDays', label: `Last ${raw.datePostedDays}d` });
+    if (raw.categoryId) {
+      const cat = this.categories().find((c) => c._id === raw.categoryId);
+      chips.push({ key: 'categoryId', label: `Industry: ${cat?.name || 'Selected'}` });
+    }
+    if (raw.skillId) {
+      const sk = this.skills().find((s) => s._id === raw.skillId);
+      chips.push({ key: 'skillId', label: `Skill: ${sk?.name || 'Selected'}` });
+    }
+    return chips;
+  });
+
+  toggleGroup(group: string): void {
+    this.openGroups.update((curr) => ({ ...curr, [group]: !curr[group] }));
+  }
+
+  removeChip(key: string): void {
+    const ctrl = this.filterForm.get(key);
+    if (ctrl) {
+      ctrl.setValue('');
+      if (key === 'countryCode') {
+        this.locations.set([]);
+        this.filterForm.controls.locationId.setValue('');
+      }
+      this.loadJobs(1);
+    }
+  }
 
   ngOnInit(): void {
     this.seoService.updateMeta({
@@ -108,9 +167,18 @@ export class JobsLandingComponent implements OnInit {
   }
 
   loadJobs(page: number): void {
+    this.filterRevision.update((n) => n + 1);
     const raw = this.filterForm.getRawValue();
     this.loading.set(true);
     this.errorMessage.set(null);
+
+    let publishedAfter: string | undefined;
+    if (raw.datePostedDays) {
+      const days = Number(raw.datePostedDays);
+      if (Number.isFinite(days) && days > 0) {
+        publishedAfter = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      }
+    }
 
     this.jobsService
       .listPublicJobs({
@@ -123,7 +191,10 @@ export class JobsLandingComponent implements OnInit {
         workMode: raw.workMode || undefined,
         experienceYears: raw.experienceYears !== '' ? Number(raw.experienceYears) : null,
         salaryMin: raw.salaryMin !== '' ? Number(raw.salaryMin) : null,
+        salaryMax: raw.salaryMax !== '' ? Number(raw.salaryMax) : null,
         salaryCurrency: raw.salaryCurrency.trim() || undefined,
+        publishedAfter,
+        sort: raw.sort,
         page,
         limit: 12
       })
@@ -143,7 +214,7 @@ export class JobsLandingComponent implements OnInit {
   resetFilters(): void {
     this.filterForm.reset({
       q: '',
-      countryCode: this.siteContext.selectedCountryCode(),
+      countryCode: '',
       locationId: '',
       categoryId: '',
       skillId: '',
@@ -151,8 +222,13 @@ export class JobsLandingComponent implements OnInit {
       workMode: '',
       experienceYears: '',
       salaryMin: '',
-      salaryCurrency: ''
+      salaryMax: '',
+      salaryCurrency: '',
+      datePostedDays: '',
+      sort: 'newest'
     });
+    this.locations.set([]);
+    this.mobileFiltersOpen.set(false);
     this.loadJobs(1);
   }
 

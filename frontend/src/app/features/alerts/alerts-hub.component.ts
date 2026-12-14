@@ -1,5 +1,5 @@
-import { CommonModule, DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe, isPlatformBrowser } from '@angular/common';
+import { Component, HostListener, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../core/services/admin-owner.service';
@@ -11,7 +11,6 @@ import { SiteContextService } from '../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
-import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 
 @Component({
   selector: 'app-alerts-hub',
@@ -23,8 +22,7 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
     RouterLink,
     LoadingStateComponent,
     EmptyStateComponent,
-    ErrorStateComponent,
-    PaginationComponent
+    ErrorStateComponent
   ],
   templateUrl: './alerts-hub.component.html',
   styleUrl: './alerts-hub.component.css'
@@ -32,16 +30,20 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
 export class AlertsHubComponent implements OnInit {
   private readonly alertService = inject(AlertService);
   private readonly seoService = inject(SeoService);
+  private readonly platformId = inject(PLATFORM_ID);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
 
   readonly govSections = GOV_SECTIONS;
   readonly loading = signal(true);
+  readonly loadingMore = signal(false);
+  readonly loadMoreError = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly items = signal<AlertsHubItem[]>([]);
   readonly disabledPortals = signal<string[]>([]);
   readonly preferencesApplied = signal(false);
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 15, total: 0, totalPages: 1 });
+  readonly hasMore = computed(() => this.meta().page < this.meta().totalPages);
 
   readonly selectedPortal = signal<'GOV' | 'PRIVATE' | ''>('');
   readonly selectedCountry = signal<string>('');
@@ -57,9 +59,27 @@ export class AlertsHubComponent implements OnInit {
     this.loadAlerts(1);
   }
 
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.loading() || this.loadingMore() || !this.hasMore()) return;
+    const scrollBottom = window.innerHeight + window.scrollY;
+    const docHeight = document.documentElement.scrollHeight;
+    if (docHeight - scrollBottom <= 280) {
+      this.loadNextBatch();
+    }
+  }
+
   loadAlerts(page = 1): void {
-    this.loading.set(true);
-    this.errorMessage.set(null);
+    const isFirstPage = page === 1;
+    if (isFirstPage) {
+      this.loading.set(true);
+      this.errorMessage.set(null);
+      this.loadMoreError.set(null);
+    } else {
+      this.loadingMore.set(true);
+      this.loadMoreError.set(null);
+    }
 
     this.alertService
       .getHub({
@@ -72,17 +92,37 @@ export class AlertsHubComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
-          this.items.set(res.items);
+          if (isFirstPage) {
+            this.items.set(res.items);
+            this.loading.set(false);
+          } else {
+            this.items.update((existing) => {
+              const seen = new Set(existing.map((it) => `${it.targetType}:${it.id}`));
+              const uniqueNew = res.items.filter((it) => !seen.has(`${it.targetType}:${it.id}`));
+              return [...existing, ...uniqueNew];
+            });
+            this.loadingMore.set(false);
+          }
           this.disabledPortals.set(res.disabledPortals);
           this.preferencesApplied.set(res.preferencesApplied);
           this.meta.set(res.meta);
-          this.loading.set(false);
         },
         error: (err) => {
-          this.errorMessage.set(err?.error?.error?.message || 'Unable to load alerts.');
-          this.loading.set(false);
+          const msg = err?.error?.error?.message || 'Unable to load alerts.';
+          if (isFirstPage) {
+            this.errorMessage.set(msg);
+            this.loading.set(false);
+          } else {
+            this.loadMoreError.set(msg);
+            this.loadingMore.set(false);
+          }
         }
       });
+  }
+
+  loadNextBatch(): void {
+    if (this.loading() || this.loadingMore() || !this.hasMore()) return;
+    this.loadAlerts(this.meta().page + 1);
   }
 
   resetFilters(): void {

@@ -13,9 +13,11 @@ export const SUPPORT_INQUIRY_CATEGORIES = Object.freeze([
 ]);
 
 export const SUPPORT_INQUIRY_STATUSES = Object.freeze([
+  'NEW',
+  'IN_REVIEW',
+  'RESOLVED',
   'OPEN',
   'IN_PROGRESS',
-  'RESOLVED',
   'CLOSED'
 ]);
 

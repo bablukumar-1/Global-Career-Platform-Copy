@@ -269,6 +269,9 @@ export class JobsService {
     salaryMin?: number | null;
     salaryMax?: number | null;
     salaryCurrency?: string;
+    employerId?: string;
+    publishedAfter?: string;
+    sort?: 'newest' | 'salary_desc' | 'experience_asc';
     q?: string;
     page?: number;
     limit?: number;
@@ -293,6 +296,8 @@ export class JobsService {
       params = params.set('salaryMax', options.salaryMax);
     }
     if (options.salaryCurrency) params = params.set('salaryCurrency', options.salaryCurrency);
+    if (options.publishedAfter) params = params.set('publishedAfter', options.publishedAfter);
+    if (options.sort && options.sort !== 'newest') params = params.set('sort', options.sort);
     if (options.q) params = params.set('q', options.q);
 
     return this.http
@@ -507,6 +512,9 @@ export class JobsService {
     countryCode?: string;
     publicationStatus?: JobPublicationStatus | '';
     verificationStatus?: string;
+    employerId?: string;
+    publishedAfter?: string;
+    sort?: 'newest' | 'salary_desc' | 'experience_asc';
     q?: string;
     page?: number;
     limit?: number;

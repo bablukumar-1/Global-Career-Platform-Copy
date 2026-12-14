@@ -81,6 +81,50 @@
         </button>
       </div>
     </form>
+
+    <!-- Job Discovery First Quick Links -->
+    <div class="mx-auto mt-5 flex max-w-4xl flex-wrap items-center justify-center gap-2.5 text-xs">
+      <a routerLink="/jobs" class="btn-secondary px-3.5 py-2">Browse Private Jobs</a>
+      <a routerLink="/gov" class="btn-secondary px-3.5 py-2">Government Jobs &amp; Exams</a>
+      <a routerLink="/alerts" class="btn-secondary px-3.5 py-2">Job Alerts</a>
+      <a routerLink="/employers" class="btn-secondary px-3.5 py-2">For Employers</a>
+    </div>
+  </div>
+</section>
+
+<!-- Latest Opportunities (Job Discovery First) -->
+<section class="border-b border-slate-200 py-10 sm:py-12 dark:border-slate-800" aria-labelledby="latest-heading">
+  <div class="container-page space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 id="latest-heading" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          Latest Opportunities
+        </h2>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Published Private Jobs and Government Notifications — browse freely without signing in.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a routerLink="/jobs" class="btn-secondary px-3 py-1.5 text-xs">All Private Jobs &rarr;</a>
+        <a routerLink="/gov" class="btn-secondary px-3 py-1.5 text-xs">All Government Posts &rarr;</a>
+      </div>
+    </div>
+
+    @if (latestOpportunities().length === 0) {
+      <app-empty-state
+        title="No published opportunities yet"
+        description="Listings will appear here automatically once Government Posts or Private Jobs are published via the backend."
+        actionLabel="Explore Government Portal"
+        actionRoute="/gov"
+      />
+    } @else {
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        @for (card of latestOpportunities(); track card.itemId) {
+          <app-listing-card [item]="card" />
+        }
+      </div>
+    }
   </div>
 </section>
 
@@ -181,47 +225,29 @@
   </div>
 </section>
 
-<!-- Latest Opportunities (Real Data or Proper Empty State) + Live API Health -->
-<section class="py-12 sm:py-16" aria-labelledby="latest-heading">
-  <div class="container-page space-y-8">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 id="latest-heading" class="text-2xl font-bold tracking-tight text-slate-900">
-          Latest Opportunities
-        </h2>
-        <p class="mt-1 text-sm text-slate-600">
-          Showing verified listings for {{ siteContext.selectedCountry().name }} ({{ siteContext.selectedCountry().code }}).
-        </p>
-      </div>
-
-      <!-- Compact Live Platform Health Indicator -->
-      <div class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
-        @if (healthLoading()) {
-          <span class="h-2 w-2 animate-pulse rounded-full bg-amber-500"></span>
-          <span>Checking API...</span>
-        } @else if (healthError()) {
-          <span class="h-2 w-2 rounded-full bg-red-500"></span>
-          <span>API Offline</span>
-        } @else {
-          @if (healthData(); as health) {
-            <span
-              class="h-2 w-2 rounded-full"
-              [class.bg-emerald-500]="health.database.connected"
-              [class.bg-amber-500]="!health.database.connected"
-            ></span>
-            <span>API: {{ health.status | uppercase }} &bull; DB: {{ health.database.status }}</span>
-          }
+<!-- Platform Status -->
+<section class="py-8" aria-label="Platform status">
+  <div class="container-page flex flex-wrap items-center justify-between gap-4">
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      Verified public listings for {{ siteContext.selectedCountry().name }} ({{ siteContext.selectedCountry().code }}).
+    </p>
+    <div class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+      @if (healthLoading()) {
+        <span class="h-2 w-2 animate-pulse rounded-full bg-amber-500"></span>
+        <span>Checking API...</span>
+      } @else if (healthError()) {
+        <span class="h-2 w-2 rounded-full bg-red-500"></span>
+        <span>API Offline</span>
+      } @else {
+        @if (healthData(); as health) {
+          <span
+            class="h-2 w-2 rounded-full"
+            [class.bg-emerald-500]="health.database.connected"
+            [class.bg-amber-500]="!health.database.connected"
+          ></span>
+          <span>API: {{ health.status | uppercase }} &bull; DB: {{ health.database.status }}</span>
         }
-      </div>
+      }
     </div>
-
-    @if (latestOpportunities.length === 0) {
-      <app-empty-state
-        title="No published opportunities yet"
-        description="Listings will appear here automatically once Government Posts, Private Jobs, or Freelance Projects are published via the backend."
-        actionLabel="Explore Government Portal"
-        actionRoute="/gov"
-      />
-    }
   </div>
 </section>

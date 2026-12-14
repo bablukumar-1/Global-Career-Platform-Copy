@@ -149,12 +149,24 @@
         }
       </div>
 
-      <app-pagination
-        class="mt-6 block"
-        [currentPage]="meta().page"
-        [totalPages]="meta().totalPages"
-        (pageChange)="loadAlerts($event)"
-      />
+      <div class="mt-6 flex flex-col items-center gap-3">
+        @if (loadingMore()) {
+          <app-loading-state message="Loading more alerts..." />
+        } @else if (loadMoreError()) {
+          <div role="alert" class="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs text-red-800">
+            <span>{{ loadMoreError() }}</span>
+            <button type="button" (click)="loadNextBatch()" class="btn-secondary px-3 py-1 text-xs">
+              Retry
+            </button>
+          </div>
+        } @else if (hasMore()) {
+          <button type="button" (click)="loadNextBatch()" class="btn-secondary text-xs">
+            Load More Alerts ({{ items().length }} of {{ meta().total }})
+          </button>
+        } @else {
+          <p class="text-xs text-slate-500">All {{ meta().total }} matching alerts loaded.</p>
+        }
+      </div>
     }
   </div>
 </section>

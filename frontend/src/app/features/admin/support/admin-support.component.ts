@@ -68,7 +68,9 @@ export class AdminSupportComponent implements OnInit {
 
   startTriage(item: SupportInquiryRecord): void {
     this.editingId.set(item._id);
-    this.nextStatus.set(item.status === 'OPEN' ? 'IN_PROGRESS' : item.status);
+    this.nextStatus.set(
+      item.status === 'OPEN' || item.status === 'NEW' ? 'IN_REVIEW' : item.status
+    );
     this.resolutionNote.set(item.resolutionNote || '');
     this.successMessage.set(null);
     this.errorMessage.set(null);

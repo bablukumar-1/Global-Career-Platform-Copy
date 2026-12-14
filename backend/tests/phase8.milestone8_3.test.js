@@ -85,6 +85,16 @@ test('Phase 8.3: Contact & Support Inquiry Persistence + Admin/Owner Triage (OD-
   assert.equal(adminList.body.data.items.length, 1);
   assert.equal(adminList.body.data.items[0].message.includes('<b>'), false);
 
+  const patchInReview = await request(app)
+    .patch(`/api/v1/support/admin/inquiries/${inquiryId}`)
+    .set('Authorization', `Bearer ${adminToken}`)
+    .send({
+      status: 'IN_REVIEW',
+      resolutionNote: 'Reviewing the submitted official government URL.'
+    });
+  assert.equal(patchInReview.status, 200);
+  assert.equal(patchInReview.body.data.inquiry.status, 'IN_REVIEW');
+
   const patchRes = await request(app)
     .patch(`/api/v1/support/admin/inquiries/${inquiryId}`)
     .set('Authorization', `Bearer ${adminToken}`)
@@ -100,11 +110,11 @@ test('Phase 8.3: Contact & Support Inquiry Persistence + Admin/Owner Triage (OD-
     resourceId: inquiryId,
     action: 'SUPPORT_INQUIRY_UPDATED'
   });
-  assert.equal(auditCount, 1);
+  assert.equal(auditCount, 2);
 
   const ownerNotifCount = await OwnerNotification.countDocuments({
     resourceId: inquiryId,
     action: 'SUPPORT_INQUIRY_UPDATED'
   });
-  assert.equal(ownerNotifCount, 1);
+  assert.equal(ownerNotifCount, 2);
 });

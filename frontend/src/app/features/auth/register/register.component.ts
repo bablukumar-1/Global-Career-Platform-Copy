@@ -1,15 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PublicRegisterRole } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
+import { AuthShellComponent } from '../../../shared/components/auth-shell/auth-shell.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, AuthShellComponent],
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
@@ -22,8 +23,20 @@ export class RegisterComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly showPassword = signal(false);
+  readonly showConfirmPassword = signal(false);
+  readonly confirmPassword = signal('');
+  readonly confirmTouched = signal(false);
   readonly intent = signal<string | null>(null);
   readonly preservedQueryParams = signal<Record<string, string>>({});
+
+  togglePasswordVisibility(): void {
+    this.showPassword.update((v) => !v);
+  }
+
+  toggleConfirmPasswordVisibility(): void {
+    this.showConfirmPassword.update((v) => !v);
+  }
 
   readonly roles: ReadonlyArray<{ value: PublicRegisterRole; label: string }> = [
     { value: 'CANDIDATE', label: 'Candidate / Job Seeker' },
@@ -65,8 +78,13 @@ export class RegisterComponent implements OnInit {
   }
 
   onSubmit(): void {
+    this.confirmTouched.set(true);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (this.confirmPassword() !== this.form.controls.password.value) {
+      this.errorMessage.set('Password and Confirm password must match.');
       return;
     }
 

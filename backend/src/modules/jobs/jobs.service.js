@@ -728,12 +728,19 @@ export async function listPublicJobs(filters = {}) {
     });
   }
 
+  const sortMap = {
+    newest: { publishedAt: -1, createdAt: -1 },
+    salary_desc: { salaryMax: -1, salaryMin: -1, publishedAt: -1 },
+    experience_asc: { experienceMinYears: 1, publishedAt: -1 }
+  };
+  const sortOrder = sortMap[filters.sort] || sortMap.newest;
+
   const [items, total] = await Promise.all([
     Job.find(query)
       .populate('locationIds', 'name slug levelKey levelDepth countryCode')
       .populate('categoryId', 'name slug')
       .populate('skillIds', 'name slug')
-      .sort({ publishedAt: -1, createdAt: -1 })
+      .sort(sortOrder)
       .skip(skip)
       .limit(limit)
       .lean(),

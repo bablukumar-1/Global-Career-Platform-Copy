@@ -11,7 +11,13 @@ export type SupportInquiryCategory =
   | 'BUG_REPORT'
   | 'PARTNERSHIP';
 
-export type SupportInquiryStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+export type SupportInquiryStatus =
+  | 'NEW'
+  | 'IN_REVIEW'
+  | 'RESOLVED'
+  | 'OPEN'
+  | 'IN_PROGRESS'
+  | 'CLOSED';
 
 export interface SupportInquiryRecord {
   _id: string;
