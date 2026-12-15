@@ -10,6 +10,7 @@ import { requirePortalEnabled } from '../portals/portals.service.js';
 import {
   createUserResumeHandler,
   deleteUserResumeHandler,
+  duplicateUserResumeHandler,
   getUserResumeHandler,
   listUserResumesHandler,
   setDefaultUserResumeHandler,
@@ -50,6 +51,14 @@ router.patch(
   authenticate,
   validateRequest({ params: resumeIdParamSchema }),
   setDefaultUserResumeHandler
+);
+router.post(
+  '/resumes/:id/duplicate',
+  requirePortalEnabled('TOOLS'),
+  authenticate,
+  resumeMutationLimiter,
+  validateRequest({ params: resumeIdParamSchema }),
+  duplicateUserResumeHandler
 );
 router.delete(
   '/resumes/:id',

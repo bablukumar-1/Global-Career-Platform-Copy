@@ -45,9 +45,9 @@ export class AlertsHubComponent implements OnInit {
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 15, total: 0, totalPages: 1 });
   readonly hasMore = computed(() => this.meta().page < this.meta().totalPages);
 
-  readonly selectedPortal = signal<'GOV' | 'PRIVATE' | ''>('');
+  readonly selectedPortal = signal<'GOV' | 'PRIVATE' | 'FREELANCE' | ''>('');
   readonly selectedCountry = signal<string>('');
-  readonly selectedPostType = signal<GovPostType | 'PRIVATE_JOB' | ''>('');
+  readonly selectedPostType = signal<GovPostType | 'PRIVATE_JOB' | 'FREELANCE_PROJECT' | ''>('');
   readonly usePreferences = signal(false);
 
   ngOnInit(): void {

@@ -5,6 +5,7 @@
 import {
   createUserResume,
   deleteUserResume,
+  duplicateUserResume,
   getUserResumeById,
   listUserResumes,
   setDefaultUserResume,
@@ -67,6 +68,15 @@ export async function deleteUserResumeHandler(req, res, next) {
   try {
     const result = await deleteUserResume(req.user, req.params.id, reqMeta(req));
     return res.json({ success: true, data: result });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function duplicateUserResumeHandler(req, res, next) {
+  try {
+    const resume = await duplicateUserResume(req.user, req.params.id, reqMeta(req));
+    return res.status(201).json({ success: true, data: { resume } });
   } catch (err) {
     return next(err);
   }

@@ -60,3 +60,15 @@ It unifies **five major portals** under a single modular monolith architecture:
   - Private Jobs: minimum **10** genuine, employer-provided, approved and published job posts.
   - Draft, rejected, expired, and unpublished records do not count; listings must never be fabricated or bypass verification/moderation. If fewer than 10 eligible listings exist, the platform displays the actual count.
 - **Rating & Review System:** Planned for a future phase; **not implemented** in Phase 3.
+
+## Local Owner Initialization (Development / Test Only)
+
+To initialize the single `OWNER` account in a fresh local development database (never in production):
+
+```powershell
+$env:ALLOW_LOCAL_OWNER_INIT="true"; npm run bootstrap:owner --prefix backend
+```
+
+- Requires `ALLOW_LOCAL_OWNER_INIT=true` and rejects `NODE_ENV=production`.
+- Preserves any existing active `OWNER` account without modifying or overwriting credentials.
+- Hashes the password via the platform auth service and records an `OWNER_BOOTSTRAPPED` `AuditLog` entry.

@@ -605,7 +605,7 @@ export async function getAlertsHub(filters = {}, userId = null) {
       if (seenTargets.has(key)) continue;
       seenTargets.add(key);
       curatedItems.push(mapGovPostToAlert(target, { isPinned: row.isPinned, overrideTitle: row.title }));
-    } else {
+    } else if (row.targetType === 'JOB') {
       if (target.publicationStatus !== 'PUBLISHED' || target.verificationStatus !== 'VERIFIED') continue;
       const key = `JOB:${target._id.toString()}`;
       if (seenTargets.has(key)) continue;
@@ -705,10 +705,13 @@ export async function getAlertsHub(filters = {}, userId = null) {
     if (!seenTargets.has(key)) {
       liveItems.push({
         id: proj._id.toString(),
+        targetType: 'FREELANCE_PROJECT',
         title: proj.title,
+        organization: proj.clientName || 'Freelance Client',
         postType: 'FREELANCE_PROJECT',
         portal: 'FREELANCE',
-        portalLabel: 'Freelance',
+        portalLabel: 'Freelancing Marketplace',
+        categoryLabel: 'Freelance Project',
         countryCode: proj.countryCode,
         locationLabel: proj.workMode === 'REMOTE' ? 'Remote' : proj.locationId?.name || proj.countryCode,
         publishedAt: proj.publishedAt || proj.createdAt,

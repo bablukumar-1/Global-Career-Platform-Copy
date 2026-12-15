@@ -21,11 +21,11 @@ export interface TickerAlertRecord {
 
 export interface AlertsHubItem {
   id: string;
-  targetType: 'GOV_POST' | 'JOB';
+  targetType: 'GOV_POST' | 'JOB' | 'FREELANCE_PROJECT';
   title: string;
   organization: string;
-  postType: GovPostType | 'PRIVATE_JOB';
-  portal: 'GOV' | 'PRIVATE';
+  postType: GovPostType | 'PRIVATE_JOB' | 'FREELANCE_PROJECT';
+  portal: 'GOV' | 'PRIVATE' | 'FREELANCE';
   portalLabel: string;
   categoryLabel: string;
   countryCode: string;
@@ -148,9 +148,9 @@ export class AlertService {
 
   getHub(
     options: {
-      portal?: 'GOV' | 'PRIVATE' | '';
+      portal?: 'GOV' | 'PRIVATE' | 'FREELANCE' | '';
       countryCode?: string;
-      postType?: GovPostType | 'PRIVATE_JOB' | '';
+      postType?: GovPostType | 'PRIVATE_JOB' | 'FREELANCE_PROJECT' | '';
       usePreferences?: boolean;
       page?: number;
       limit?: number;

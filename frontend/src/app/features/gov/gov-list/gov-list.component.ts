@@ -10,13 +10,15 @@ import {
   GovService
 } from '../../../core/services/gov.service';
 import { LocationNode, LocationService } from '../../../core/services/location.service';
+import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
-import { ListingCardComponent, ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
+import { ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
 
 @Component({
   selector: 'app-gov-list',
@@ -25,11 +27,11 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    ListingCardComponent,
     LoadingStateComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent
+    PaginationComponent,
+    VerificationBadgeComponent
   ],
   templateUrl: './gov-list.component.html',
   styleUrl: './gov-list.component.css'
@@ -41,6 +43,7 @@ export class GovListComponent implements OnInit {
   private readonly govService = inject(GovService);
   private readonly locationService = inject(LocationService);
   private readonly seoService = inject(SeoService);
+  private readonly savedItemsService = inject(SavedItemsService);
   readonly siteContext = inject(SiteContextService);
 
   readonly sections = GOV_SECTIONS;
@@ -48,6 +51,13 @@ export class GovListComponent implements OnInit {
   readonly locationNodes = signal<LocationNode[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly posts = signal<GovPostRecord[]>([]);
+  readonly selectedPost = signal<GovPostRecord | null>(null);
+  readonly selectedSlug = signal<string | null>(null);
+  readonly mobileDetailOpen = signal(false);
+  readonly saveBusy = signal(false);
+  readonly saveGuestPrompt = signal(false);
+  readonly saveMessage = signal<string | null>(null);
   readonly cards = signal<ListingCardData[]>([]);
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 12, total: 0, totalPages: 1 });
 
@@ -58,6 +68,7 @@ export class GovListComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.savedItemsService.ensureLoaded();
     this.route.paramMap.subscribe((params) => {
       const country = params.get('country');
       const sectionSeg = params.get('section') || 'jobs';
@@ -67,12 +78,18 @@ export class GovListComponent implements OnInit {
       const matched = this.govService.getSectionBySegment(sectionSeg) ?? GOV_SECTIONS[0];
       this.currentSection.set(matched);
 
-      const q = this.route.snapshot.queryParamMap.get('q') || '';
-      this.filterForm.patchValue({ q, locationId: '' });
+      const qp = this.route.snapshot.queryParamMap;
+      const q = qp.get('q') || '';
+      const locationId = qp.get('locationId') || '';
+      const sort = (qp.get('sort') as 'latest' | 'deadline') || 'latest';
+      const page = Math.max(1, Number(qp.get('page') || 1) || 1);
+      this.selectedSlug.set(qp.get('selected'));
+      this.mobileDetailOpen.set(false);
+      this.filterForm.patchValue({ q, locationId, sort });
 
       this.updateSeo();
       this.loadLocationsForCountry();
-      this.loadPosts(1);
+      this.loadPosts(page, false);
     });
   }
 
@@ -94,10 +111,24 @@ export class GovListComponent implements OnInit {
     });
   }
 
-  loadPosts(page: number): void {
+  loadPosts(page: number, syncUrl = true): void {
     const { q, locationId, sort } = this.filterForm.getRawValue();
     this.loading.set(true);
     this.errorMessage.set(null);
+
+    if (syncUrl) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: {
+          q: q.trim() || null,
+          locationId: locationId || null,
+          sort: sort !== 'latest' ? sort : null,
+          page: page > 1 ? page : null,
+          selected: null
+        },
+        queryParamsHandling: 'merge'
+      });
+    }
 
     this.govService
       .listPublicPosts({
@@ -111,8 +142,13 @@ export class GovListComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
+          this.posts.set(res.items);
           this.cards.set(res.items.map((p) => this.toCard(p)));
           this.meta.set(res.meta);
+          const wanted = this.selectedSlug();
+          const matched = (wanted && res.items.find((p) => p.slug === wanted)) || res.items[0] || null;
+          this.selectedPost.set(matched);
+          this.selectedSlug.set(matched ? matched.slug : null);
           this.loading.set(false);
         },
         error: (err) => {
@@ -120,6 +156,62 @@ export class GovListComponent implements OnInit {
           this.loading.set(false);
         }
       });
+  }
+
+  selectPost(post: GovPostRecord, openMobile = true): void {
+    this.selectedPost.set(post);
+    this.selectedSlug.set(post.slug);
+    this.saveMessage.set(null);
+    this.saveGuestPrompt.set(false);
+    if (openMobile) {
+      this.mobileDetailOpen.set(true);
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { selected: post.slug },
+      queryParamsHandling: 'merge'
+    });
+  }
+
+  closeMobileDetail(): void {
+    this.mobileDetailOpen.set(false);
+  }
+
+  isSaved(postId: string): boolean {
+    return this.savedItemsService.isSaved('GOV_POST', postId);
+  }
+
+  onToggleSave(postId: string, event?: Event): void {
+    event?.stopPropagation();
+    if (this.saveBusy()) return;
+    this.saveBusy.set(true);
+    this.saveGuestPrompt.set(false);
+    this.saveMessage.set(null);
+
+    this.savedItemsService.toggleSave('GOV_POST', postId).subscribe({
+      next: (res) => {
+        this.saveBusy.set(false);
+        if (res.requiresAuth) {
+          this.saveGuestPrompt.set(true);
+          return;
+        }
+        this.saveMessage.set(
+          res.saved
+            ? 'Government post saved. View it anytime in Dashboard → Saved Items.'
+            : 'Government post removed from your saved items.'
+        );
+      },
+      error: (err) => {
+        this.saveBusy.set(false);
+        this.saveMessage.set(err?.error?.error?.message || 'Unable to update saved state.');
+      }
+    });
+  }
+
+  formatPostLocation(post: GovPostRecord): string {
+    return post.isNational
+      ? 'National'
+      : post.locationIds?.map((l) => l.name).join(', ') || post.countryCode;
   }
 
   private updateSeo(): void {

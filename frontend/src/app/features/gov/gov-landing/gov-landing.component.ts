@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GOV_SECTIONS, GovPostRecord, GovService } from '../../../core/services/gov.service';
@@ -74,6 +74,7 @@ export class GovLandingComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
 
+    this.loadTabPosts(this.activeTabSegment());
     this.govService.listPublicPosts({ countryCode, sort: 'latest', limit: 6 }).subscribe({
       next: (latestRes) => {
         this.latestCards.set(latestRes.items.map((p) => this.toCard(p)));
@@ -98,6 +99,54 @@ export class GovLandingComponent implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  readonly activeTabSegment = signal<string>('jobs');
+  readonly tabPosts = signal<GovPostRecord[]>([]);
+  readonly tabLoading = signal<boolean>(false);
+  readonly tabError = signal<string | null>(null);
+
+  readonly govTabs: ReadonlyArray<{ segment: string; postType: GovPostRecord['postType']; label: string }> = [
+    { segment: 'jobs', postType: 'JOB', label: 'Latest Jobs' },
+    { segment: 'results', postType: 'RESULT', label: 'Results' },
+    { segment: 'admit-cards', postType: 'ADMIT_CARD', label: 'Admit Cards' },
+    { segment: 'answer-keys', postType: 'ANSWER_KEY', label: 'Answer Keys' },
+    { segment: 'admissions', postType: 'ADMISSION', label: 'Admissions' },
+    { segment: 'scholarships', postType: 'SCHOLARSHIP', label: 'Scholarships' },
+    { segment: 'exam-calendars', postType: 'EXAM_CALENDAR', label: 'Exam Calendar' },
+    { segment: 'notifications', postType: 'NOTIFICATION', label: 'Notifications' }
+  ];
+
+  readonly activeTab = computed(
+    () => this.govTabs.find((t) => t.segment === this.activeTabSegment()) || this.govTabs[0]
+  );
+
+  selectTab(segment: string): void {
+    this.activeTabSegment.set(segment);
+    this.loadTabPosts(segment);
+  }
+
+  loadTabPosts(segment = this.activeTabSegment()): void {
+    const tab = this.govTabs.find((t) => t.segment === segment) || this.govTabs[0];
+    this.tabLoading.set(true);
+    this.tabError.set(null);
+    this.govService
+      .listPublicPosts({
+        countryCode: this.siteContext.selectedCountryCode(),
+        postType: tab.postType,
+        sort: 'latest',
+        limit: 15
+      })
+      .subscribe({
+        next: (res) => {
+          this.tabPosts.set(res.items);
+          this.tabLoading.set(false);
+        },
+        error: (err) => {
+          this.tabError.set(err?.error?.error?.message || `Unable to load ${tab.label}.`);
+          this.tabLoading.set(false);
+        }
+      });
   }
 
   private updateSeo(): void {

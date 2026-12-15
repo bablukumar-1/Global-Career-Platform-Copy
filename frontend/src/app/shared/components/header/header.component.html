@@ -147,20 +147,108 @@
               }
             </a>
           }
-          <a
-            routerLink="/dashboard"
-            routerLinkActive="text-indigo-700 bg-indigo-50"
-            class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-indigo-700"
-          >
-            Dashboard
-          </a>
-          <button
-            type="button"
-            (click)="onLogout()"
-            class="inline-flex h-8 items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            Logout
-          </button>
+          <div class="relative">
+            <button
+              type="button"
+              (click)="toggleProfileMenu()"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="profileMenuOpen()"
+              aria-label="Open account menu"
+              class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-700 text-xs font-extrabold tracking-wide text-white shadow-sm ring-2 ring-indigo-100 transition hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              {{ userInitials() }}
+            </button>
+
+            <div
+              role="menu"
+              aria-label="Account navigation"
+              [class.hidden]="!profileMenuOpen()"
+              [attr.aria-hidden]="!profileMenuOpen()"
+              class="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
+            >
+              @if (authService.currentUser(); as user) {
+                <div class="border-b border-slate-100 pb-3">
+                  <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-extrabold text-white">
+                      {{ userInitials() }}
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm font-bold text-slate-900">{{ user.fullName }}</p>
+                      <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+                    </div>
+                  </div>
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                      {{ roleBadgeLabel() }}
+                    </span>
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                      {{ user.countryCode }}
+                    </span>
+                  </div>
+                </div>
+              }
+
+              <div class="mt-2 space-y-1">
+                <a
+                  routerLink="/dashboard"
+                  (click)="closeProfileMenu()"
+                  role="menuitem"
+                  class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                >
+                  <span>Dashboard</span>
+                </a>
+                @if (authService.hasRole(['FREELANCER']) && siteContext.isPortalEnabled('FREELANCE')) {
+                  <a
+                    routerLink="/freelancer/profile"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>View Profile</span>
+                  </a>
+                }
+                @if (authService.hasRole(['EMPLOYER']) && siteContext.isPortalEnabled('PRIVATE')) {
+                  <a
+                    routerLink="/employer/jobs"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>Employer Workspace</span>
+                  </a>
+                }
+                @if (authService.hasRole(['OWNER', 'ADMIN'])) {
+                  <a
+                    routerLink="/admin"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>Admin Console</span>
+                  </a>
+                }
+                <a
+                  routerLink="/auth/change-password"
+                  (click)="closeProfileMenu()"
+                  role="menuitem"
+                  class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                >
+                  <span>Change Password</span>
+                </a>
+              </div>
+
+              <div class="mt-2 border-t border-slate-100 pt-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  (click)="onLogout()"
+                  class="flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       } @else {
         <div class="flex items-center gap-2 pl-1">
@@ -318,6 +406,13 @@
               class="btn-secondary flex-1 text-xs"
             >
               Dashboard
+            </a>
+            <a
+              routerLink="/auth/change-password"
+              (click)="closeMobileMenu()"
+              class="btn-secondary flex-1 text-xs"
+            >
+              Change Password
             </a>
             <button type="button" (click)="onLogout()" class="btn-primary flex-1 text-xs">
               Logout

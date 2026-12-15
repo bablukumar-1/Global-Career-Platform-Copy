@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
@@ -88,6 +88,7 @@ export class ProjectDirectoryComponent implements OnInit {
   }
 
   applyFilters(page = 1): void {
+    this.mobileFiltersOpen.set(false);
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
@@ -98,6 +99,63 @@ export class ProjectDirectoryComponent implements OnInit {
       queryParamsHandling: 'merge'
     });
     this.loadProjects(page);
+  }
+
+  readonly mobileFiltersOpen = signal(false);
+  readonly openGroups = signal<Record<string, boolean>>({
+    location: true,
+    category: true,
+    budget: true,
+    attributes: true
+  });
+
+  readonly activeFilterChips = computed(() => {
+    const chips: Array<{ key: string; label: string }> = [];
+    if (this.q().trim()) chips.push({ key: 'q', label: `Search: ${this.q().trim()}` });
+    if (this.countryCode()) chips.push({ key: 'countryCode', label: `Country: ${this.countryCode()}` });
+    if (this.locationId()) {
+      const loc = this.locations().find((l) => l._id === this.locationId());
+      chips.push({ key: 'locationId', label: `Location: ${loc?.name || 'Selected'}` });
+    }
+    if (this.categoryId()) {
+      const cat = this.categories().find((c) => c._id === this.categoryId());
+      chips.push({ key: 'categoryId', label: `Category: ${cat?.name || 'Selected'}` });
+    }
+    if (this.skillId()) {
+      const sk = this.skills().find((s) => s._id === this.skillId());
+      chips.push({ key: 'skillId', label: `Skill: ${sk?.name || 'Selected'}` });
+    }
+    if (this.pricingType()) {
+      chips.push({ key: 'pricingType', label: this.pricingType() === 'HOURLY' ? 'Hourly' : 'Fixed Price' });
+    }
+    if (this.workMode()) chips.push({ key: 'workMode', label: this.workMode() });
+    if (this.experienceLevel()) chips.push({ key: 'experienceLevel', label: `Level: ${this.experienceLevel()}` });
+    if (this.currency()) chips.push({ key: 'currency', label: `Currency: ${this.currency()}` });
+    if (this.minBudget() !== null) chips.push({ key: 'minBudget', label: `Min: ${this.minBudget()}` });
+    if (this.maxBudget() !== null) chips.push({ key: 'maxBudget', label: `Max: ${this.maxBudget()}` });
+    return chips;
+  });
+
+  toggleGroup(group: string): void {
+    this.openGroups.update((curr) => ({ ...curr, [group]: !curr[group] }));
+  }
+
+  removeChip(key: string): void {
+    if (key === 'q') this.q.set('');
+    else if (key === 'countryCode') {
+      this.countryCode.set('');
+      this.locationId.set('');
+      this.locations.set([]);
+    } else if (key === 'locationId') this.locationId.set('');
+    else if (key === 'categoryId') this.categoryId.set('');
+    else if (key === 'skillId') this.skillId.set('');
+    else if (key === 'pricingType') this.pricingType.set('');
+    else if (key === 'workMode') this.workMode.set('');
+    else if (key === 'experienceLevel') this.experienceLevel.set('');
+    else if (key === 'currency') this.currency.set('');
+    else if (key === 'minBudget') this.minBudget.set(null);
+    else if (key === 'maxBudget') this.maxBudget.set(null);
+    this.applyFilters(1);
   }
 
   resetFilters(): void {

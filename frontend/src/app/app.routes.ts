@@ -188,6 +188,14 @@ export const routes: Routes = [
     title: 'About — Global Career Platform'
   },
   {
+    path: 'how-to-find-a-job',
+    loadComponent: () =>
+      import('./features/how-to-find-job/how-to-find-job.component').then(
+        (m) => m.HowToFindJobComponent
+      ),
+    title: 'How to Find a Job — Global Career Platform'
+  },
+  {
     path: 'contact',
     loadComponent: () =>
       import('./features/contact/contact.component').then((m) => m.ContactComponent),

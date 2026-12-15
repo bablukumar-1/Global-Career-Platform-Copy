@@ -26,9 +26,96 @@ html.dark {
   --gcp-text-muted: #94a3b8;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body.printing-resume app-header,
+  body.printing-resume app-alert-ticker,
+  body.printing-resume app-footer,
+  body.printing-resume .print-hide,
+  body:has(#resume-print-root) app-header,
+  body:has(#resume-print-root) app-alert-ticker,
+  body:has(#resume-print-root) app-footer,
+  body:has(#resume-print-root) .print-hide,
+  body:has(.resume-sheet) app-header,
+  body:has(.resume-sheet) app-alert-ticker,
+  body:has(.resume-sheet) app-footer,
+  body:has(.resume-sheet) .print-hide {
+    display: none !important;
+  }
+
+  body.printing-resume,
+  body:has(#resume-print-root),
+  body:has(.resume-sheet) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-resume main,
+  body.printing-resume .container-page,
+  body.printing-resume .app-container,
+  body.printing-resume .grid,
+  body:has(#resume-print-root) main,
+  body:has(#resume-print-root) .container-page,
+  body:has(#resume-print-root) .app-container,
+  body:has(#resume-print-root) .grid,
+  body:has(.resume-sheet) main,
+  body:has(.resume-sheet) .container-page,
+  body:has(.resume-sheet) .app-container,
+  body:has(.resume-sheet) .grid {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  body.printing-resume #resume-print-root,
+  body:has(#resume-print-root) #resume-print-root,
+  body.printing-resume .resume-sheet,
+  body:has(.resume-sheet) .resume-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    transform: none !important;
+    zoom: 1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .resume-section,
+  .resume-entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .resume-section-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .resume-sheet a[href]::after {
+    content: none !important;
+  }
+}
+
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Nunito Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     scroll-behavior: smooth;
   }
 

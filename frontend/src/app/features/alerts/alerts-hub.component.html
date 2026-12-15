@@ -72,6 +72,7 @@
           <option [value]="sec.postType">{{ sec.label }}</option>
         }
         <option value="PRIVATE_JOB">Private Jobs</option>
+        <option value="FREELANCE_PROJECT">Freelance Projects</option>
       </select>
     </div>
 
@@ -132,7 +133,7 @@
                 </span>
                 @if (item.publishedAt) {
                   <span class="text-xs text-slate-500">
-                    {{ item.publishedAt | date: 'mediumDate' }}
+                    {{ item.publishedAt | date: 'medium' }}
                   </span>
                 }
               </div>

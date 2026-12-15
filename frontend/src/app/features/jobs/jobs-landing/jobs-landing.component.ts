@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
+import { AuthService } from '../../../core/services/auth.service';
 import {
   JobEmploymentType,
   JobsService,
@@ -10,42 +11,61 @@ import {
   PrivateJobRecord
 } from '../../../core/services/jobs.service';
 import { LocationNode, LocationService } from '../../../core/services/location.service';
+import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { CategoryRecord, SkillRecord, TaxonomyService } from '../../../core/services/taxonomy.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
-import { ListingCardComponent, ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
+import { ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
 
 @Component({
   selector: 'app-jobs-landing',
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    ListingCardComponent,
     LoadingStateComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent
+    PaginationComponent,
+    VerificationBadgeComponent
   ],
   templateUrl: './jobs-landing.component.html',
   styleUrl: './jobs-landing.component.css'
 })
 export class JobsLandingComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly jobsService = inject(JobsService);
   private readonly locationService = inject(LocationService);
   private readonly taxonomyService = inject(TaxonomyService);
   private readonly seoService = inject(SeoService);
+  private readonly savedItemsService = inject(SavedItemsService);
+  readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly jobs = signal<PrivateJobRecord[]>([]);
+  readonly selectedJob = signal<PrivateJobRecord | null>(null);
+  readonly selectedSlug = signal<string | null>(null);
+  readonly mobileDetailOpen = signal(false);
+  readonly saveBusy = signal(false);
+  readonly saveGuestPrompt = signal(false);
+  readonly saveMessage = signal<string | null>(null);
+  readonly applyClickMessage = signal<string | null>(null);
+  readonly coverNote = signal('');
+  readonly screeningAnswersMap = signal<Record<string, string>>({});
+  readonly submittingApplication = signal(false);
   readonly cards = signal<ListingCardData[]>([]);
+  private lastUrlFilterSignature = '';
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 12, total: 0, totalPages: 1 });
   readonly locations = signal<LocationNode[]>([]);
   readonly categories = signal<CategoryRecord[]>([]);
@@ -64,6 +84,7 @@ export class JobsLandingComponent implements OnInit {
 
   readonly filterForm = this.fb.nonNullable.group({
     q: [''],
+    where: [''],
     countryCode: [''],
     locationId: [''],
     categoryId: [''],
@@ -82,7 +103,8 @@ export class JobsLandingComponent implements OnInit {
     this.filterRevision();
     const raw = this.filterForm.getRawValue();
     const chips: Array<{ key: string; label: string }> = [];
-    if (raw.q.trim()) chips.push({ key: 'q', label: `Keyword: ${raw.q.trim()}` });
+    if (raw.q.trim()) chips.push({ key: 'q', label: `What: ${raw.q.trim()}` });
+    if (raw.where.trim()) chips.push({ key: 'where', label: `Where: ${raw.where.trim()}` });
     if (raw.countryCode) chips.push({ key: 'countryCode', label: `Country: ${raw.countryCode}` });
     if (raw.locationId) {
       const loc = this.locations().find((l) => l._id === raw.locationId);
@@ -128,8 +150,49 @@ export class JobsLandingComponent implements OnInit {
       canonicalPath: '/jobs'
     });
 
+    this.savedItemsService.ensureLoaded();
     this.loadFilterLookups();
-    this.loadJobs(1);
+
+    this.route.queryParamMap.subscribe((qp) => {
+      const page = Math.max(1, Number(qp.get('page') || 1) || 1);
+      const selected = qp.get('selected');
+      this.selectedSlug.set(selected);
+
+      const incoming = {
+        q: qp.get('q') || '',
+        where: qp.get('where') || '',
+        countryCode: qp.get('countryCode') || '',
+        locationId: qp.get('locationId') || '',
+        categoryId: qp.get('categoryId') || '',
+        skillId: qp.get('skillId') || '',
+        employmentType: (qp.get('employmentType') || '') as JobEmploymentType | '',
+        workMode: (qp.get('workMode') || '') as JobWorkMode | '',
+        experienceYears: qp.get('experienceYears') || '',
+        salaryMin: qp.get('salaryMin') || '',
+        salaryMax: qp.get('salaryMax') || '',
+        salaryCurrency: qp.get('salaryCurrency') || '',
+        datePostedDays: qp.get('datePostedDays') || '',
+        sort: (qp.get('sort') as 'newest' | 'salary_desc' | 'experience_asc') || 'newest'
+      };
+      const sig = JSON.stringify({ ...incoming, page });
+
+      if (sig === this.lastUrlFilterSignature && this.jobs().length > 0) {
+        if (selected) {
+          const found = this.jobs().find((j) => j.slug === selected);
+          if (found && this.selectedJob()?._id !== found._id) {
+            this.selectedJob.set(found);
+          }
+        }
+        return;
+      }
+
+      this.lastUrlFilterSignature = sig;
+      this.filterForm.patchValue(incoming, { emitEvent: false });
+      if (incoming.countryCode && this.locations().length === 0) {
+        this.loadLocations(incoming.countryCode);
+      }
+      this.loadJobs(page, false);
+    });
   }
 
   onCountryChange(): void {
@@ -166,11 +229,38 @@ export class JobsLandingComponent implements OnInit {
     });
   }
 
-  loadJobs(page: number): void {
+  loadJobs(page: number, syncUrl = true): void {
     this.filterRevision.update((n) => n + 1);
     const raw = this.filterForm.getRawValue();
     this.loading.set(true);
     this.errorMessage.set(null);
+
+    if (syncUrl) {
+      const sigObj = { ...raw, page };
+      this.lastUrlFilterSignature = JSON.stringify(sigObj);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: {
+          q: raw.q.trim() || null,
+          where: raw.where.trim() || null,
+          countryCode: raw.countryCode || null,
+          locationId: raw.locationId || null,
+          categoryId: raw.categoryId || null,
+          skillId: raw.skillId || null,
+          employmentType: raw.employmentType || null,
+          workMode: raw.workMode || null,
+          experienceYears: raw.experienceYears !== '' ? raw.experienceYears : null,
+          salaryMin: raw.salaryMin !== '' ? raw.salaryMin : null,
+          salaryMax: raw.salaryMax !== '' ? raw.salaryMax : null,
+          salaryCurrency: raw.salaryCurrency.trim() || null,
+          datePostedDays: raw.datePostedDays || null,
+          sort: raw.sort !== 'newest' ? raw.sort : null,
+          page: page > 1 ? page : null,
+          selected: null
+        },
+        queryParamsHandling: 'merge'
+      });
+    }
 
     let publishedAfter: string | undefined;
     if (raw.datePostedDays) {
@@ -180,15 +270,42 @@ export class JobsLandingComponent implements OnInit {
       }
     }
 
+    let resolvedCountryCode = raw.countryCode || undefined;
+    let resolvedLocationId = raw.locationId || undefined;
+    let resolvedWorkMode = raw.workMode || undefined;
+    let resolvedQ = raw.q.trim();
+
+    const whereTrim = raw.where.trim();
+    if (whereTrim) {
+      const lower = whereTrim.toLowerCase();
+      if (lower === 'remote') {
+        resolvedWorkMode = resolvedWorkMode || 'REMOTE';
+      } else {
+        const matchedCountry = this.siteContext
+          .countries()
+          .find((c) => c.code.toLowerCase() === lower || c.name.toLowerCase() === lower);
+        if (matchedCountry) {
+          resolvedCountryCode = resolvedCountryCode || matchedCountry.code;
+        } else {
+          const matchedLocation = this.locations().find((l) => l.name.toLowerCase() === lower);
+          if (matchedLocation) {
+            resolvedLocationId = resolvedLocationId || matchedLocation._id;
+          } else {
+            resolvedQ = [resolvedQ, whereTrim].filter(Boolean).join(' ');
+          }
+        }
+      }
+    }
+
     this.jobsService
       .listPublicJobs({
-        q: raw.q.trim() || undefined,
-        countryCode: raw.countryCode || undefined,
-        locationId: raw.locationId || undefined,
+        q: resolvedQ || undefined,
+        countryCode: resolvedCountryCode,
+        locationId: resolvedLocationId,
         categoryId: raw.categoryId || undefined,
         skillIds: raw.skillId || undefined,
         employmentType: raw.employmentType || undefined,
-        workMode: raw.workMode || undefined,
+        workMode: resolvedWorkMode,
         experienceYears: raw.experienceYears !== '' ? Number(raw.experienceYears) : null,
         salaryMin: raw.salaryMin !== '' ? Number(raw.salaryMin) : null,
         salaryMax: raw.salaryMax !== '' ? Number(raw.salaryMax) : null,
@@ -200,8 +317,13 @@ export class JobsLandingComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
+          this.jobs.set(res.items);
           this.cards.set(res.items.map((j) => this.toCard(j)));
           this.meta.set(res.meta);
+          const wantedSlug = this.selectedSlug();
+          const matched = (wantedSlug && res.items.find((j) => j.slug === wantedSlug)) || res.items[0] || null;
+          this.selectedJob.set(matched);
+          this.selectedSlug.set(matched ? matched.slug : null);
           this.loading.set(false);
         },
         error: (err) => {
@@ -211,9 +333,152 @@ export class JobsLandingComponent implements OnInit {
       });
   }
 
+  selectJob(job: PrivateJobRecord, openMobile = true): void {
+    this.selectedJob.set(job);
+    this.selectedSlug.set(job.slug);
+    this.applyClickMessage.set(null);
+    this.saveMessage.set(null);
+    this.saveGuestPrompt.set(false);
+    this.coverNote.set('');
+    this.screeningAnswersMap.set({});
+    if (openMobile) {
+      this.mobileDetailOpen.set(true);
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { selected: job.slug },
+      queryParamsHandling: 'merge'
+    });
+  }
+
+  closeMobileDetail(): void {
+    this.mobileDetailOpen.set(false);
+  }
+
+  isSaved(jobId: string): boolean {
+    return this.savedItemsService.isSaved('JOB', jobId);
+  }
+
+  onToggleSave(jobId: string, event?: Event): void {
+    event?.stopPropagation();
+    if (this.saveBusy()) return;
+    this.saveBusy.set(true);
+    this.saveGuestPrompt.set(false);
+    this.saveMessage.set(null);
+
+    this.savedItemsService.toggleSave('JOB', jobId).subscribe({
+      next: (res) => {
+        this.saveBusy.set(false);
+        if (res.requiresAuth) {
+          this.saveGuestPrompt.set(true);
+          return;
+        }
+        this.saveMessage.set(
+          res.saved
+            ? 'Job saved. View it anytime in Dashboard → Saved Items.'
+            : 'Job removed from your saved items.'
+        );
+      },
+      error: (err) => {
+        this.saveBusy.set(false);
+        this.saveMessage.set(err?.error?.error?.message || 'Unable to update saved state.');
+      }
+    });
+  }
+
+  setScreeningAnswer(questionId: string, value: string): void {
+    this.screeningAnswersMap.update((prev) => ({ ...prev, [questionId]: value }));
+  }
+
+  onApplySelected(record: PrivateJobRecord, event?: Event): void {
+    if (!this.authService.isAuthenticated()) {
+      event?.preventDefault();
+      void this.router.navigate(['/auth/login'], {
+        queryParams: {
+          returnUrl: `/jobs/detail/${record.slug}`,
+          applyJobId: record._id,
+          intent: 'apply'
+        }
+      });
+      return;
+    }
+
+    if (record.applyMode === 'INTERNAL') {
+      if (!this.authService.hasRole(['CANDIDATE'])) {
+        this.applyClickMessage.set('Only candidate accounts can submit internal job applications.');
+        return;
+      }
+      const answers = (record.screeningQuestions || [])
+        .map((q) => ({
+          questionId: q.questionId,
+          answer: (this.screeningAnswersMap()[q.questionId] || '').trim()
+        }))
+        .filter((a) => a.answer.length > 0);
+      this.submittingApplication.set(true);
+      this.applyClickMessage.set(null);
+      this.jobsService.applyInternalJob(record.slug, this.coverNote().trim() || null, answers).subscribe({
+        next: () => {
+          this.submittingApplication.set(false);
+          this.coverNote.set('');
+          this.screeningAnswersMap.set({});
+          this.applyClickMessage.set(
+            'Application submitted. You can track it in Dashboard → My Applications.'
+          );
+        },
+        error: (err) => {
+          this.submittingApplication.set(false);
+          this.applyClickMessage.set(err?.error?.error?.message || 'Unable to submit application.');
+        }
+      });
+      return;
+    }
+
+    this.jobsService.recordApplyClick(record.slug).subscribe({
+      next: (res) => {
+        if (res.applicationStatus === 'APPLICATION_LINK_OPENED') {
+          this.applyClickMessage.set(
+            'External application link opened and recorded in your Applications history (status: APPLICATION_LINK_OPENED).'
+          );
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  formatJobLocation(job: PrivateJobRecord): string {
+    return job.workMode === 'REMOTE'
+      ? `Remote (${job.countryCode})`
+      : job.locationIds?.map((l) => l.name).join(', ') || job.countryCode;
+  }
+
+  formatJobSalary(job: PrivateJobRecord): string | null {
+    if (job.salaryMin === null || job.salaryMin === undefined) return null;
+    return `${job.salaryCurrency || ''} ${job.salaryMin}${job.salaryMax ? ' - ' + job.salaryMax : '+'}`.trim();
+  }
+
+  formatWorkMode(mode: JobWorkMode): string {
+    const map: Record<JobWorkMode, string> = {
+      REMOTE: 'Remote',
+      HYBRID: 'Hybrid',
+      ONSITE: 'On-site'
+    };
+    return map[mode] || mode;
+  }
+
+  formatEmploymentType(type: JobEmploymentType): string {
+    const map: Record<JobEmploymentType, string> = {
+      FULL_TIME: 'Full-time',
+      PART_TIME: 'Part-time',
+      CONTRACT: 'Contract',
+      INTERNSHIP: 'Internship'
+    };
+    return map[type] || type.replace('_', ' ');
+  }
+
   resetFilters(): void {
     this.filterForm.reset({
       q: '',
+      where: '',
       countryCode: '',
       locationId: '',
       categoryId: '',

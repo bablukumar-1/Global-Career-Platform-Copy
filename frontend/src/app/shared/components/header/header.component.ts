@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
@@ -15,6 +15,7 @@ import { PortalCode, SiteContextService } from '../../../core/services/site-cont
 })
 export class HeaderComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly elementRef = inject(ElementRef);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
@@ -52,14 +53,51 @@ export class HeaderComponent {
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     this.mobileMenuOpen.set(false);
+    this.profileMenuOpen.set(false);
   }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);
   }
 
+  readonly profileMenuOpen = signal(false);
+
+  readonly userInitials = computed(() => {
+    const user = this.authService.currentUser();
+    const source = (user?.fullName || user?.email || 'U').trim();
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  });
+
+  readonly roleBadgeLabel = computed(() => {
+    const role = this.authService.currentUser()?.roleCode;
+    if (!role) return 'Member';
+    return role.charAt(0) + role.slice(1).toLowerCase();
+  });
+
+  toggleProfileMenu(): void {
+    this.profileMenuOpen.update((open) => !open);
+  }
+
+  closeProfileMenu(): void {
+    this.profileMenuOpen.set(false);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.profileMenuOpen()) return;
+    const target = event.target as Node | null;
+    if (target && !this.elementRef.nativeElement.contains(target)) {
+      this.closeProfileMenu();
+    }
+  }
+
   closeMobileMenu(): void {
     this.mobileMenuOpen.set(false);
+    this.profileMenuOpen.set(false);
   }
 
   onCountryChange(event: Event): void {
@@ -79,6 +117,7 @@ export class HeaderComponent {
   }
 
   onLogout(): void {
+    this.closeProfileMenu();
     this.closeMobileMenu();
     this.authService.logout().subscribe();
   }

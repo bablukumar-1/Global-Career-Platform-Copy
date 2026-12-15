@@ -1,41 +1,49 @@
-<footer class="border-t border-slate-200 bg-slate-900 text-slate-300">
+<footer class="mt-16 border-t border-slate-200 bg-slate-900 text-slate-300">
   <div class="container-page py-12">
     <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Column 1: About Us -->
       <div>
-        <div class="flex items-center gap-2 text-base font-bold text-white">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
-            GC
-          </span>
-          <span>Global Career Platform</span>
-        </div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">About Us</h2>
         <p class="mt-3 text-sm leading-relaxed text-slate-400">
-          Connecting global job seekers, government exam aspirants, employers, freelancers, and career learners.
+          Global Career Platform connects candidates, employers, and freelancers across Government
+          portals, Private Jobs, and Career Tools with zero-cost open access.
         </p>
+        <ul class="mt-4 space-y-2 text-sm">
+          <li><a routerLink="/about" class="hover:text-white">About Platform</a></li>
+          <li><a routerLink="/employers" class="hover:text-white">For Employers</a></li>
+        </ul>
       </div>
 
+      <!-- Column 2: Find Jobs -->
       <div>
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Portals</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Find Jobs</h2>
         <ul class="mt-3 space-y-2 text-sm">
           @for (item of visiblePortalLinks(); track item.path) {
             <li><a [routerLink]="item.path" class="hover:text-white">{{ item.label }}</a></li>
           }
-        </ul>
-      </div>
-
-      <div>
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Company</h2>
-        <ul class="mt-3 space-y-2 text-sm">
-          <li><a routerLink="/employers" class="hover:text-white">For Employers</a></li>
-          <li><a routerLink="/about" class="hover:text-white">About</a></li>
-          <li><a routerLink="/contact" class="hover:text-white">Contact</a></li>
-          <li><a routerLink="/alerts" class="hover:text-white">Job Alerts</a></li>
           <li><a routerLink="/search" class="hover:text-white">Global Search</a></li>
+          <li><a routerLink="/alerts" class="hover:text-white">Job Alerts</a></li>
         </ul>
       </div>
 
+      <!-- Column 3: Career Services -->
       <div>
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Legal</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Career Services</h2>
         <ul class="mt-3 space-y-2 text-sm">
+          <li><a routerLink="/tools" class="hover:text-white">Career Tools Hub</a></li>
+          <li><a routerLink="/tools/resume-builder" class="hover:text-white">Resume Builder</a></li>
+          <li><a routerLink="/tools/ats-checker" class="hover:text-white">ATS Resume Checker</a></li>
+          <li><a routerLink="/tools/salary-calculator" class="hover:text-white">Salary Calculator</a></li>
+          <li><a routerLink="/blog" class="hover:text-white">Career Blog</a></li>
+        </ul>
+      </div>
+
+      <!-- Column 4: Help & Information -->
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Help &amp; Information</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a routerLink="/how-to-find-a-job" class="hover:text-white">How to Find a Job</a></li>
+          <li><a routerLink="/contact" class="hover:text-white">Contact &amp; Support</a></li>
           <li><a routerLink="/privacy" class="hover:text-white">Privacy Policy</a></li>
           <li><a routerLink="/terms" class="hover:text-white">Terms and Conditions</a></li>
           <li><a routerLink="/disclaimer" class="hover:text-white">Official Source Disclaimer</a></li>
@@ -43,9 +51,9 @@
       </div>
     </div>
 
-    <div class="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row">
-      <p>&copy; {{ currentYear }} Global Career Platform. All rights reserved.</p>
-      <p>English (Global) &bull; India, USA, UAE, UK, Russia</p>
+    <div class="mt-10 flex flex-col gap-2 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <p>&copy; {{ currentYear }} Global Career Platform. Local Development Foundation.</p>
+      <p>Legal notices are currently draft versions pending legal review.</p>
     </div>
   </div>
 </footer>

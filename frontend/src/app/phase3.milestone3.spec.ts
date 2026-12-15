@@ -83,6 +83,13 @@ describe('Phase 3 Milestone 3 Government Portal', () => {
     const fixture = TestBed.createComponent(GovLandingComponent);
     fixture.detectChanges();
 
+    const tabReq = httpMock.expectOne('/api/v1/gov/posts?page=1&limit=15&countryCode=IN&postType=JOB&sort=latest');
+    tabReq.flush({
+      success: true,
+      data: { items: [] },
+      meta: { page: 1, limit: 15, total: 0, totalPages: 1 }
+    });
+
     const latestReq = httpMock.expectOne('/api/v1/gov/posts?page=1&limit=6&countryCode=IN&sort=latest');
     latestReq.flush({
       success: true,
