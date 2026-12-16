@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PublicRegisterRole } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { AuthShellComponent } from '../../../shared/components/auth-shell/auth-shell.component';
 
@@ -20,6 +21,7 @@ export class RegisterComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -38,11 +40,11 @@ export class RegisterComponent implements OnInit {
     this.showConfirmPassword.update((v) => !v);
   }
 
-  readonly roles: ReadonlyArray<{ value: PublicRegisterRole; label: string }> = [
-    { value: 'CANDIDATE', label: 'Candidate / Job Seeker' },
-    { value: 'EMPLOYER', label: 'Employer' },
-    { value: 'FREELANCER', label: 'Freelancer' },
-    { value: 'CLIENT', label: 'Client (Hiring Freelancers)' }
+  readonly roles: ReadonlyArray<{ value: PublicRegisterRole; i18nKey: string; label: string }> = [
+    { value: 'CANDIDATE', i18nKey: 'auth.roleCandidate', label: 'Candidate / Job Seeker' },
+    { value: 'EMPLOYER', i18nKey: 'auth.roleEmployer', label: 'Employer' },
+    { value: 'FREELANCER', i18nKey: 'auth.roleFreelancer', label: 'Freelancer' },
+    { value: 'CLIENT', i18nKey: 'auth.roleClient', label: 'Client (Hiring Freelancers)' }
   ];
 
   readonly form = this.fb.nonNullable.group({
@@ -101,7 +103,7 @@ export class RegisterComponent implements OnInit {
         countryCode: raw.countryCode ? raw.countryCode : null
       })
       .subscribe({
-      next: () => {
+      next: (user) => {
         this.loading.set(false);
         const qp = this.preservedQueryParams();
         const returnUrl = qp['returnUrl'];
@@ -112,7 +114,15 @@ export class RegisterComponent implements OnInit {
           void this.router.navigate([returnUrl], { queryParams: forward });
           return;
         }
-        void this.router.navigate(['/dashboard']);
+        if (user.roleCode === 'EMPLOYER') {
+          void this.router.navigate(['/employer/jobs']);
+        } else if (user.roleCode === 'FREELANCER') {
+          void this.router.navigate(['/freelancer/dashboard']);
+        } else if (user.roleCode === 'CLIENT') {
+          void this.router.navigate(['/client/dashboard']);
+        } else {
+          void this.router.navigate(['/dashboard']);
+        }
       },
       error: (err) => {
         this.loading.set(false);

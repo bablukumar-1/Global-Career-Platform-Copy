@@ -16,7 +16,7 @@ module.exports = {
       },
       fontFamily: {
         sans: [
-          'Inter',
+          'Nunito Sans',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',

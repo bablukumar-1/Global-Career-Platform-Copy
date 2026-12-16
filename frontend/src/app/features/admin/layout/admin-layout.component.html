@@ -254,8 +254,18 @@
           }
         </nav>
 
-        <!-- Right: Dark Mode Toggle (OWNER/ADMIN ONLY), Owner-only Notification Bell, Profile Menu -->
+        <!-- Right: Language Switcher, Dark Mode Toggle (OWNER/ADMIN ONLY), Owner-only Notification Bell, Profile Menu -->
         <div class="flex shrink-0 items-center gap-2">
+          <select
+            aria-label="Select admin language"
+            [value]="i18n.currentLang()"
+            (change)="i18n.setLanguage($any($event.target).value)"
+            class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            @for (lang of i18n.supportedLanguages; track lang.code) {
+              <option [value]="lang.code">{{ lang.nativeLabel }}</option>
+            }
+          </select>
           <!-- Dark Mode Toggle (OWNER / ADMIN ONLY) -->
           @if (authService.hasRole(['OWNER', 'ADMIN'])) {
             <button

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { I18nService } from '../../core/services/i18n.service';
 import { PortalCode, SiteContextService } from '../../core/services/site-context.service';
 
 @Component({
@@ -13,6 +14,7 @@ import { PortalCode, SiteContextService } from '../../core/services/site-context
 export class PortalUnavailableComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly portalName = signal('Portal Unavailable');
   readonly message = signal('This portal is currently disabled by the Platform Owner.');

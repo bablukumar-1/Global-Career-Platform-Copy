@@ -144,6 +144,15 @@ const jobSchema = new mongoose.Schema(
       maxlength: 10,
       default: null
     },
+    salaryPeriod: {
+      type: String,
+      enum: ['HOURLY', 'MONTHLY', 'YEARLY', null],
+      default: 'YEARLY'
+    },
+    salaryVisible: {
+      type: Boolean,
+      default: true
+    },
     skillIds: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Skill' }],
       default: []
@@ -159,6 +168,24 @@ const jobSchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
       match: /^[A-Z]{2}$/
+    },
+    stateRegion: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: null
+    },
+    city: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: null
+    },
+    workLocation: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: null
     },
     locationIds: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Location' }],

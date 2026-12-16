@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import mongoose from 'mongoose';
 import { env } from '../../config/env.js';
+import { Employer } from '../../models/employer.model.js';
 import { PasswordResetToken } from '../../models/passwordResetToken.model.js';
 import { Role } from '../../models/role.model.js';
 import { Session } from '../../models/session.model.js';
@@ -108,6 +109,29 @@ export async function registerUser(input, context = {}) {
         ],
         { session: dbSession }
       );
+
+      if (input.role === 'EMPLOYER') {
+        const baseSlug = input.fullName
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60) || 'employer';
+        const suffix = userDoc._id.toString().slice(-6);
+        await Employer.create(
+          [
+            {
+              userId: userDoc._id,
+              companyName: input.fullName.trim(),
+              slug: `${baseSlug}-${suffix}`,
+              countryCode: normalizedCountry || 'IN',
+              contactEmail: email,
+              verificationStatus: 'PENDING'
+            }
+          ],
+          { session: dbSession }
+        );
+      }
 
       await createAuditLog({
         actorId: userDoc._id,

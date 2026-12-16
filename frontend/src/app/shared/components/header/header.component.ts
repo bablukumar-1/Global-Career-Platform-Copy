@@ -3,8 +3,10 @@ import { Component, ElementRef, HostListener, computed, effect, inject, signal }
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService, SupportedLanguage } from '../../../core/services/i18n.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import { PortalCode, SiteContextService } from '../../../core/services/site-context.service';
+import { ThemeService } from '../../../core/services/theme.service';
 
 @Component({
   selector: 'app-header',
@@ -20,6 +22,8 @@ export class HeaderComponent {
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
   readonly notificationsService = inject(NotificationsService);
+  readonly i18n = inject(I18nService);
+  readonly themeService = inject(ThemeService);
 
   constructor() {
     effect(() => {
@@ -32,18 +36,18 @@ export class HeaderComponent {
 
   readonly mobileMenuOpen = signal(false);
 
-  readonly portalLinks: ReadonlyArray<{ label: string; path: string; portal: PortalCode }> = [
-    { label: 'Government Jobs', path: '/gov', portal: 'GOV' },
-    { label: 'Private Jobs', path: '/jobs', portal: 'PRIVATE' },
-    { label: 'Freelancing', path: '/freelance', portal: 'FREELANCE' },
-    { label: 'Career Tools', path: '/tools', portal: 'TOOLS' },
-    { label: 'Career Blog', path: '/blog', portal: 'BLOG' }
+  readonly portalLinks: ReadonlyArray<{ i18nKey: string; label: string; path: string; portal: PortalCode }> = [
+    { i18nKey: 'nav.gov', label: 'Government Jobs', path: '/gov', portal: 'GOV' },
+    { i18nKey: 'nav.jobs', label: 'Private Jobs', path: '/jobs', portal: 'PRIVATE' },
+    { i18nKey: 'nav.freelance', label: 'Freelancing', path: '/freelance', portal: 'FREELANCE' },
+    { i18nKey: 'nav.tools', label: 'Career Tools', path: '/tools', portal: 'TOOLS' },
+    { i18nKey: 'nav.blog', label: 'Career Blog', path: '/blog', portal: 'BLOG' }
   ];
 
   readonly visiblePortalLinks = computed(() =>
-    this.portalLinks.filter(
-      (item) => this.authService.isOwner() || this.siteContext.isPortalEnabled(item.portal)
-    )
+    this.portalLinks
+      .filter((item) => this.authService.isOwner() || this.siteContext.isPortalEnabled(item.portal))
+      .map((item) => ({ ...item, label: this.i18n.t(item.i18nKey, item.label) }))
   );
 
   readonly searchForm = this.fb.nonNullable.group({
@@ -103,6 +107,11 @@ export class HeaderComponent {
   onCountryChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.siteContext.setCountry(select.value);
+  }
+
+  onLanguageChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.i18n.setLanguage((select.value === 'hi' ? 'hi' : 'en') as SupportedLanguage);
   }
 
   onSearchSubmit(): void {

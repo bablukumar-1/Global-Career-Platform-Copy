@@ -1,15 +1,15 @@
 <section class="page-hero">
   <div class="container-page flex flex-wrap items-center justify-between gap-4">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Live Platform Feed</p>
-      <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Official Job Alerts</h1>
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">{{ i18n.isHindi() ? 'लाइव प्लेटफॉर्म फ़ीड' : 'Live Platform Feed' }}</p>
+      <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ i18n.t('alerts.title') }}</h1>
       <p class="mt-1 text-sm text-slate-600">
-        Verified alerts sourced directly from published Government Posts and Private Jobs.
+        {{ i18n.isHindi() ? 'प्रकाशित सरकारी पोस्ट और प्राइवेट नौकरियों से सीधे सत्यापित अलर्ट्स।' : 'Verified alerts sourced directly from published Government Posts and Private Jobs.' }}
       </p>
     </div>
     @if (authService.isAuthenticated()) {
       <a routerLink="/dashboard/alerts" class="btn-secondary text-xs">
-        Manage Alert Preferences
+        {{ i18n.t('dashboard.alertsTitle') }}
       </a>
     }
   </div>
@@ -19,7 +19,7 @@
   <div class="surface-card grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
     <div>
       <label for="alerts-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Portal
+        {{ i18n.isHindi() ? 'पोर्टल' : 'Portal' }}
       </label>
       <select
         id="alerts-portal"
@@ -27,22 +27,22 @@
         [ngModel]="selectedPortal()"
         (ngModelChange)="selectedPortal.set($event); loadAlerts(1)"
       >
-        <option value="">All Portals</option>
+        <option value="">{{ i18n.t('common.all') }}</option>
         @if (siteContext.isPortalEnabled('GOV')) {
-          <option value="GOV">Government Portal</option>
+          <option value="GOV">{{ i18n.t('nav.gov') }}</option>
         }
         @if (siteContext.isPortalEnabled('PRIVATE')) {
-          <option value="PRIVATE">Private Jobs</option>
+          <option value="PRIVATE">{{ i18n.t('nav.jobs') }}</option>
         }
         @if (siteContext.isPortalEnabled('FREELANCE')) {
-          <option value="FREELANCE">Freelancing Marketplace</option>
+          <option value="FREELANCE">{{ i18n.t('nav.freelance') }}</option>
         }
       </select>
     </div>
 
     <div>
       <label for="alerts-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Country
+        {{ i18n.t('auth.country') }}
       </label>
       <select
         id="alerts-country"
@@ -50,7 +50,7 @@
         [ngModel]="selectedCountry()"
         (ngModelChange)="selectedCountry.set($event); loadAlerts(1)"
       >
-        <option value="">All Countries</option>
+        <option value="">{{ i18n.t('jobs.allCountries') }}</option>
         @for (c of siteContext.countries(); track c.code) {
           <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
         }

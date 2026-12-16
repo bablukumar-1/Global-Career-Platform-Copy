@@ -1,15 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import {
   JobEmploymentType,
   JobsService,
   JobWorkMode,
   PrivateJobRecord
 } from '../../../core/services/jobs.service';
+import { LikedJobsService } from '../../../core/services/liked-jobs.service';
 import { LocationNode, LocationService } from '../../../core/services/location.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
@@ -21,6 +23,8 @@ import { ListingCardData } from '../../../shared/components/listing-card/listing
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
+import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-jobs-landing',
@@ -34,12 +38,14 @@ import { VerificationBadgeComponent } from '../../../shared/components/verificat
     EmptyStateComponent,
     ErrorStateComponent,
     PaginationComponent,
-    VerificationBadgeComponent
+    VerificationBadgeComponent,
+    RichTextPipe,
+    TranslatePipe
   ],
   templateUrl: './jobs-landing.component.html',
   styleUrl: './jobs-landing.component.css'
 })
-export class JobsLandingComponent implements OnInit {
+export class JobsLandingComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -48,6 +54,8 @@ export class JobsLandingComponent implements OnInit {
   private readonly taxonomyService = inject(TaxonomyService);
   private readonly seoService = inject(SeoService);
   private readonly savedItemsService = inject(SavedItemsService);
+  private readonly likedJobsService = inject(LikedJobsService);
+  readonly i18n = inject(I18nService);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
 
@@ -60,12 +68,39 @@ export class JobsLandingComponent implements OnInit {
   readonly saveBusy = signal(false);
   readonly saveGuestPrompt = signal(false);
   readonly saveMessage = signal<string | null>(null);
+  readonly likeBusy = signal(false);
+  readonly likeGuestPrompt = signal(false);
+  readonly likeMessage = signal<string | null>(null);
   readonly applyClickMessage = signal<string | null>(null);
   readonly coverNote = signal('');
   readonly screeningAnswersMap = signal<Record<string, string>>({});
   readonly submittingApplication = signal(false);
   readonly cards = signal<ListingCardData[]>([]);
   private lastUrlFilterSignature = '';
+
+  // Multi-select skills filter
+  readonly selectedSkillIds = signal<string[]>([]);
+  readonly skillQuery = signal('');
+  readonly filteredSkillOptions = computed(() => {
+    const q = this.skillQuery().trim().toLowerCase();
+    const list = this.skills();
+    if (!q) return list.slice(0, 15);
+    return list.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 15);
+  });
+
+  // Debounced What / Where autocomplete
+  readonly whatSuggestions = signal<Array<{ label: string; value: string; kind: string }>>([]);
+  readonly whereSuggestions = signal<Array<{ label: string; value: string; kind: string }>>([]);
+  readonly whatLoading = signal(false);
+  readonly whereLoading = signal(false);
+  readonly whatError = signal<string | null>(null);
+  readonly whereError = signal<string | null>(null);
+  readonly whatOpen = signal(false);
+  readonly whereOpen = signal(false);
+  readonly whatActiveIndex = signal(-1);
+  readonly whereActiveIndex = signal(-1);
+  private whatDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private whereDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   readonly meta = signal<PaginationMeta>({ page: 1, limit: 12, total: 0, totalPages: 1 });
   readonly locations = signal<LocationNode[]>([]);
   readonly categories = signal<CategoryRecord[]>([]);
@@ -120,9 +155,9 @@ export class JobsLandingComponent implements OnInit {
       const cat = this.categories().find((c) => c._id === raw.categoryId);
       chips.push({ key: 'categoryId', label: `Industry: ${cat?.name || 'Selected'}` });
     }
-    if (raw.skillId) {
-      const sk = this.skills().find((s) => s._id === raw.skillId);
-      chips.push({ key: 'skillId', label: `Skill: ${sk?.name || 'Selected'}` });
+    for (const skId of this.selectedSkillIds()) {
+      const sk = this.skills().find((s) => s._id === skId);
+      chips.push({ key: `skill:${skId}`, label: `Skill: ${sk?.name || 'Selected'}` });
     }
     return chips;
   });
@@ -131,7 +166,24 @@ export class JobsLandingComponent implements OnInit {
     this.openGroups.update((curr) => ({ ...curr, [group]: !curr[group] }));
   }
 
+  toggleSkillSelection(skillId: string): void {
+    this.selectedSkillIds.update((list) =>
+      list.includes(skillId) ? list.filter((id) => id !== skillId) : [...list, skillId]
+    );
+    this.loadJobs(1);
+  }
+
+  isSkillSelected(skillId: string): boolean {
+    return this.selectedSkillIds().includes(skillId);
+  }
+
   removeChip(key: string): void {
+    if (key.startsWith('skill:')) {
+      const id = key.slice(6);
+      this.selectedSkillIds.update((list) => list.filter((s) => s !== id));
+      this.loadJobs(1);
+      return;
+    }
     const ctrl = this.filterForm.get(key);
     if (ctrl) {
       ctrl.setValue('');
@@ -151,12 +203,20 @@ export class JobsLandingComponent implements OnInit {
     });
 
     this.savedItemsService.ensureLoaded();
+    this.likedJobsService.ensureLoaded();
     this.loadFilterLookups();
 
     this.route.queryParamMap.subscribe((qp) => {
       const page = Math.max(1, Number(qp.get('page') || 1) || 1);
       const selected = qp.get('selected');
       this.selectedSlug.set(selected);
+
+      const skillIdsParam = qp.get('skillIds') || qp.get('skillId') || '';
+      const parsedSkills = skillIdsParam
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      this.selectedSkillIds.set(parsedSkills);
 
       const incoming = {
         q: qp.get('q') || '',
@@ -174,7 +234,7 @@ export class JobsLandingComponent implements OnInit {
         datePostedDays: qp.get('datePostedDays') || '',
         sort: (qp.get('sort') as 'newest' | 'salary_desc' | 'experience_asc') || 'newest'
       };
-      const sig = JSON.stringify({ ...incoming, page });
+      const sig = JSON.stringify({ ...incoming, skillIds: parsedSkills, page });
 
       if (sig === this.lastUrlFilterSignature && this.jobs().length > 0) {
         if (selected) {
@@ -236,7 +296,7 @@ export class JobsLandingComponent implements OnInit {
     this.errorMessage.set(null);
 
     if (syncUrl) {
-      const sigObj = { ...raw, page };
+      const sigObj = { ...raw, skillIds: this.selectedSkillIds(), page };
       this.lastUrlFilterSignature = JSON.stringify(sigObj);
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -246,7 +306,8 @@ export class JobsLandingComponent implements OnInit {
           countryCode: raw.countryCode || null,
           locationId: raw.locationId || null,
           categoryId: raw.categoryId || null,
-          skillId: raw.skillId || null,
+          skillIds: this.selectedSkillIds().length > 0 ? this.selectedSkillIds().join(',') : null,
+          skillId: null,
           employmentType: raw.employmentType || null,
           workMode: raw.workMode || null,
           experienceYears: raw.experienceYears !== '' ? raw.experienceYears : null,
@@ -297,13 +358,17 @@ export class JobsLandingComponent implements OnInit {
       }
     }
 
+    const mergedSkillIds = this.selectedSkillIds().length > 0
+      ? this.selectedSkillIds().join(',')
+      : raw.skillId || undefined;
+
     this.jobsService
       .listPublicJobs({
         q: resolvedQ || undefined,
         countryCode: resolvedCountryCode,
         locationId: resolvedLocationId,
         categoryId: raw.categoryId || undefined,
-        skillIds: raw.skillId || undefined,
+        skillIds: mergedSkillIds,
         employmentType: raw.employmentType || undefined,
         workMode: resolvedWorkMode,
         experienceYears: raw.experienceYears !== '' ? Number(raw.experienceYears) : null,
@@ -445,15 +510,166 @@ export class JobsLandingComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    if (this.whatDebounceTimer) clearTimeout(this.whatDebounceTimer);
+    if (this.whereDebounceTimer) clearTimeout(this.whereDebounceTimer);
+  }
+
+  onWhatInput(value: string): void {
+    this.whatOpen.set(true);
+    this.whatActiveIndex.set(-1);
+    if (this.whatDebounceTimer) clearTimeout(this.whatDebounceTimer);
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this.whatSuggestions.set([]);
+      this.whatLoading.set(false);
+      this.whatError.set(null);
+      return;
+    }
+    this.whatLoading.set(true);
+    this.whatError.set(null);
+    this.whatDebounceTimer = setTimeout(() => {
+      this.jobsService.autocomplete('what', trimmed).subscribe({
+        next: (items) => {
+          this.whatSuggestions.set(items);
+          this.whatLoading.set(false);
+        },
+        error: () => {
+          this.whatSuggestions.set([]);
+          this.whatError.set('Unable to load suggestions.');
+          this.whatLoading.set(false);
+        }
+      });
+    }, 250);
+  }
+
+  onWhereInput(value: string): void {
+    this.whereOpen.set(true);
+    this.whereActiveIndex.set(-1);
+    if (this.whereDebounceTimer) clearTimeout(this.whereDebounceTimer);
+    const trimmed = value.trim();
+    if (!trimmed) {
+      this.whereSuggestions.set([]);
+      this.whereLoading.set(false);
+      this.whereError.set(null);
+      return;
+    }
+    this.whereLoading.set(true);
+    this.whereError.set(null);
+    this.whereDebounceTimer = setTimeout(() => {
+      this.jobsService.autocomplete('where', trimmed).subscribe({
+        next: (items) => {
+          this.whereSuggestions.set(items);
+          this.whereLoading.set(false);
+        },
+        error: () => {
+          this.whereSuggestions.set([]);
+          this.whereError.set('Unable to load locations.');
+          this.whereLoading.set(false);
+        }
+      });
+    }, 250);
+  }
+
+  selectSuggestion(type: 'what' | 'where', value: string): void {
+    if (type === 'what') {
+      this.filterForm.controls.q.setValue(value);
+      this.whatOpen.set(false);
+      this.whatActiveIndex.set(-1);
+    } else {
+      this.filterForm.controls.where.setValue(value);
+      this.whereOpen.set(false);
+      this.whereActiveIndex.set(-1);
+    }
+    this.loadJobs(1);
+  }
+
+  onAutocompleteKeydown(type: 'what' | 'where', event: KeyboardEvent): void {
+    const list = type === 'what' ? this.whatSuggestions() : this.whereSuggestions();
+    const activeSig = type === 'what' ? this.whatActiveIndex : this.whereActiveIndex;
+    const openSig = type === 'what' ? this.whatOpen : this.whereOpen;
+
+    if (event.key === 'Escape') {
+      openSig.set(false);
+      activeSig.set(-1);
+      return;
+    }
+    if (!openSig() || list.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeSig.set((activeSig() + 1) % list.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeSig.set((activeSig() - 1 + list.length) % list.length);
+    } else if (event.key === 'Enter' && activeSig() >= 0) {
+      event.preventDefault();
+      const chosen = list[activeSig()];
+      if (chosen) this.selectSuggestion(type, chosen.value);
+    }
+  }
+
+  closeAutocompleteLater(type: 'what' | 'where'): void {
+    setTimeout(() => {
+      if (type === 'what') this.whatOpen.set(false);
+      else this.whereOpen.set(false);
+    }, 150);
+  }
+
+  isLiked(jobId: string): boolean {
+    return this.likedJobsService.isLiked(jobId);
+  }
+
+  onToggleLike(jobId: string, event?: Event): void {
+    event?.stopPropagation();
+    if (this.likeBusy()) return;
+    this.likeBusy.set(true);
+    this.likeGuestPrompt.set(false);
+    this.likeMessage.set(null);
+
+    this.likedJobsService.toggleLike(jobId).subscribe({
+      next: (res) => {
+        this.likeBusy.set(false);
+        if (res.requiresAuth) {
+          this.likeGuestPrompt.set(true);
+          return;
+        }
+        this.likeMessage.set(
+          res.liked
+            ? 'Job liked. View it anytime in Dashboard → Liked Jobs.'
+            : 'Job removed from your liked jobs.'
+        );
+      },
+      error: (err) => {
+        this.likeBusy.set(false);
+        this.likeMessage.set(err?.error?.error?.message || 'Unable to update liked state.');
+      }
+    });
+  }
+
   formatJobLocation(job: PrivateJobRecord): string {
-    return job.workMode === 'REMOTE'
-      ? `Remote (${job.countryCode})`
-      : job.locationIds?.map((l) => l.name).join(', ') || job.countryCode;
+    if (job.workMode === 'REMOTE') {
+      return job.workLocation || `Remote (${job.countryCode})`;
+    }
+    const parts = [
+      job.city,
+      job.stateRegion,
+      job.locationIds?.map((l) => l.name).join(', '),
+      job.countryCode
+    ].filter((v) => Boolean(v && v.trim()));
+    return Array.from(new Set(parts)).join(', ');
   }
 
   formatJobSalary(job: PrivateJobRecord): string | null {
+    if (job.salaryVisible === false) return null;
     if (job.salaryMin === null || job.salaryMin === undefined) return null;
-    return `${job.salaryCurrency || ''} ${job.salaryMin}${job.salaryMax ? ' - ' + job.salaryMax : '+'}`.trim();
+    const periodMap: Record<string, string> = {
+      HOURLY: '/hr',
+      MONTHLY: '/mo',
+      YEARLY: '/yr'
+    };
+    const suffix = job.salaryPeriod ? periodMap[job.salaryPeriod] || '' : '';
+    return `${job.salaryCurrency || ''} ${job.salaryMin}${job.salaryMax ? ' - ' + job.salaryMax : '+'}${suffix}`.trim();
   }
 
   formatWorkMode(mode: JobWorkMode): string {
@@ -492,6 +708,8 @@ export class JobsLandingComponent implements OnInit {
       datePostedDays: '',
       sort: 'newest'
     });
+    this.selectedSkillIds.set([]);
+    this.skillQuery.set('');
     this.locations.set([]);
     this.mobileFiltersOpen.set(false);
     this.loadJobs(1);

@@ -288,6 +288,15 @@ export const routes: Routes = [
     title: 'Saved Items — Global Career Platform'
   },
   {
+    path: 'dashboard/liked-jobs',
+    loadComponent: () =>
+      import('./features/dashboard/liked-jobs/dashboard-liked-jobs.component').then(
+        (m) => m.DashboardLikedJobsComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Liked Jobs — Global Career Platform'
+  },
+  {
     path: 'admin',
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
     canActivate: [authGuard, roleGuard(['OWNER', 'ADMIN'])],

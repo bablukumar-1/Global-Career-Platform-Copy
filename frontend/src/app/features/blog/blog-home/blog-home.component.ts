@@ -9,6 +9,7 @@ import {
   PublicBlogPostSummary
 } from '../../../core/services/blog.service';
 import { SeoService } from '../../../core/services/seo.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
@@ -34,6 +35,7 @@ export class BlogHomeComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly blogService = inject(BlogService);
   private readonly seoService = inject(SeoService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);

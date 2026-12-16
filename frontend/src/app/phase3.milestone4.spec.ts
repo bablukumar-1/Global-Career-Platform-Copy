@@ -85,6 +85,9 @@ describe('Phase 3 Milestone 4 Private Jobs Portal', () => {
     httpMock.match((req) => req.url.includes('employer-reviews') || req.url.includes('/reviews')).forEach((r) =>
       r.flush({ success: true, data: { items: [], employer: { ratingAverage: 0, ratingCount: 0 } } })
     );
+    httpMock.match((req) => req.url.includes('/api/v1/jobs/admin/employers')).forEach((r) =>
+      r.flush({ success: true, data: { items: [] }, meta: { page: 1, limit: 20, total: 0, totalPages: 1 } })
+    );
     httpMock.verify();
   });
 

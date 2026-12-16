@@ -1,16 +1,16 @@
 <app-auth-shell
-  heading="Sign in to your career workspace"
-  subheading="Access verified government notifications, private job applications, freelance proposals, and custom alerts."
+  [heading]="i18n.isHindi() ? 'अपने करियर कार्यक्षेत्र में साइन इन करें' : 'Sign in to your career workspace'"
+  [subheading]="i18n.isHindi() ? 'सत्यापित सरकारी सूचनाएं, प्राइवेट नौकरी आवेदन, फ्रीलांस प्रस्ताव और कस्टम अलर्ट्स देखें।' : 'Access verified government notifications, private job applications, freelance proposals, and custom alerts.'"
 >
   <div class="mx-auto max-w-md">
-    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Sign in</h1>
+    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">{{ i18n.t('nav.signIn') }}</h1>
     <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-      Access your Global Career Platform account.
+      {{ i18n.t('auth.loginSubtitle') }}
     </p>
 
     @if (intent() === 'apply') {
       <div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-medium text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
-        Sign in or create an account to continue your job application.
+        {{ i18n.isHindi() ? 'अपना नौकरी आवेदन जारी रखने के लिए साइन इन करें या नया खाता बनाएं।' : 'Sign in or create an account to continue your job application.' }}
       </div>
     }
 
@@ -26,7 +26,7 @@
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="mt-6 space-y-4" novalidate>
       <div>
         <label for="login-email" class="block text-sm font-medium text-slate-700">
-          Email address
+          {{ i18n.t('auth.email') }}
         </label>
         <input
           id="login-email"
@@ -38,22 +38,22 @@
           placeholder="you@example.com"
         />
         @if (form.controls.email.touched && form.controls.email.errors?.['required']) {
-          <p class="mt-1 text-xs text-red-600">Email is required.</p>
+          <p class="mt-1 text-xs text-red-600">{{ i18n.isHindi() ? 'ईमेल आवश्यक है।' : 'Email is required.' }}</p>
         } @else if (form.controls.email.touched && form.controls.email.errors?.['email']) {
-          <p class="mt-1 text-xs text-red-600">Enter a valid email address.</p>
+          <p class="mt-1 text-xs text-red-600">{{ i18n.isHindi() ? 'मान्य ईमेल पता दर्ज करें।' : 'Enter a valid email address.' }}</p>
         }
       </div>
 
       <div>
         <div class="flex items-center justify-between">
           <label for="login-password" class="block text-sm font-medium text-slate-700">
-            Password
+            {{ i18n.t('auth.password') }}
           </label>
           <a
             routerLink="/auth/forgot-password"
             class="text-xs font-medium text-indigo-600 hover:text-indigo-500"
           >
-            Forgot password?
+            {{ i18n.t('auth.forgotPassword') }}
           </a>
         </div>
         <div class="relative mt-1">
@@ -86,7 +86,7 @@
           </button>
         </div>
         @if (form.controls.password.touched && form.controls.password.errors?.['required']) {
-          <p class="mt-1 text-xs text-red-600">Password is required.</p>
+          <p class="mt-1 text-xs text-red-600">{{ i18n.isHindi() ? 'पासवर्ड आवश्यक है।' : 'Password is required.' }}</p>
         }
       </div>
 
@@ -95,7 +95,7 @@
         [disabled]="loading()"
         class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {{ loading() ? 'Signing in...' : 'Sign in' }}
+        {{ loading() ? i18n.t('auth.signingIn') : i18n.t('nav.signIn') }}
       </button>
     </form>
 

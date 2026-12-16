@@ -1,24 +1,15 @@
 <section class="page-hero">
-  <div class="container-page flex flex-wrap items-center justify-between gap-4">
-    <div>
-      <span class="badge-primary">Personal Workspace</span>
-      <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Account Dashboard</h1>
-      <p class="mt-1 text-sm text-slate-600">Manage your applications, saved opportunities, and alert preferences.</p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2.5">
-      <a routerLink="/jobs/recommended" class="btn-secondary px-3.5 py-2 text-xs">
-        Recommended Jobs
-      </a>
-      <a routerLink="/dashboard/applications" class="btn-secondary px-3.5 py-2 text-xs">
-        My Applications
-      </a>
-      <a routerLink="/dashboard/saved-items" class="btn-secondary px-3.5 py-2 text-xs">
-        Saved Items
-      </a>
-      <a routerLink="/dashboard/alerts" class="btn-primary px-3.5 py-2 text-xs">
-        Alert Preferences
-      </a>
+  <div class="container-page space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="badge-primary">Personal Workspace</span>
+        <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+          {{ 'dashboard.title' | t }}
+        </h1>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Manage your profile, applications, saved &amp; liked opportunities, resumes, alerts, and account settings.
+        </p>
+      </div>
       <button
         type="button"
         (click)="onLogout()"
@@ -27,25 +18,82 @@
         Sign out
       </button>
     </div>
+
+    <!-- Compact Page-Based Top Navigation (No Large Sidebar) -->
+    <nav
+      aria-label="Candidate dashboard sections"
+      class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+    >
+      <a
+        routerLink="/dashboard"
+        routerLinkActive="bg-indigo-700 text-white"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        Overview
+      </a>
+      <a
+        routerLink="/jobs/recommended"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.profile' | t }}
+      </a>
+      <a
+        routerLink="/dashboard/applications"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.applications' | t }}
+      </a>
+      <a
+        routerLink="/dashboard/saved-items"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.savedJobs' | t }}
+      </a>
+      <a
+        routerLink="/dashboard/liked-jobs"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.likedJobs' | t }}
+      </a>
+      <a
+        routerLink="/tools/resume-builder"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.resumes' | t }}
+      </a>
+      <a
+        routerLink="/dashboard/alerts"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.alerts' | t }}
+      </a>
+      <a
+        routerLink="/auth/change-password"
+        class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        {{ 'dashboard.settings' | t }}
+      </a>
+    </nav>
   </div>
 </section>
 
-<section class="container-page py-8 sm:py-10">
+<section class="container-page space-y-6 py-8 sm:py-10">
   <div class="surface-card p-6 sm:p-8">
-    <h2 class="text-base font-bold text-slate-900">Profile Summary</h2>
+    <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Profile Summary</h2>
     @if (user(); as current) {
       <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Full Name</dt>
-          <dd class="mt-1.5 text-sm font-bold text-slate-900">{{ current.fullName }}</dd>
+          <dd class="mt-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">{{ current.fullName }}</dd>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Email</dt>
-          <dd class="mt-1.5 truncate text-sm font-semibold text-slate-900">{{ current.email }}</dd>
+          <dd class="mt-1.5 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ current.email }}</dd>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Role</dt>
           <dd class="mt-1.5">
             <span class="badge-primary">
@@ -54,13 +102,31 @@
           </dd>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Account Status</dt>
           <dd class="mt-1.5">
             <span class="badge-verified">{{ current.status }}</span>
           </dd>
         </div>
       </dl>
+    }
+  </div>
+
+  <!-- Dedicated Page Cards -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    @for (card of dashboardPages; track card.route) {
+      <article class="surface-card flex flex-col justify-between p-5">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900 dark:text-slate-100">{{ card.title }}</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{{ card.description }}</p>
+        </div>
+        <a
+          [routerLink]="card.route"
+          class="mt-4 inline-flex items-center text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300"
+        >
+          {{ card.cta }} &rarr;
+        </a>
+      </article>
     }
   </div>
 </section>

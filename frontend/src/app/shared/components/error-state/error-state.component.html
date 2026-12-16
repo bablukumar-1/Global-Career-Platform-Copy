@@ -1,15 +1,15 @@
 <div
   role="alert"
-  class="flex flex-col items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-5 text-red-900 sm:flex-row sm:items-center"
+  class="flex flex-col items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-5 text-red-900 sm:flex-row sm:items-center dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200"
 >
   <div class="flex items-start gap-3">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
       <path stroke-linecap="round" d="M12 8v4m0 4h.01" />
     </svg>
     <div>
-      <h3 class="text-sm font-semibold">{{ title }}</h3>
-      <p class="mt-0.5 text-sm text-red-800">{{ message }}</p>
+      <h3 class="text-sm font-semibold">{{ title || (i18n.isHindi() ? 'कुछ गलत हो गया' : 'Something went wrong') }}</h3>
+      <p class="mt-0.5 text-sm text-red-800 dark:text-red-200">{{ message || i18n.t('common.errorGeneric') }}</p>
     </div>
   </div>
 
@@ -17,9 +17,9 @@
     <button
       type="button"
       (click)="retry.emit()"
-      class="shrink-0 rounded-lg border border-red-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100"
+      class="shrink-0 rounded-lg border border-red-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
     >
-      Try again
+      {{ i18n.t('common.retry') }}
     </button>
   }
 </div>

@@ -2,11 +2,11 @@
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
       <a routerLink="/dashboard" class="text-xs font-semibold text-indigo-700 hover:underline">
-        &larr; Back to Dashboard
+        &larr; {{ i18n.t('nav.dashboard') }}
       </a>
-      <h1 class="mt-2 text-2xl font-bold text-slate-900">Job Alert Preferences</h1>
+      <h1 class="mt-2 text-2xl font-bold text-slate-900">{{ i18n.t('dashboard.alertsTitle') }}</h1>
       <p class="mt-1 text-sm text-slate-600">
-        Customize countries, locations, government modules, and qualifications for your alerts.
+        {{ i18n.isHindi() ? 'अपने अलर्ट्स के लिए देश, स्थान, सरकारी मॉड्यूल और योग्यताएं चुनें।' : 'Customize countries, locations, government modules, and qualifications for your alerts.' }}
       </p>
     </div>
 
@@ -16,7 +16,7 @@
       [disabled]="loading() || saving()"
       [class]="isActive() ? 'btn-accent text-xs' : 'btn-primary text-xs'"
     >
-      {{ isActive() ? 'Deactivate Alerts' : 'Activate Alerts' }}
+      {{ isActive() ? (i18n.isHindi() ? 'अलर्ट्स निष्क्रिय करें' : 'Deactivate Alerts') : (i18n.isHindi() ? 'अलर्ट्स सक्रिय करें' : 'Activate Alerts') }}
     </button>
   </div>
 

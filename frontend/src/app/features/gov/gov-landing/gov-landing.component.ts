@@ -3,12 +3,14 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GOV_SECTIONS, GovPostRecord, GovService } from '../../../core/services/gov.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { SiteContextService } from '../../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { ListingCardComponent, ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-gov-landing',
@@ -20,7 +22,8 @@ import { LoadingStateComponent } from '../../../shared/components/loading-state/
     ListingCardComponent,
     LoadingStateComponent,
     EmptyStateComponent,
-    ErrorStateComponent
+    ErrorStateComponent,
+    TranslatePipe
   ],
   templateUrl: './gov-landing.component.html',
   styleUrl: './gov-landing.component.css'
@@ -32,6 +35,7 @@ export class GovLandingComponent implements OnInit {
   private readonly govService = inject(GovService);
   private readonly seoService = inject(SeoService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly sections = GOV_SECTIONS;
   readonly loading = signal(true);

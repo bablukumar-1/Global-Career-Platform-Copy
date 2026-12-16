@@ -1,12 +1,12 @@
 <section class="page-hero">
   <div class="container-page flex flex-wrap items-start justify-between gap-4">
     <div>
-      <span class="badge-primary">In-App Notifications</span>
+      <span class="badge-primary">{{ i18n.t('nav.notifications') }}</span>
       <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-        Notifications
+        {{ i18n.t('notifications.title') }}
       </h1>
       <p class="mt-1 text-sm text-slate-600">
-        Unread: <strong>{{ notificationsService.unreadCount() }}</strong> (retained for 90 days per OD-34).
+        {{ i18n.isHindi() ? 'अपठित' : 'Unread' }}: <strong>{{ notificationsService.unreadCount() }}</strong>
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -16,7 +16,7 @@
         (click)="markAllRead()"
         class="btn-primary text-xs"
       >
-        Mark All as Read
+        {{ i18n.isHindi() ? 'सभी को पढ़ा हुआ चिह्नित करें' : 'Mark All as Read' }}
       </button>
     </div>
   </div>
@@ -29,25 +29,25 @@
       (click)="switchView('all')"
       [class]="view() === 'all' ? 'btn-primary text-xs' : 'btn-secondary text-xs'"
     >
-      All
+      {{ i18n.t('common.all') }}
     </button>
     <button
       type="button"
       (click)="switchView('unread')"
       [class]="view() === 'unread' ? 'btn-primary text-xs' : 'btn-secondary text-xs'"
     >
-      Unread ({{ notificationsService.unreadCount() }})
+      {{ i18n.isHindi() ? 'अपठित' : 'Unread' }} ({{ notificationsService.unreadCount() }})
     </button>
   </div>
 
   @if (loading()) {
-    <app-loading-state message="Loading notifications..." />
+    <app-loading-state [message]="i18n.t('common.loading')" />
   } @else if (errorMessage()) {
     <app-error-state [message]="errorMessage()!" (retry)="loadNotifications(meta().page)" />
   } @else if (items().length === 0) {
     <app-empty-state
-      title="No notifications"
-      description="Updates for proposals, completions, deadlines, and project milestones appear here."
+      [title]="i18n.isHindi() ? 'कोई सूचना नहीं है' : 'No notifications'"
+      [description]="i18n.isHindi() ? 'प्रस्तावों, आवेदनों, समय-सीमाओं और प्रोजेक्ट अपडेट्स की सूचनाएं यहां दिखाई देंगी।' : 'Updates for proposals, completions, deadlines, and project milestones appear here.'"
     />
   } @else {
     <div class="space-y-3">

@@ -33,9 +33,35 @@
               type="button"
               (click)="onToggleSave(item._id)"
               [disabled]="saveBusy()"
-              class="btn-secondary"
+              [attr.aria-label]="isSaved(item._id) ? 'Saved' : 'Save Job'"
+              [title]="isSaved(item._id) ? 'Saved' : 'Save Job'"
+              [class]="
+                isSaved(item._id)
+                  ? 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-400 bg-indigo-50 text-indigo-700'
+                  : 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700'
+              "
             >
-              {{ isSaved(item._id) ? 'Saved' : 'Save Job' }}
+              <svg class="h-5 w-5" viewBox="0 0 24 24" [attr.fill]="isSaved(item._id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 4a2 2 0 012-2h8a2 2 0 012 2v17l-6-4-6 4V4z" />
+              </svg>
+              <span class="sr-only">{{ isSaved(item._id) ? 'Saved' : 'Save Job' }}</span>
+            </button>
+            <button
+              type="button"
+              (click)="onToggleLike(item._id)"
+              [disabled]="likeBusy()"
+              [attr.aria-label]="isLiked(item._id) ? 'Unlike job' : 'Like job'"
+              [title]="isLiked(item._id) ? 'Liked' : 'Like Job'"
+              [class]="
+                isLiked(item._id)
+                  ? 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-rose-300 bg-rose-50 text-rose-600'
+                  : 'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-rose-300 hover:text-rose-600'
+              "
+            >
+              <svg class="h-5 w-5" viewBox="0 0 24 24" [attr.fill]="isLiked(item._id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-4.5-9.3-8.7C.8 8.9 2.7 4.8 6.5 4.2c2-.3 4 .6 5.5 2.3 1.5-1.7 3.5-2.6 5.5-2.3 3.8.6 5.7 4.7 3.8 8.1C19 16.5 12 21 12 21z" />
+              </svg>
+              <span class="sr-only">{{ isLiked(item._id) ? 'Liked' : 'Like Job' }}</span>
             </button>
             @if (item.applyMode === 'EXTERNAL' && item.externalApplyUrl) {
               <a
@@ -66,14 +92,19 @@
           </div>
         </div>
 
-        @if (saveGuestPrompt()) {
+        @if (saveGuestPrompt() || likeGuestPrompt()) {
           <div role="status" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            Please <a routerLink="/auth/login" class="font-semibold text-indigo-700 underline">sign in</a> to save this job.
+            Please <a routerLink="/auth/login" class="font-semibold text-indigo-700 underline">sign in</a> to save or like this job.
           </div>
         }
         @if (saveMessage()) {
           <div role="status" class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
             {{ saveMessage() }}
+          </div>
+        }
+        @if (likeMessage()) {
+          <div role="status" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+            {{ likeMessage() }}
           </div>
         }
 
@@ -199,28 +230,33 @@
 
         <div class="mt-6 space-y-6 border-t border-slate-100 pt-6">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Job Description</h2>
-            <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.description"></div>
+            @if (i18n.isHindi()) {
+              <p class="mb-2 inline-block rounded bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                {{ 'jobs.originalLangNote' | t }}
+              </p>
+            }
+            <h2 class="text-base font-bold text-slate-900">{{ 'jobs.description' | t }}</h2>
+            <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.description | richText"></div>
           </div>
 
           @if (item.responsibilities) {
             <div>
-              <h2 class="text-base font-bold text-slate-900">Responsibilities</h2>
-              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.responsibilities"></div>
+              <h2 class="text-base font-bold text-slate-900">{{ 'jobs.responsibilities' | t }}</h2>
+              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.responsibilities | richText"></div>
             </div>
           }
 
           @if (item.requirements) {
             <div>
-              <h2 class="text-base font-bold text-slate-900">Requirements</h2>
-              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.requirements"></div>
+              <h2 class="text-base font-bold text-slate-900">{{ 'jobs.requirements' | t }}</h2>
+              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.requirements | richText"></div>
             </div>
           }
 
           @if (item.qualifications) {
             <div>
-              <h2 class="text-base font-bold text-slate-900">Qualifications</h2>
-              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.qualifications"></div>
+              <h2 class="text-base font-bold text-slate-900">{{ 'jobs.qualifications' | t }}</h2>
+              <div class="rich-content mt-2 text-sm leading-relaxed text-slate-700" [innerHTML]="item.qualifications | richText"></div>
             </div>
           }
 

@@ -4,11 +4,10 @@
       <div class="max-w-2xl">
         <span class="badge-verified">Official Source Verified Portal</span>
         <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Government Jobs &amp; Information Portal ({{ siteContext.selectedCountry().name }})
+          {{ 'gov.title' | t }} ({{ siteContext.selectedCountry().name }})
         </h1>
         <p class="mt-2 text-sm text-slate-600 sm:text-base">
-          Browse verified government jobs, exam results, admit cards, answer keys, scholarships,
-          admissions, exam calendars, and official notifications.
+          {{ 'gov.subtitle' | t }}
         </p>
       </div>
 
@@ -58,7 +57,7 @@
         </select>
       </div>
       <div class="sm:col-span-2">
-        <button type="submit" class="btn-primary w-full">Search</button>
+        <button type="submit" class="btn-primary w-full">{{ 'gov.search' | t }}</button>
       </div>
     </form>
 

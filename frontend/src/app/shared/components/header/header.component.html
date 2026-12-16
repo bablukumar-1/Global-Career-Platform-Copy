@@ -9,7 +9,7 @@
       <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-700 text-xs font-extrabold text-white">
         GC
       </span>
-      <span>Global Career Platform</span>
+      <span>{{ i18n.t('brand.name') }}</span>
     </a>
 
     <!-- CENTER SECTION: 5 Portal Links -->
@@ -46,7 +46,7 @@
             id="header-search"
             type="search"
             formControlName="q"
-            placeholder="Search opportunities"
+            [placeholder]="i18n.t('nav.search')"
             class="h-8 w-40 rounded-l-lg border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 lg:w-48"
           />
         </div>
@@ -55,7 +55,7 @@
           class="inline-flex h-8 items-center justify-center rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
           aria-label="Submit search"
         >
-          Search
+          {{ i18n.t('nav.searchBtn') }}
         </button>
       </form>
 
@@ -85,6 +85,52 @@
         </svg>
       </div>
 
+      <!-- Language Switcher (EN / HI) -->
+      <div class="relative">
+        <label for="header-lang" class="sr-only">Language</label>
+        <select
+          id="header-lang"
+          [value]="i18n.currentLang()"
+          (change)="onLanguageChange($event)"
+          aria-label="Select language"
+          class="h-8 appearance-none rounded-lg border border-slate-200 bg-slate-50 pl-2.5 pr-6 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none"
+        >
+          @for (lang of i18n.supportedLanguages; track lang.code) {
+            <option [value]="lang.code">{{ lang.nativeLabel }}</option>
+          }
+        </select>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          class="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500"
+          aria-hidden="true"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </div>
+
+      <button
+        type="button"
+        (click)="themeService.toggleTheme()"
+        [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        [attr.title]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700"
+      >
+        @if (themeService.isDark()) {
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+          </svg>
+        } @else {
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+          </svg>
+        }
+      </button>
+
       @if (authService.isAuthenticated()) {
         <div class="flex items-center gap-2 pl-1">
           @if (authService.hasRole(['OWNER', 'ADMIN'])) {
@@ -103,6 +149,13 @@
               class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 hover:text-indigo-800"
             >
               Post Jobs
+            </a>
+            <a
+              routerLink="/employer/applicants"
+              routerLinkActive="text-indigo-800 bg-indigo-50"
+              class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 hover:text-indigo-800"
+            >
+              Applicants
             </a>
           }
           @if (authService.hasRole(['FREELANCER']) && siteContext.isPortalEnabled('FREELANCE')) {
@@ -195,7 +248,7 @@
                   role="menuitem"
                   class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
                 >
-                  <span>Dashboard</span>
+                  <span>{{ i18n.t('nav.dashboard') }}</span>
                 </a>
                 @if (authService.hasRole(['FREELANCER']) && siteContext.isPortalEnabled('FREELANCE')) {
                   <a
@@ -204,7 +257,25 @@
                     role="menuitem"
                     class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
                   >
-                    <span>View Profile</span>
+                    <span>{{ i18n.t('nav.viewProfile') }}</span>
+                  </a>
+                }
+                @if (authService.hasRole(['CANDIDATE']) && siteContext.isPortalEnabled('PRIVATE')) {
+                  <a
+                    routerLink="/dashboard/applications"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>{{ i18n.t('nav.myApplications') }}</span>
+                  </a>
+                  <a
+                    routerLink="/dashboard/liked-jobs"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>{{ i18n.t('nav.likedJobs') }}</span>
                   </a>
                 }
                 @if (authService.hasRole(['EMPLOYER']) && siteContext.isPortalEnabled('PRIVATE')) {
@@ -214,7 +285,15 @@
                     role="menuitem"
                     class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
                   >
-                    <span>Employer Workspace</span>
+                    <span>{{ i18n.t('nav.employerWorkspace') }}</span>
+                  </a>
+                  <a
+                    routerLink="/employer/applicants"
+                    (click)="closeProfileMenu()"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
+                  >
+                    <span>{{ i18n.t('nav.applicantReview') }}</span>
                   </a>
                 }
                 @if (authService.hasRole(['OWNER', 'ADMIN'])) {
@@ -224,7 +303,7 @@
                     role="menuitem"
                     class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
                   >
-                    <span>Admin Console</span>
+                    <span>{{ i18n.t('nav.adminConsole') }}</span>
                   </a>
                 }
                 <a
@@ -233,7 +312,7 @@
                   role="menuitem"
                   class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-indigo-700"
                 >
-                  <span>Change Password</span>
+                  <span>{{ i18n.t('nav.changePassword') }}</span>
                 </a>
               </div>
 
@@ -244,7 +323,7 @@
                   (click)="onLogout()"
                   class="flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
-                  Logout
+                  {{ i18n.t('nav.logout') }}
                 </button>
               </div>
             </div>
@@ -257,13 +336,13 @@
             routerLinkActive="text-indigo-700 bg-indigo-50"
             class="whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-indigo-700"
           >
-            Sign In
+            {{ i18n.t('nav.signIn') }}
           </a>
           <a
             routerLink="/auth/register"
             class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-800"
           >
-            Register
+            {{ i18n.t('nav.register') }}
           </a>
         </div>
       }
@@ -303,26 +382,43 @@
             id="mobile-search"
             type="search"
             formControlName="q"
-            placeholder="Search opportunities"
+            [placeholder]="i18n.t('nav.search')"
             class="form-input flex-1"
           />
-          <button type="submit" class="btn-primary px-3 py-2 text-xs">Search</button>
+          <button type="submit" class="btn-primary px-3 py-2 text-xs">{{ i18n.t('nav.searchBtn') }}</button>
         </form>
 
-        <div class="md:hidden">
-          <label for="mobile-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Country
-          </label>
-          <select
-            id="mobile-country"
-            [value]="siteContext.selectedCountryCode()"
-            (change)="onCountryChange($event)"
-            class="form-input mt-1"
-          >
-            @for (c of siteContext.countries(); track c.code) {
-              <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
-            }
-          </select>
+        <div class="grid grid-cols-2 gap-2 md:hidden">
+          <div>
+            <label for="mobile-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Country
+            </label>
+            <select
+              id="mobile-country"
+              [value]="siteContext.selectedCountryCode()"
+              (change)="onCountryChange($event)"
+              class="form-input mt-1"
+            >
+              @for (c of siteContext.countries(); track c.code) {
+                <option [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="mobile-lang" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Language
+            </label>
+            <select
+              id="mobile-lang"
+              [value]="i18n.currentLang()"
+              (change)="onLanguageChange($event)"
+              class="form-input mt-1"
+            >
+              @for (lang of i18n.supportedLanguages; track lang.code) {
+                <option [value]="lang.code">{{ lang.label }} ({{ lang.nativeLabel }})</option>
+              }
+            </select>
+          </div>
         </div>
 
         <nav aria-label="Mobile portal navigation" class="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -423,14 +519,14 @@
               (click)="closeMobileMenu()"
               class="btn-secondary flex-1 text-xs"
             >
-              Sign In
+              {{ i18n.t('nav.signIn') }}
             </a>
             <a
               routerLink="/auth/register"
               (click)="closeMobileMenu()"
               class="btn-primary flex-1 text-xs"
             >
-              Register
+              {{ i18n.t('nav.register') }}
             </a>
           }
         </div>

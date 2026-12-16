@@ -3,16 +3,20 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import {
   JobsService,
   PrivateJobRecord,
   PublicEmployerReviewItem
 } from '../../../core/services/jobs.service';
+import { LikedJobsService } from '../../../core/services/liked-jobs.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
+import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-jobs-detail',
@@ -23,7 +27,9 @@ import { VerificationBadgeComponent } from '../../../shared/components/verificat
     RouterLink,
     LoadingStateComponent,
     ErrorStateComponent,
-    VerificationBadgeComponent
+    VerificationBadgeComponent,
+    RichTextPipe,
+    TranslatePipe
   ],
   templateUrl: './jobs-detail.component.html',
   styleUrl: './jobs-detail.component.css'
@@ -34,6 +40,8 @@ export class JobsDetailComponent implements OnInit {
   private readonly jobsService = inject(JobsService);
   private readonly seoService = inject(SeoService);
   private readonly savedItemsService = inject(SavedItemsService);
+  private readonly likedJobsService = inject(LikedJobsService);
+  readonly i18n = inject(I18nService);
   readonly authService = inject(AuthService);
 
   readonly loading = signal(true);
@@ -46,6 +54,9 @@ export class JobsDetailComponent implements OnInit {
   readonly saveBusy = signal(false);
   readonly saveGuestPrompt = signal(false);
   readonly saveMessage = signal<string | null>(null);
+  readonly likeBusy = signal(false);
+  readonly likeGuestPrompt = signal(false);
+  readonly likeMessage = signal<string | null>(null);
   readonly applyResumePrompt = signal(false);
   readonly employerReviews = signal<PublicEmployerReviewItem[]>([]);
   readonly employerRatingAverage = signal(0);
@@ -56,6 +67,7 @@ export class JobsDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.savedItemsService.ensureLoaded();
+    this.likedJobsService.ensureLoaded();
     this.route.queryParamMap.subscribe((qp) => {
       this.applyResumePrompt.set(qp.get('intent') === 'apply' && this.authService.isAuthenticated());
     });
@@ -190,6 +202,36 @@ export class JobsDetailComponent implements OnInit {
 
   isSaved(jobId: string): boolean {
     return this.savedItemsService.isSaved('JOB', jobId);
+  }
+
+  isLiked(jobId: string): boolean {
+    return this.likedJobsService.isLiked(jobId);
+  }
+
+  onToggleLike(jobId: string): void {
+    if (this.likeBusy()) return;
+    this.likeBusy.set(true);
+    this.likeGuestPrompt.set(false);
+    this.likeMessage.set(null);
+
+    this.likedJobsService.toggleLike(jobId).subscribe({
+      next: (res) => {
+        this.likeBusy.set(false);
+        if (res.requiresAuth) {
+          this.likeGuestPrompt.set(true);
+          return;
+        }
+        this.likeMessage.set(
+          res.liked
+            ? 'Job liked. View it anytime in Dashboard → Liked Jobs.'
+            : 'Job removed from your liked jobs.'
+        );
+      },
+      error: (err) => {
+        this.likeBusy.set(false);
+        this.likeMessage.set(err?.error?.error?.message || 'Unable to update liked state.');
+      }
+    });
   }
 
   onToggleSave(jobId: string): void {

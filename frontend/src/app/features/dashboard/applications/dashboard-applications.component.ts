@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { JobApplicationRecord, JobsService } from '../../../core/services/jobs.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
@@ -26,6 +27,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
 })
 export class DashboardApplicationsComponent implements OnInit {
   private readonly jobsService = inject(JobsService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);

@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GovService } from '../../core/services/gov.service';
 import { HealthResponse, HealthService } from '../../core/services/health.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { JobsService } from '../../core/services/jobs.service';
 import { SiteContextService } from '../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -23,6 +24,7 @@ export class HomeComponent implements OnInit {
   private readonly jobsService = inject(JobsService);
   private readonly govService = inject(GovService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly healthLoading = signal(true);
   readonly healthData = signal<HealthResponse['data'] | null>(null);

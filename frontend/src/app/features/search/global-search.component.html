@@ -1,9 +1,9 @@
 <section class="page-hero">
   <div class="container-page">
-    <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Unified Discovery</p>
-    <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Global Search</h1>
+    <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">{{ i18n.isHindi() ? 'एकीकृत खोज' : 'Unified Discovery' }}</p>
+    <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ i18n.t('search.title') }}</h1>
     <p class="mt-1 text-sm text-slate-600">
-      Search published Government Posts and verified Private Jobs across countries.
+      {{ i18n.isHindi() ? 'सभी देशों में प्रकाशित सरकारी पोस्ट, सत्यापित प्राइवेट नौकरियां, फ्रीलांस प्रोजेक्ट्स और ब्लॉग खोजें।' : 'Search published Government Posts and verified Private Jobs across countries.' }}
     </p>
   </div>
 </section>
@@ -16,20 +16,20 @@
   >
     <div class="sm:col-span-2">
       <label for="search-q" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Keyword
+        {{ i18n.isHindi() ? 'कीवर्ड' : 'Keyword' }}
       </label>
       <input
         id="search-q"
         type="search"
         formControlName="q"
         class="input-field mt-1"
-        placeholder="Job title, department, company, or qualification..."
+        [placeholder]="i18n.t('search.placeholder')"
       />
     </div>
 
     <div>
       <label for="search-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Portal
+        {{ i18n.isHindi() ? 'पोर्टल' : 'Portal' }}
       </label>
       <select
         id="search-portal"
@@ -37,25 +37,25 @@
         (change)="onPortalChange()"
         class="input-field mt-1"
       >
-        <option value="">All Portals</option>
+        <option value="">{{ i18n.t('common.all') }}</option>
         @if (siteContext.isPortalEnabled('GOV')) {
-          <option value="GOV">Government Portal</option>
+          <option value="GOV">{{ i18n.t('nav.gov') }}</option>
         }
         @if (siteContext.isPortalEnabled('PRIVATE')) {
-          <option value="PRIVATE">Private Jobs</option>
+          <option value="PRIVATE">{{ i18n.t('nav.jobs') }}</option>
         }
         @if (siteContext.isPortalEnabled('FREELANCE')) {
-          <option value="FREELANCE">Freelancing Marketplace</option>
+          <option value="FREELANCE">{{ i18n.t('nav.freelance') }}</option>
         }
         @if (siteContext.isPortalEnabled('BLOG')) {
-          <option value="BLOG">Career Blog</option>
+          <option value="BLOG">{{ i18n.t('nav.blog') }}</option>
         }
       </select>
     </div>
 
     <div>
       <label for="search-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Country
+        {{ i18n.t('auth.country') }}
       </label>
       <select
         id="search-country"

@@ -15,13 +15,13 @@
 }
 
 html.dark {
-  --gcp-bg-page: #0b1120;
-  --gcp-bg-subtle: #0f172a;
-  --gcp-bg-surface: #111827;
+  --gcp-bg-page: #0b1220;
+  --gcp-bg-subtle: #111a2e;
+  --gcp-bg-surface: #152036;
   --gcp-bg-muted: #1e293b;
-  --gcp-border-subtle: #1f2937;
+  --gcp-border-subtle: #24324a;
   --gcp-border-strong: #334155;
-  --gcp-text-primary: #f8fafc;
+  --gcp-text-primary: #eef2f7;
   --gcp-text-secondary: #cbd5e1;
   --gcp-text-muted: #94a3b8;
 }
@@ -123,8 +123,25 @@ html.dark {
     overflow-x: hidden;
     background-color: var(--gcp-bg-page);
     color: var(--gcp-text-primary);
+    font-family: inherit;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   a:focus-visible,

@@ -27,7 +27,8 @@ export interface EmployerProfile {
   logoUrl: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
-  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationStatus: 'PENDING' | 'MORE_INFO_REQUIRED' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
   ratingAverage?: number;
   ratingCount?: number;
   industryCategoryId?: { _id: string; name: string; slug: string } | null;
@@ -185,9 +186,14 @@ export interface PrivateJobRecord {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
+  salaryPeriod?: 'HOURLY' | 'MONTHLY' | 'YEARLY' | null;
+  salaryVisible?: boolean;
   skillIds: Array<{ _id: string; name: string; slug: string }>;
   categoryId: { _id: string; name: string; slug: string } | null;
   countryCode: string;
+  stateRegion?: string | null;
+  city?: string | null;
+  workLocation?: string | null;
   locationIds: Array<{
     _id: string;
     name: string;
@@ -200,7 +206,8 @@ export interface PrivateJobRecord {
   externalApplyUrl: string | null;
   sourceName?: string | null;
   sourceUrl?: string | null;
-  verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationStatus: 'PENDING' | 'MORE_INFO_REQUIRED' | 'VERIFIED' | 'REJECTED';
+  verificationNote?: string | null;
   publicationStatus: JobPublicationStatus;
   rejectionReason: string | null;
   verifiedAt?: string | null;
@@ -314,6 +321,51 @@ export class JobsService {
         `${this.apiBaseUrl}/jobs/detail/${slug}`
       )
       .pipe(map((res) => res.data.job));
+  }
+
+  autocomplete(
+    type: 'what' | 'where',
+    q: string
+  ): Observable<Array<{ label: string; value: string; kind: string }>> {
+    const params = new HttpParams().set('type', type).set('q', q);
+    return this.http
+      .get<{ success: boolean; data: { items: Array<{ label: string; value: string; kind: string }> } }>(
+        `${this.apiBaseUrl}/jobs/autocomplete`,
+        { params }
+      )
+      .pipe(map((res) => res.data.items || []));
+  }
+
+  listAdminEmployers(options: {
+    verificationStatus?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Observable<{ items: EmployerProfile[]; meta: PaginationMeta }> {
+    let params = new HttpParams()
+      .set('page', options.page ?? 1)
+      .set('limit', options.limit ?? 20);
+    if (options.verificationStatus) params = params.set('verificationStatus', options.verificationStatus);
+    if (options.q) params = params.set('q', options.q);
+    return this.http
+      .get<{ success: boolean; data: { items: EmployerProfile[] }; meta: PaginationMeta }>(
+        `${this.apiBaseUrl}/jobs/admin/employers`,
+        { params }
+      )
+      .pipe(map((res) => ({ items: res.data.items, meta: res.meta })));
+  }
+
+  verifyAdminEmployer(
+    employerId: string,
+    action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO',
+    note?: string | null
+  ): Observable<EmployerProfile> {
+    return this.http
+      .post<{ success: boolean; data: { employer: EmployerProfile } }>(
+        `${this.apiBaseUrl}/jobs/admin/employers/${employerId}/verify`,
+        { action, note: note || null }
+      )
+      .pipe(map((res) => res.data.employer));
   }
 
   recordApplyClick(

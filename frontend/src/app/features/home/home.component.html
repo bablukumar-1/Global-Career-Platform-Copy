@@ -4,14 +4,13 @@
     <div class="mx-auto max-w-3xl text-center">
       <span class="badge-accent inline-flex items-center gap-1.5">
         <span class="h-1.5 w-1.5 rounded-full bg-orange-600" aria-hidden="true"></span>
-        5 Portals &bull; 5 Launch Countries &bull; Verified Sources
+        {{ i18n.isHindi() ? '5 पोर्टल्स • 5 प्रमुख देश • सत्यापित स्रोत' : '5 Portals • 5 Launch Countries • Verified Sources' }}
       </span>
       <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-        Your Global Gateway to Careers, Exams &amp; Freelance Work
+        {{ i18n.t('home.heroTitle') }}
       </h1>
       <p class="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-        Explore verified government notifications, global private-sector openings, freelance projects,
-        practical career tools, and expert guides in one unified platform.
+        {{ i18n.t('home.heroSubtitle') }}
       </p>
     </div>
 
@@ -25,7 +24,7 @@
     >
       <div class="lg:col-span-5">
         <label for="hero-search-query" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-          What are you looking for?
+          {{ i18n.isHindi() ? 'आप क्या खोज रहे हैं?' : 'What are you looking for?' }}
         </label>
         <div class="relative mt-1">
           <svg
@@ -45,14 +44,14 @@
             type="search"
             formControlName="q"
             class="form-input pl-9"
-            placeholder="Job title, exam, skill, or scholarship..."
+            [placeholder]="i18n.t('search.placeholder')"
           />
         </div>
       </div>
 
       <div class="lg:col-span-3">
         <label for="hero-search-country" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Country
+          {{ i18n.t('auth.country') }}
         </label>
         <select id="hero-search-country" formControlName="country" class="form-input mt-1">
           @for (c of siteContext.countries(); track c.code) {
@@ -63,31 +62,31 @@
 
       <div class="lg:col-span-2">
         <label for="hero-search-portal" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Portal
+          {{ i18n.isHindi() ? 'पोर्टल' : 'Portal' }}
         </label>
         <select id="hero-search-portal" formControlName="portal" class="form-input mt-1">
-          <option value="ALL">All Portals</option>
-          <option value="GOV">Government</option>
-          <option value="PRIVATE">Private</option>
-          <option value="FREELANCE">Freelance</option>
-          <option value="TOOLS">Tools</option>
-          <option value="BLOG">Blog</option>
+          <option value="ALL">{{ i18n.t('common.all') }}</option>
+          <option value="GOV">{{ i18n.t('nav.gov') }}</option>
+          <option value="PRIVATE">{{ i18n.t('nav.jobs') }}</option>
+          <option value="FREELANCE">{{ i18n.t('nav.freelance') }}</option>
+          <option value="TOOLS">{{ i18n.t('nav.tools') }}</option>
+          <option value="BLOG">{{ i18n.t('nav.blog') }}</option>
         </select>
       </div>
 
       <div class="lg:col-span-2">
         <button type="submit" class="btn-primary w-full">
-          Search
+          {{ i18n.t('nav.searchBtn') }}
         </button>
       </div>
     </form>
 
     <!-- Job Discovery First Quick Links -->
     <div class="mx-auto mt-5 flex max-w-4xl flex-wrap items-center justify-center gap-2.5 text-xs">
-      <a routerLink="/jobs" class="btn-secondary px-3.5 py-2">Browse Private Jobs</a>
-      <a routerLink="/gov" class="btn-secondary px-3.5 py-2">Government Jobs &amp; Exams</a>
-      <a routerLink="/alerts" class="btn-secondary px-3.5 py-2">Job Alerts</a>
-      <a routerLink="/employers" class="btn-secondary px-3.5 py-2">For Employers</a>
+      <a routerLink="/jobs" class="btn-secondary px-3.5 py-2">{{ i18n.t('home.exploreJobs') }}</a>
+      <a routerLink="/gov" class="btn-secondary px-3.5 py-2">{{ i18n.t('home.exploreGov') }}</a>
+      <a routerLink="/alerts" class="btn-secondary px-3.5 py-2">{{ i18n.t('nav.alerts') }}</a>
+      <a routerLink="/employers" class="btn-secondary px-3.5 py-2">{{ i18n.t('footer.forEmployers') }}</a>
     </div>
   </div>
 </section>

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18nService } from '../../core/services/i18n.service';
 import { SeoService } from '../../core/services/seo.service';
 
 @Component({
@@ -12,6 +13,7 @@ import { SeoService } from '../../core/services/seo.service';
 })
 export class AboutComponent implements OnInit {
   private readonly seoService = inject(SeoService);
+  readonly i18n = inject(I18nService);
 
   ngOnInit(): void {
     this.seoService.updateMeta({

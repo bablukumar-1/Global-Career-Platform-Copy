@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-pagination',
@@ -9,6 +10,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   styleUrl: './pagination.component.css'
 })
 export class PaginationComponent {
+  readonly i18n = inject(I18nService);
   @Input() currentPage = 1;
   @Input() totalPages = 1;
   @Output() pageChange = new EventEmitter<number>();

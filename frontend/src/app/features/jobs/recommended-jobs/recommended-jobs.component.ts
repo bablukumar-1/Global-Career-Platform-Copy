@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import {
   JobEmploymentType,
   JobsService,
@@ -40,6 +41,7 @@ export class RecommendedJobsComponent implements OnInit {
   private readonly locationService = inject(LocationService);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(false);
   readonly savingProfile = signal(false);

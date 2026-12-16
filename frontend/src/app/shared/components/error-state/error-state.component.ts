@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-error-state',
@@ -9,8 +10,9 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
   styleUrl: './error-state.component.css'
 })
 export class ErrorStateComponent {
-  @Input() title = 'Something went wrong';
-  @Input() message = 'Unable to load the requested data.';
+  readonly i18n = inject(I18nService);
+  @Input() title = '';
+  @Input() message = '';
   @Input() retryable = true;
   @Output() retry = new EventEmitter<void>();
 }

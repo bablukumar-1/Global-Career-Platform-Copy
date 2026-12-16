@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import {
   EmployerApplicantRecord,
   JobApplicationReviewStatus,
@@ -21,6 +22,7 @@ export class EmployerApplicantsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly jobsService = inject(JobsService);
+  readonly i18n = inject(I18nService);
 
   readonly applicants = signal<EmployerApplicantRecord[]>([]);
   readonly employerJobs = signal<PrivateJobRecord[]>([]);

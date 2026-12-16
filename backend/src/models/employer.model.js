@@ -76,10 +76,24 @@ const employerSchema = new mongoose.Schema(
     },
     verificationStatus: {
       type: String,
-      enum: ['PENDING', 'VERIFIED', 'REJECTED'],
+      enum: ['PENDING', 'MORE_INFO_REQUIRED', 'VERIFIED', 'REJECTED'],
       default: 'PENDING'
     },
+    verificationNote: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: null
+    },
     verifiedAt: {
+      type: Date,
+      default: null
+    },
+    rejectedAt: {
+      type: Date,
+      default: null
+    },
+    moreInfoRequestedAt: {
       type: Date,
       default: null
     },

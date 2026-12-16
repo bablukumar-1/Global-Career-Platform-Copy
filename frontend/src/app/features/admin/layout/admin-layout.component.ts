@@ -21,6 +21,7 @@ import {
 import { Subscription, filter } from 'rxjs';
 import { AdminOwnerService } from '../../../core/services/admin-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { PortalCode, SiteContextService } from '../../../core/services/site-context.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
@@ -61,6 +62,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   readonly siteContext = inject(SiteContextService);
   readonly adminOwnerService = inject(AdminOwnerService);
   readonly themeService = inject(ThemeService);
+  readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);

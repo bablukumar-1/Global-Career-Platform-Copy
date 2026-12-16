@@ -1,12 +1,12 @@
 <section class="container-page space-y-6 py-8">
   @if (loading()) {
-    <app-loading-state message="Loading article..." />
+    <app-loading-state [message]="i18n.t('common.loading')" />
   } @else if (errorMessage()) {
     <app-error-state [message]="errorMessage()!" (retry)="loadPost()" />
   } @else {
     @if (post(); as article) {
       <nav class="text-xs font-medium text-slate-500">
-        <a routerLink="/blog" class="hover:text-indigo-700">Career Blog</a>
+        <a routerLink="/blog" class="hover:text-indigo-700">{{ i18n.t('nav.blog') }}</a>
         @if (article.category) {
           <span class="mx-1.5">/</span>
           <a [routerLink]="['/blog/category', article.category.slug]" class="hover:text-indigo-700">
@@ -25,9 +25,14 @@
               </p>
             </div>
             <button type="button" (click)="toggleSaveArticle(article.id)" class="btn-secondary text-xs">
-              {{ savedItemsService.isSaved('BLOG_POST', article.id) ? 'Saved' : 'Save Article' }}
+              {{ savedItemsService.isSaved('BLOG_POST', article.id) ? i18n.t('jobs.saved') : i18n.t('common.save') }}
             </button>
           </div>
+          @if (i18n.isHindi()) {
+            <p class="inline-block rounded bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+              {{ i18n.t('jobs.originalLangNote') }}
+            </p>
+          }
           @if (savedItemsService.guestPromptMessage()) {
             <p class="text-xs font-semibold text-amber-700">
               {{ savedItemsService.guestPromptMessage() }} <a routerLink="/login" class="underline">Sign In</a>

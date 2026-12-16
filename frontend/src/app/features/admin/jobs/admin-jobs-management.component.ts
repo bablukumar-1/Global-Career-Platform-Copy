@@ -63,6 +63,10 @@ export class AdminJobsManagementComponent implements OnInit {
   readonly employerReviews = signal<EmployerReviewRecord[]>([]);
   readonly reviewModReason = signal('');
   readonly moderatingReviewId = signal<string | null>(null);
+  readonly employerQueue = signal<EmployerProfile[]>([]);
+  readonly employerStatusFilter = signal<string>('PENDING');
+  readonly employerNoteMap = signal<Record<string, string>>({});
+  readonly verifyingEmployerId = signal<string | null>(null);
 
   readonly filterForm = this.fb.nonNullable.group({
     countryCode: [''],
@@ -72,6 +76,46 @@ export class AdminJobsManagementComponent implements OnInit {
   ngOnInit(): void {
     this.loadJobs(1);
     this.loadEmployerReviews();
+    this.loadEmployers();
+  }
+
+  loadEmployers(): void {
+    this.jobsService
+      .listAdminEmployers?.({
+        verificationStatus: this.employerStatusFilter() || undefined,
+        page: 1,
+        limit: 20
+      })
+      ?.subscribe({
+        next: (res) => this.employerQueue.set(res.items || []),
+        error: () => this.employerQueue.set([])
+      });
+  }
+
+  setEmployerNote(employerId: string, note: string): void {
+    this.employerNoteMap.update((m) => ({ ...m, [employerId]: note }));
+  }
+
+  verifyEmployer(emp: EmployerProfile, action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO'): void {
+    const note = (this.employerNoteMap()[emp._id] || '').trim();
+    if ((action === 'REJECT' || action === 'REQUEST_INFO') && note.length < 5) {
+      this.errorMessage.set('Please enter a verification note (at least 5 characters) for Reject or Request More Info.');
+      return;
+    }
+    this.verifyingEmployerId.set(emp._id);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.jobsService.verifyAdminEmployer(emp._id, action, note || null).subscribe({
+      next: (updated) => {
+        this.verifyingEmployerId.set(null);
+        this.successMessage.set(`Employer "${updated.companyName}" updated to ${updated.verificationStatus}.`);
+        this.loadEmployers();
+      },
+      error: (err) => {
+        this.verifyingEmployerId.set(null);
+        this.errorMessage.set(err?.error?.error?.message || 'Unable to update employer verification.');
+      }
+    });
   }
 
   selectTab(tab: JobPublicationStatus | '' | 'VERIFICATION_QUEUE'): void {

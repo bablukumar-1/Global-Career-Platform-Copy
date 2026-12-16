@@ -1,17 +1,16 @@
 <section class="page-hero">
   <div class="container-page max-w-4xl">
-    <span class="badge-primary">Career Guide</span>
+    <span class="badge-primary">{{ i18n.isHindi() ? 'करियर गाइड' : 'Career Guide' }}</span>
     <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">
-      How to Find a Job on Global Career Platform
+      {{ i18n.isHindi() ? 'ग्लोबल करियर प्लेटफॉर्म पर नौकरी कैसे खोजें' : 'How to Find a Job on Global Career Platform' }}
     </h1>
     <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
-      Follow this practical 5-step guide to discover verified government and private-sector opportunities,
-      prepare an ATS-ready resume, and apply safely at zero cost.
+      {{ i18n.isHindi() ? 'सत्यापित सरकारी और प्राइवेट अवसर खोजने, ATS-अनुकूल रिज्यूमे बनाने और शून्य लागत पर सुरक्षित आवेदन करने के लिए इस 5-चरणीय गाइड का पालन करें।' : 'Follow this practical 5-step guide to discover verified government and private-sector opportunities, prepare an ATS-ready resume, and apply safely at zero cost.' }}
     </p>
     <div class="mt-5 flex flex-wrap gap-3">
-      <a routerLink="/jobs" class="btn-primary text-xs">Find Private Jobs</a>
-      <a routerLink="/gov" class="btn-secondary text-xs">Explore Government Jobs</a>
-      <a routerLink="/tools/resume-builder" class="btn-secondary text-xs">Build Resume</a>
+      <a routerLink="/jobs" class="btn-primary text-xs">{{ i18n.t('home.exploreJobs') }}</a>
+      <a routerLink="/gov" class="btn-secondary text-xs">{{ i18n.t('home.exploreGov') }}</a>
+      <a routerLink="/tools/resume-builder" class="btn-secondary text-xs">{{ i18n.t('tools.resumeBuilder') }}</a>
     </div>
   </div>
 </section>

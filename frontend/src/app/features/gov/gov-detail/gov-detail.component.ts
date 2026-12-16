@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GovPostRecord, GovSectionMeta, GovService, GOV_SECTIONS } from '../../../core/services/gov.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-gov-detail',
@@ -16,7 +18,8 @@ import { VerificationBadgeComponent } from '../../../shared/components/verificat
     RouterLink,
     LoadingStateComponent,
     ErrorStateComponent,
-    VerificationBadgeComponent
+    VerificationBadgeComponent,
+    TranslatePipe
   ],
   templateUrl: './gov-detail.component.html',
   styleUrl: './gov-detail.component.css'
@@ -26,6 +29,7 @@ export class GovDetailComponent implements OnInit {
   private readonly govService = inject(GovService);
   private readonly seoService = inject(SeoService);
   private readonly savedItemsService = inject(SavedItemsService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);

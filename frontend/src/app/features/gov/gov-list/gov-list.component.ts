@@ -9,6 +9,7 @@ import {
   GovSectionMeta,
   GovService
 } from '../../../core/services/gov.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { LocationNode, LocationService } from '../../../core/services/location.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
@@ -19,6 +20,7 @@ import { ListingCardData } from '../../../shared/components/listing-card/listing
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-gov-list',
@@ -31,7 +33,8 @@ import { VerificationBadgeComponent } from '../../../shared/components/verificat
     EmptyStateComponent,
     ErrorStateComponent,
     PaginationComponent,
-    VerificationBadgeComponent
+    VerificationBadgeComponent,
+    TranslatePipe
   ],
   templateUrl: './gov-list.component.html',
   styleUrl: './gov-list.component.css'
@@ -45,6 +48,7 @@ export class GovListComponent implements OnInit {
   private readonly seoService = inject(SeoService);
   private readonly savedItemsService = inject(SavedItemsService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly sections = GOV_SECTIONS;
   readonly currentSection = signal<GovSectionMeta>(GOV_SECTIONS[0]);

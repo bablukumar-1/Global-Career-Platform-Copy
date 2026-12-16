@@ -2,6 +2,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../core/services/admin-owner.service';
+import { I18nService } from '../../core/services/i18n.service';
 import {
   NotificationsService,
   UserNotificationRecord
@@ -28,6 +29,7 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
 })
 export class NotificationsCenterComponent implements OnInit {
   readonly notificationsService = inject(NotificationsService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly busy = signal(false);

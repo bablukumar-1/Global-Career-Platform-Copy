@@ -2,6 +2,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { BlogService, PublicBlogPostDetail } from '../../../core/services/blog.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
@@ -21,6 +22,7 @@ export class BlogDetailComponent implements OnInit {
   private readonly seoService = inject(SeoService);
   readonly savedItemsService = inject(SavedItemsService);
   readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);

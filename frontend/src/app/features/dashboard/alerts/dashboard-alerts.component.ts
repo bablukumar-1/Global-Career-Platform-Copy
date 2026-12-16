@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertPreferences, AlertService } from '../../../core/services/alert.service';
 import { GOV_SECTIONS, GovPostType } from '../../../core/services/gov.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { CountryHierarchy, LocationNode, LocationService } from '../../../core/services/location.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
@@ -25,6 +26,7 @@ export class DashboardAlertsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly alertService = inject(AlertService);
   private readonly locationService = inject(LocationService);
+  readonly i18n = inject(I18nService);
 
   readonly sections = GOV_SECTIONS;
   readonly countries = signal<CountryHierarchy[]>([]);

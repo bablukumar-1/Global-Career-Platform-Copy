@@ -2,30 +2,29 @@
   <div class="container-page">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="max-w-2xl">
-        <span class="badge-primary">Global Freelancing Portal</span>
+        <span class="badge-primary">{{ i18n.t('nav.freelance') }}</span>
         <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Freelancing Marketplace &amp; Specialist Directory
+          {{ i18n.t('freelance.title') }}
         </h1>
         <p class="mt-2 text-sm text-slate-600 sm:text-base">
-          Browse verified independent professionals across engineering, design, writing, and consulting.
-          Direct contact remains private until project acceptance.
+          {{ i18n.isHindi() ? 'इंजीनियरिंग, डिज़ाइन, लेखन और परामर्श में सत्यापित स्वतंत्र विशेषज्ञों को देखें। प्रोजेक्ट स्वीकृति तक सीधा संपर्क निजी रहता है।' : 'Browse verified independent professionals across engineering, design, writing, and consulting. Direct contact remains private until project acceptance.' }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <a routerLink="/freelance/projects" class="btn-primary text-xs">
-          Browse Open Projects
+          {{ i18n.t('freelance.projects') }}
         </a>
         <a routerLink="/freelance/freelancers" class="btn-secondary text-xs">
-          Browse Freelancer Directory
+          {{ i18n.t('freelance.freelancers') }}
         </a>
         @if (authService.hasRole(['FREELANCER'])) {
           <a routerLink="/freelancer/profile" class="btn-secondary text-xs">
-            My Freelancer Profile
+            {{ i18n.t('nav.myProfile') }}
           </a>
         }
         @if (authService.hasRole(['CLIENT'])) {
           <a routerLink="/client/projects" class="btn-secondary text-xs">
-            Client Projects Workspace
+            {{ i18n.t('freelance.myProjects') }}
           </a>
         }
       </div>

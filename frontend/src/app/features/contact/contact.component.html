@@ -1,12 +1,11 @@
 <section class="container-page space-y-6 py-10">
   <header class="surface-card p-6 sm:p-8">
-    <span class="badge-primary">Contact &amp; Official Corrections</span>
+    <span class="badge-primary">{{ i18n.isHindi() ? 'संपर्क और आधिकारिक सुधार' : 'Contact & Official Corrections' }}</span>
     <h1 class="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100 sm:text-3xl">
-      Contact Support
+      {{ i18n.t('contact.title') }}
     </h1>
     <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-      Submit a support question or report an official government source correction. Every inquiry is persisted
-      for Owner/Admin triage.
+      {{ i18n.isHindi() ? 'सहायता प्रश्न पूछें या किसी आधिकारिक सरकारी स्रोत में सुधार की रिपोर्ट करें। प्रत्येक अनुरोध ओनर/एडमिन समीक्षा के लिए सहेजा जाता है।' : 'Submit a support question or report an official government source correction. Every inquiry is persisted for Owner/Admin triage.' }}
     </p>
   </header>
 
@@ -26,11 +25,11 @@
   <form [formGroup]="form" (ngSubmit)="onSubmit()" class="surface-card space-y-4 p-6 sm:p-8" novalidate>
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="contact-name" class="block text-xs font-semibold text-slate-700">Your Name</label>
+        <label for="contact-name" class="block text-xs font-semibold text-slate-700">{{ i18n.t('auth.fullName') }}</label>
         <input id="contact-name" type="text" formControlName="name" class="input-field mt-1" placeholder="Jane Doe" />
       </div>
       <div>
-        <label for="contact-email" class="block text-xs font-semibold text-slate-700">Email Address</label>
+        <label for="contact-email" class="block text-xs font-semibold text-slate-700">{{ i18n.t('auth.email') }}</label>
         <input id="contact-email" type="email" formControlName="email" class="input-field mt-1" placeholder="you@example.com" />
       </div>
     </div>

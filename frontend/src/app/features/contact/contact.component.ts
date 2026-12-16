@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { SeoService } from '../../core/services/seo.service';
 import { SiteContextService } from '../../core/services/site-context.service';
 import { SupportInquiryCategory, SupportService } from '../../core/services/support.service';
@@ -19,6 +20,7 @@ export class ContactComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly seoService = inject(SeoService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly categories: Array<{ value: SupportInquiryCategory; label: string }> = [
     { value: 'GENERAL_SUPPORT', label: 'General Support' },

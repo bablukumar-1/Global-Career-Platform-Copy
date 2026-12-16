@@ -1,6 +1,6 @@
 <section class="container-page py-8 sm:py-10">
   @if (loading()) {
-    <app-loading-state message="Loading official listing details..." />
+    <app-loading-state [message]="'gov.loadingDetails' | t" />
   } @else if (errorMessage()) {
     <app-error-state [message]="errorMessage()!" (retry)="retry()" />
   } @else {
@@ -40,7 +40,7 @@
             [disabled]="saveBusy()"
             class="btn-secondary"
           >
-            {{ isSaved(item._id) ? 'Saved' : 'Save Post' }}
+            {{ isSaved(item._id) ? ('jobs.saved' | t) : ('gov.savePost' | t) }}
           </button>
           @if (item.officialNotificationUrl) {
             <a
@@ -49,7 +49,7 @@
               rel="noopener noreferrer"
               class="btn-secondary"
             >
-              Official Notification &nearr;
+              {{ 'gov.officialNotification' | t }} &nearr;
             </a>
           }
           @if (item.officialApplicationUrl) {
@@ -59,7 +59,7 @@
               rel="noopener noreferrer"
               class="btn-primary"
             >
-              Apply on Official Site &nearr;
+              {{ 'gov.applyOfficialSite' | t }} &nearr;
             </a>
           }
         </div>
@@ -157,9 +157,14 @@
       </dl>
 
       @if (item.eligibilityCriteria) {
-        <div class="mt-6 border-t border-slate-100 pt-6">
-          <h2 class="text-base font-bold text-slate-900">Eligibility Criteria</h2>
-          <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+        <div class="mt-6 border-t border-slate-100 pt-6 dark:border-slate-800">
+          @if (i18n.isHindi()) {
+            <p class="mb-2 inline-block rounded bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+              {{ 'jobs.originalLangNote' | t }}
+            </p>
+          }
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ 'gov.eligibility' | t }}</h2>
+          <p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
             {{ item.eligibilityCriteria }}
           </p>
         </div>

@@ -7,6 +7,7 @@ import { ROLES } from '../rbac/rbac.constants.js';
 import {
   applyInternalJobHandler,
   archiveEmployerJobHandler,
+  autocompleteJobsHandler,
   createEmployerJobHandler,
   getAdminJobDetailHandler,
   getEmployerApplicantDetailHandler,
@@ -15,25 +16,33 @@ import {
   getPublicJobDetailHandler,
   getRecommendedJobsHandler,
   getSeekerProfileHandler,
+  likeJobHandler,
+  listAdminEmployersHandler,
   listAdminJobsHandler,
   listEmployerApplicantsHandler,
   listEmployerJobsHandler,
   listMyApplicationsHandler,
+  listMyLikedJobsHandler,
   listPublicJobsHandler,
   recordJobApplyClickHandler,
   transitionAdminJobHandler,
+  unlikeJobHandler,
   updateEmployerApplicantStatusHandler,
   updateEmployerJobHandler,
   upsertEmployerProfileHandler,
-  upsertSeekerProfileHandler
+  upsertSeekerProfileHandler,
+  verifyAdminEmployerHandler
 } from './jobs.controller.js';
 import {
   adminJobTransitionSchema,
   applicationIdParamSchema,
+  autocompleteJobsQuerySchema,
   createEmployerJobSchema,
+  employerVerifyParamSchema,
   internalApplySchema,
   jobIdParamSchema,
   jobSlugParamSchema,
+  listAdminEmployersQuerySchema,
   listAdminJobsQuerySchema,
   listEmployerApplicantsQuerySchema,
   listPublicJobsQuerySchema,
@@ -42,7 +51,8 @@ import {
   updateApplicationStatusSchema,
   updateEmployerJobSchema,
   upsertEmployerProfileSchema,
-  upsertSeekerProfileSchema
+  upsertSeekerProfileSchema,
+  verifyAdminEmployerSchema
 } from './jobs.validation.js';
 import {
   createEmployerReviewForJobHandler,
@@ -67,6 +77,27 @@ router.get(
   requirePortalEnabled('PRIVATE'),
   validateRequest({ query: listPublicJobsQuerySchema }),
   listPublicJobsHandler
+);
+router.get(
+  '/autocomplete',
+  requirePortalEnabled('PRIVATE'),
+  validateRequest({ query: autocompleteJobsQuerySchema }),
+  autocompleteJobsHandler
+);
+router.get('/liked/mine', requirePortalEnabled('PRIVATE'), authenticate, listMyLikedJobsHandler);
+router.post(
+  '/:id/like',
+  requirePortalEnabled('PRIVATE'),
+  authenticate,
+  validateRequest({ params: jobIdParamSchema }),
+  likeJobHandler
+);
+router.delete(
+  '/:id/like',
+  requirePortalEnabled('PRIVATE'),
+  authenticate,
+  validateRequest({ params: jobIdParamSchema }),
+  unlikeJobHandler
 );
 router.get(
   '/detail/:slug',
@@ -190,6 +221,22 @@ router.patch(
 );
 
 // Owner / Admin Management endpoints
+router.get(
+  '/admin/employers',
+  authenticate,
+  authorizePermission('jobs:read', { portal: 'PRIVATE' }),
+  validateRequest({ query: listAdminEmployersQuerySchema }),
+  listAdminEmployersHandler
+);
+
+router.post(
+  '/admin/employers/:employerId/verify',
+  authenticate,
+  authorizePermission('jobs:moderate', { portal: 'PRIVATE' }),
+  validateRequest({ params: employerVerifyParamSchema, body: verifyAdminEmployerSchema }),
+  verifyAdminEmployerHandler
+);
+
 router.get(
   '/admin/list',
   authenticate,

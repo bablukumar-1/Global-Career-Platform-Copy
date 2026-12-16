@@ -9,13 +9,21 @@
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&display=swap">
   <script>
     (function () {
       try {
-        if (localStorage.getItem('gcp_theme') === 'dark') {
+        var lang = localStorage.getItem('gljf_lang_active');
+        if (lang === 'hi' || lang === 'en') {
+          document.documentElement.lang = lang;
+        }
+        var active = localStorage.getItem('gcp_theme_active');
+        if (active === 'dark') {
           document.documentElement.classList.add('dark');
           document.documentElement.style.colorScheme = 'dark';
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.style.colorScheme = 'light';
         }
       } catch (e) {}
     })();

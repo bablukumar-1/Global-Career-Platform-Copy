@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { PaginationMeta } from '../../core/services/admin-owner.service';
 import { GOV_SECTIONS, GovPostType } from '../../core/services/gov.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { JobEmploymentType, JobWorkMode } from '../../core/services/jobs.service';
 import { LocationNode, LocationService } from '../../core/services/location.service';
 import { SearchService } from '../../core/services/search.service';
@@ -39,6 +40,7 @@ export class GlobalSearchComponent implements OnInit {
   private readonly taxonomyService = inject(TaxonomyService);
   private readonly seoService = inject(SeoService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly govSections = GOV_SECTIONS;
   readonly loading = signal(true);

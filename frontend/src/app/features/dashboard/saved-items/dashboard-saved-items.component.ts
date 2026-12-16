@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
 import { GOV_SECTIONS } from '../../../core/services/gov.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import {
   SavedItemRecord,
   SavedItemsService,
@@ -30,6 +31,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
 })
 export class DashboardSavedItemsComponent implements OnInit {
   private readonly savedItemsService = inject(SavedItemsService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);

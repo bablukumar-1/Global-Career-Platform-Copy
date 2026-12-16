@@ -1,21 +1,21 @@
 <section class="container-page space-y-6 py-8 sm:py-10">
   <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
     <div>
-      <span class="badge-primary">Personalized Job Discovery</span>
-      <h1 class="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">Recommended Jobs</h1>
+      <span class="badge-primary">{{ i18n.isHindi() ? 'व्यक्तिगत नौकरी खोज' : 'Personalized Job Discovery' }}</span>
+      <h1 class="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">{{ i18n.t('jobs.recommendedTitle') }}</h1>
       <p class="mt-1 text-sm text-slate-600">
-        Deterministic job matching based on your skills, experience, qualifications, and location preferences.
+        {{ i18n.isHindi() ? 'आपके कौशल, अनुभव, योग्यता और स्थान वरीयताओं के आधार पर नौकरी मिलान।' : 'Deterministic job matching based on your skills, experience, qualifications, and location preferences.' }}
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a routerLink="/jobs" class="btn-secondary text-xs">Browse All Private Jobs</a>
+      <a routerLink="/jobs" class="btn-secondary text-xs">{{ i18n.t('home.exploreJobs') }}</a>
       @if (authService.isAuthenticated()) {
         <button
           type="button"
           (click)="profileEditorOpen.set(!profileEditorOpen())"
           class="btn-primary text-xs"
         >
-          {{ profileEditorOpen() ? 'Hide Preferences' : 'Edit Preferences' }}
+          {{ profileEditorOpen() ? (i18n.isHindi() ? 'प्राथमिकताएं छिपाएं' : 'Hide Preferences') : (i18n.isHindi() ? 'प्राथमिकताएं संपादित करें' : 'Edit Preferences') }}
         </button>
       }
     </div>
@@ -23,13 +23,13 @@
 
   @if (!authService.isAuthenticated()) {
     <div class="surface-card p-6 text-center">
-      <h2 class="text-lg font-bold text-slate-900">Sign in for Personalized Recommendations</h2>
+      <h2 class="text-lg font-bold text-slate-900">{{ i18n.isHindi() ? 'व्यक्तिगत अनुशंसाओं के लिए साइन इन करें' : 'Sign in for Personalized Recommendations' }}</h2>
       <p class="mt-2 text-sm text-slate-600">
-        Guests can browse all published jobs freely. Sign in and set your skills and location preferences to see matched opportunities.
+        {{ i18n.isHindi() ? 'अतिथि सभी प्रकाशित नौकरियां स्वतंत्र रूप से देख सकते हैं। मिलान किए गए अवसर देखने के लिए साइन इन करें और अपनी प्राथमिकताएं सेट करें।' : 'Guests can browse all published jobs freely. Sign in and set your skills and location preferences to see matched opportunities.' }}
       </p>
       <div class="mt-4 flex justify-center gap-3">
-        <a routerLink="/auth/login" class="btn-primary text-xs">Sign In</a>
-        <a routerLink="/jobs" class="btn-secondary text-xs">Browse Public Jobs</a>
+        <a routerLink="/auth/login" class="btn-primary text-xs">{{ i18n.t('nav.signIn') }}</a>
+        <a routerLink="/jobs" class="btn-secondary text-xs">{{ i18n.t('home.exploreJobs') }}</a>
       </div>
     </div>
   } @else {

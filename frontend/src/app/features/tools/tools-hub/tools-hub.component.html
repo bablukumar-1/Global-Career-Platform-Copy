@@ -1,9 +1,9 @@
 <section class="page-hero">
   <div class="container-page">
-    <span class="badge-primary">Zero-Cost Career Utilities</span>
-    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Career Tools</h1>
+    <span class="badge-primary">{{ i18n.t('nav.tools') }}</span>
+    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ i18n.t('tools.title') }}</h1>
     <p class="mt-1 text-sm text-slate-600">
-      Practical, privacy-safe tools for resumes, ATS readiness, exam eligibility, and compensation planning.
+      {{ i18n.isHindi() ? 'रिज्यूमे, ATS तैयारी, परीक्षा पात्रता और वेतन योजना के लिए व्यावहारिक व निःशुल्क टूल्स।' : 'Practical, privacy-safe tools for resumes, ATS readiness, exam eligibility, and compensation planning.' }}
     </p>
   </div>
 </section>
@@ -18,7 +18,7 @@
           <p class="mt-1.5 text-sm text-slate-600">{{ tool.description }}</p>
         </div>
         <div>
-          <a [routerLink]="tool.route" class="btn-primary text-xs">Open Tool &rarr;</a>
+          <a [routerLink]="tool.route" class="btn-primary text-xs">{{ i18n.isHindi() ? 'टूल खोलें' : 'Open Tool' }} &rarr;</a>
         </div>
       </article>
     }

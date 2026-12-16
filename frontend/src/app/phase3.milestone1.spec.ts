@@ -164,21 +164,67 @@ describe('Phase 3 Milestone 1 Shared UI Foundation', () => {
     expect(retried).toBeTrue();
   });
 
-  it('ThemeService should default to light mode, toggle dark mode, and persist in localStorage', () => {
-    window.localStorage.removeItem('gcp_theme');
+  it('ThemeService should default to light mode, toggle dark mode, and isolate preferences per user and guest', () => {
+    window.localStorage.removeItem('gcp_theme_guest');
+    window.localStorage.removeItem('gcp_theme_user_userA');
+    window.localStorage.removeItem('gcp_theme_user_userB');
+    const authService = TestBed.inject(AuthService);
+    authService.clearSession();
+
     const themeService = TestBed.inject(ThemeService);
-    themeService.setTheme('light');
     expect(themeService.isDark()).toBeFalse();
     expect(document.documentElement.classList.contains('dark')).toBeFalse();
 
+    // Guest toggles dark mode
     themeService.toggleTheme();
     expect(themeService.isDark()).toBeTrue();
-    expect(window.localStorage.getItem('gcp_theme')).toBe('dark');
+    expect(window.localStorage.getItem('gcp_theme_guest')).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBeTrue();
 
-    // Clean up DOM state
+    // User A logs in -> starts with User A's preference (default light), isolated from Guest
+    authService.setSession('tok-a', {
+      id: 'userA',
+      email: 'a@example.com',
+      fullName: 'User A',
+      phone: null,
+      roleCode: 'OWNER',
+      delegatedPermissions: [],
+      delegatedScope: { portals: [], countries: [] },
+      countryCode: 'US',
+      isEmailVerified: true,
+      status: 'ACTIVE'
+    });
+    TestBed.flushEffects();
+    expect(themeService.isDark()).toBeFalse();
+
+    themeService.setTheme('dark');
+    expect(window.localStorage.getItem('gcp_theme_user_userA')).toBe('dark');
+
+    // User B logs in -> does not inherit User A's dark mode
+    authService.setSession('tok-b', {
+      id: 'userB',
+      email: 'b@example.com',
+      fullName: 'User B',
+      phone: null,
+      roleCode: 'CANDIDATE',
+      delegatedPermissions: [],
+      delegatedScope: { portals: [], countries: [] },
+      countryCode: 'IN',
+      isEmailVerified: true,
+      status: 'ACTIVE'
+    });
+    TestBed.flushEffects();
+    expect(themeService.isDark()).toBeFalse();
+    expect(document.documentElement.classList.contains('dark')).toBeFalse();
+
+    // Clean up DOM & storage state
+    authService.clearSession();
+    TestBed.flushEffects();
     themeService.setTheme('light');
-    window.localStorage.removeItem('gcp_theme');
+    window.localStorage.removeItem('gcp_theme_guest');
+    window.localStorage.removeItem('gcp_theme_user_userA');
+    window.localStorage.removeItem('gcp_theme_user_userB');
+    window.localStorage.removeItem('gcp_theme_active');
   });
 
   it('ListingCardComponent should render initials fallback, structured metadata, skills, and omit missing salary', () => {

@@ -1,9 +1,9 @@
 <section class="page-hero">
   <div class="container-page">
-    <span class="badge-primary">Editorial &amp; Exam Guides</span>
-    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Career Blog</h1>
+    <span class="badge-primary">{{ i18n.t('nav.blog') }}</span>
+    <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ i18n.t('blog.title') }}</h1>
     <p class="mt-1 text-sm text-slate-600">
-      Actionable career advice, interview Q&amp;As, exam strategies, and freelancing insights.
+      {{ i18n.isHindi() ? 'करियर सलाह, साक्षात्कार प्रश्नोत्तर, परीक्षा रणनीतियाँ और फ्रीलांसिंग मार्गदर्शन।' : 'Actionable career advice, interview Q&As, exam strategies, and freelancing insights.' }}
     </p>
   </div>
 </section>
@@ -16,9 +16,9 @@
       (ngModelChange)="searchQuery.set($event)"
       name="q"
       class="form-input flex-1"
-      placeholder="Search articles, guides, or tags..."
+      [placeholder]="i18n.isHindi() ? 'लेख, गाइड या टैग खोजें...' : 'Search articles, guides, or tags...'"
     />
-    <button type="submit" class="btn-primary text-xs">Search</button>
+    <button type="submit" class="btn-primary text-xs">{{ i18n.t('nav.searchBtn') }}</button>
   </form>
 
   @if (categories().length > 0) {
@@ -27,7 +27,7 @@
         routerLink="/blog"
         [class]="!activeCategorySlug() ? 'btn-primary text-xs' : 'btn-secondary text-xs'"
       >
-        All Topics
+        {{ i18n.t('common.all') }}
       </a>
       @for (cat of categories(); track cat._id) {
         <a

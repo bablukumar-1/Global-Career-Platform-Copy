@@ -1,6 +1,7 @@
 import {
   applyInternalJob,
   archiveEmployerJob,
+  autocompleteJobs,
   createEmployerJob,
   getAdminJobDetail,
   getEmployerApplicantDetail,
@@ -9,17 +10,22 @@ import {
   getPublicJobDetail,
   getRecommendedJobs,
   getSeekerProfile,
+  likePrivateJob,
+  listAdminEmployers,
   listAdminJobs,
   listEmployerApplicants,
   listEmployerJobs,
   listMyApplications,
+  listMyLikedJobs,
   listPublicJobs,
   recordJobApplyClick,
   transitionAdminJob,
+  unlikePrivateJob,
   updateEmployerApplicantStatus,
   updateEmployerJob,
   upsertEmployerProfile,
-  upsertSeekerProfile
+  upsertSeekerProfile,
+  verifyAdminEmployer
 } from './jobs.service.js';
 
 function getRequestContext(req) {
@@ -236,6 +242,60 @@ export async function transitionAdminJobHandler(req, res, next) {
   try {
     const job = await transitionAdminJob(req.params.id, req.body, req.user, getRequestContext(req));
     res.status(200).json({ success: true, data: { job } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function autocompleteJobsHandler(req, res, next) {
+  try {
+    const items = await autocompleteJobs(req.query);
+    res.status(200).json({ success: true, data: { items } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function likeJobHandler(req, res, next) {
+  try {
+    const data = await likePrivateJob(req.user.id, req.params.id);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function unlikeJobHandler(req, res, next) {
+  try {
+    const data = await unlikePrivateJob(req.user.id, req.params.id);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listMyLikedJobsHandler(req, res, next) {
+  try {
+    const data = await listMyLikedJobs(req.user.id, req.query.page, req.query.limit);
+    res.status(200).json({ success: true, data: { items: data.items, likedJobIds: data.likedJobIds }, meta: data.meta });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAdminEmployersHandler(req, res, next) {
+  try {
+    const data = await listAdminEmployers(req.query, req.user);
+    res.status(200).json({ success: true, data: { items: data.items }, meta: data.meta });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function verifyAdminEmployerHandler(req, res, next) {
+  try {
+    const employer = await verifyAdminEmployer(req.params.employerId, req.body, req.user, getRequestContext(req));
+    res.status(200).json({ success: true, data: { employer } });
   } catch (err) {
     next(err);
   }

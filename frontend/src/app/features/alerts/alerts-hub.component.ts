@@ -6,6 +6,7 @@ import { PaginationMeta } from '../../core/services/admin-owner.service';
 import { AlertService, AlertsHubItem } from '../../core/services/alert.service';
 import { AuthService } from '../../core/services/auth.service';
 import { GOV_SECTIONS, GovPostType } from '../../core/services/gov.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { SeoService } from '../../core/services/seo.service';
 import { SiteContextService } from '../../core/services/site-context.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -33,6 +34,7 @@ export class AlertsHubComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
   readonly authService = inject(AuthService);
   readonly siteContext = inject(SiteContextService);
+  readonly i18n = inject(I18nService);
 
   readonly govSections = GOV_SECTIONS;
   readonly loading = signal(true);

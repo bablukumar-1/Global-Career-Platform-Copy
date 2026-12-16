@@ -1,32 +1,28 @@
 <section class="container-page space-y-10 py-10">
   <!-- Introduction -->
   <header class="surface-card p-6 sm:p-10">
-    <span class="badge-primary">About Global Career Platform</span>
+    <span class="badge-primary">{{ i18n.t('about.title') }}</span>
     <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">
-      Verified Opportunities Across Five Career Portals
+      {{ i18n.isHindi() ? 'पांच करियर पोर्टल्स में सत्यापित अवसर' : 'Verified Opportunities Across Five Career Portals' }}
     </h1>
     <p class="mt-4 max-w-3xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-      Global Career Platform is a unified, zero-cost career ecosystem connecting job seekers, students,
-      employers, freelancers, and clients across multiple countries with structured verification and
-      privacy-first workflows.
+      {{ i18n.isHindi() ? 'ग्लोबल करियर प्लेटफॉर्म नौकरी चाहने वालों, छात्रों, नियोक्ताओं, फ्रीलांसरों और क्लाइंट्स को संरचित सत्यापन और गोपनीयता-प्रथम वर्कफ़्लो के साथ जोड़ने वाला एक एकीकृत, निःशुल्क करियर इकोसिस्टम है।' : 'Global Career Platform is a unified, zero-cost career ecosystem connecting job seekers, students, employers, freelancers, and clients across multiple countries with structured verification and privacy-first workflows.' }}
     </p>
   </header>
 
   <!-- Mission & Vision -->
   <div class="grid gap-6 md:grid-cols-2">
     <article class="surface-card p-6 space-y-2">
-      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Our Mission</h2>
+      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ i18n.isHindi() ? 'हमारा मिशन' : 'Our Mission' }}</h2>
       <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-        Make verified public-sector notifications, private-sector job openings, freelance work, and practical
-        career preparation utilities accessible in one transparent platform without paywalls.
+        {{ i18n.isHindi() ? 'बिना किसी पेवॉल के एक पारदर्शी प्लेटफॉर्म पर सत्यापित सरकारी सूचनाएं, प्राइवेट नौकरी अवसर, फ्रीलांस काम और व्यावहारिक करियर टूल्स उपलब्ध कराना।' : 'Make verified public-sector notifications, private-sector job openings, freelance work, and practical career preparation utilities accessible in one transparent platform without paywalls.' }}
       </p>
     </article>
 
     <article class="surface-card p-6 space-y-2">
-      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Our Vision</h2>
+      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ i18n.isHindi() ? 'हमारा दृष्टिकोण' : 'Our Vision' }}</h2>
       <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-        Maintain clear source attribution, role-based moderation, and truthful application tracking so
-        candidates and employers can interact with confidence.
+        {{ i18n.isHindi() ? 'स्पष्ट स्रोत श्रेय, भूमिका-आधारित मॉडरेशन और सत्य आवेदन ट्रैकिंग बनाए रखना ताकि उम्मीदवार और नियोक्ता विश्वास के साथ जुड़ सकें।' : 'Maintain clear source attribution, role-based moderation, and truthful application tracking so candidates and employers can interact with confidence.' }}
       </p>
     </article>
   </div>

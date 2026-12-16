@@ -128,6 +128,9 @@ describe('Phase 3 Milestone 3.5B-1 Employer Applicant Review & Application Mode'
     httpMock.match((req) => req.url.includes('/reviews')).forEach((r) =>
       r.flush({ success: true, data: { items: [], employer: { ratingAverage: 0, ratingCount: 0 } } })
     );
+    httpMock.match((req) => req.url.includes('/api/v1/jobs/liked/mine')).forEach((r) =>
+      r.flush({ success: true, data: { items: [], likedJobIds: [] }, meta: { page: 1, limit: 50, total: 0, totalPages: 1 } })
+    );
     httpMock.verify();
   });
 

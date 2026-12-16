@@ -98,9 +98,14 @@ const jobFieldsSchema = z.object({
   salaryMin: z.coerce.number().min(0).nullable().optional(),
   salaryMax: z.coerce.number().min(0).nullable().optional(),
   salaryCurrency: z.string().trim().toUpperCase().max(10).nullable().optional(),
+  salaryPeriod: z.enum(['HOURLY', 'MONTHLY', 'YEARLY']).nullable().optional().default('YEARLY'),
+  salaryVisible: z.boolean().optional().default(true),
   skillIds: z.array(objectIdSchema).max(30).default([]),
   categoryId: objectIdSchema.nullable().optional(),
   countryCode: countryCodeSchema,
+  stateRegion: z.string().trim().max(120).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  workLocation: z.string().trim().max(200).nullable().optional(),
   locationIds: z.array(objectIdSchema).max(20).default([]),
   applyMode: z.enum(['EXTERNAL', 'INTERNAL']).default('EXTERNAL'),
   externalApplyUrl: optionalHttpUrlSchema,
@@ -301,3 +306,34 @@ export const updateApplicationStatusSchema = z.object({
   employerNote: z.string().trim().max(1000).nullable().optional(),
   version: z.number().int().min(0).optional()
 });
+
+export const autocompleteJobsQuerySchema = z.object({
+  type: z.enum(['what', 'where']).default('what'),
+  q: z.string().trim().max(100).default('')
+});
+
+export const employerVerifyParamSchema = z.object({
+  employerId: objectIdSchema
+});
+
+export const listAdminEmployersQuerySchema = z.object({
+  verificationStatus: z.enum(['PENDING', 'MORE_INFO_REQUIRED', 'VERIFIED', 'REJECTED']).optional(),
+  q: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20)
+});
+
+export const verifyAdminEmployerSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT', 'REQUEST_INFO']),
+    note: z.string().trim().max(1000).nullable().optional()
+  })
+  .superRefine((data, ctx) => {
+    if ((data.action === 'REJECT' || data.action === 'REQUEST_INFO') && (!data.note || data.note.length < 5)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['note'],
+        message: 'A reason/note of at least 5 characters is required for Reject or Request More Info'
+      });
+    }
+  });

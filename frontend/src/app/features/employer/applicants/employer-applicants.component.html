@@ -1,42 +1,42 @@
-<section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+<section class="container-page py-8 sm:py-10">
+  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Employer Workspace</p>
-      <h1 class="mt-1 text-2xl font-bold text-slate-900">Applicant Review</h1>
-      <p class="mt-1 text-sm text-slate-600">
-        Review internal job applications, inspect candidate profiles, and manage hiring status.
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{{ i18n.t('nav.employerWorkspace') }}</p>
+      <h1 class="mt-1 text-2xl font-extrabold text-slate-900 dark:text-slate-100">{{ i18n.t('employer.applicantsTitle') }}</h1>
+      <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+        {{ i18n.t('employer.applicantsSubtitle') }}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <a routerLink="/employer/jobs" class="btn-secondary text-xs">Employer Dashboard</a>
-      <a routerLink="/employers" class="btn-secondary text-xs">Employer Guide</a>
+      <a routerLink="/employer/jobs" class="btn-secondary text-xs">{{ i18n.t('employer.jobsWorkspace') }}</a>
+      <a routerLink="/employers" class="btn-secondary text-xs">{{ i18n.t('footer.forEmployers') }}</a>
     </div>
   </div>
 
   @if (notice()) {
-    <div role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+    <div role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200">
       {{ notice() }}
     </div>
   }
 
   @if (error()) {
-    <div role="alert" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+    <div role="alert" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200">
       {{ error() }}
     </div>
   }
 
-  <div class="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+  <div class="surface-card mt-6 grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
     <div>
-      <label for="filter-job" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Filter by Job
+      <label for="filter-job" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        {{ i18n.t('employer.filterByJob') }}
       </label>
       <select
         id="filter-job"
-        class="input-field mt-1"
+        class="form-input mt-1"
         [ngModel]="selectedJobId()"
         (ngModelChange)="selectedJobId.set($event); onFilterChange()"
       >
-        <option value="">All Employer Jobs</option>
+        <option value="">{{ i18n.t('employer.allEmployerJobs') }}</option>
         @for (job of employerJobs(); track job._id) {
           <option [value]="job._id">{{ job.title }} ({{ job.applyMode }})</option>
         }
@@ -44,81 +44,129 @@
     </div>
 
     <div>
-      <label for="filter-status" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Filter by Status
+      <label for="filter-status" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        {{ i18n.t('employer.filterByStatus') }}
       </label>
       <select
         id="filter-status"
-        class="input-field mt-1"
+        class="form-input mt-1"
         [ngModel]="selectedStatus()"
         (ngModelChange)="selectedStatus.set($event); onFilterChange()"
       >
-        <option value="">All Statuses</option>
-        <option value="SUBMITTED">Submitted</option>
-        <option value="UNDER_REVIEW">Under Review</option>
-        <option value="SHORTLISTED">Shortlisted</option>
-        <option value="REJECTED">Rejected</option>
-        <option value="HIRED">Hired</option>
+        <option value="">{{ i18n.t('employer.allStatuses') }}</option>
+        <option value="SUBMITTED">{{ i18n.t('status.SUBMITTED') }}</option>
+        <option value="UNDER_REVIEW">{{ i18n.t('status.UNDER_REVIEW') }}</option>
+        <option value="SHORTLISTED">{{ i18n.t('status.SHORTLISTED') }}</option>
+        <option value="REJECTED">{{ i18n.t('status.REJECTED') }}</option>
+        <option value="HIRED">{{ i18n.t('status.HIRED') }}</option>
       </select>
     </div>
 
-    <div class="flex items-end">
+    <div class="flex items-end justify-between gap-3">
       <button
         type="button"
         class="btn-secondary"
         (click)="selectedJobId.set(''); selectedStatus.set(''); onFilterChange()"
       >
-        Reset Filters
+        {{ i18n.t('common.resetFilters') }}
       </button>
+      @if (meta(); as pageMeta) {
+        <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          {{ pageMeta.total }} {{ pageMeta.total === 1 ? 'applicant' : 'applicants' }}
+        </span>
+      }
     </div>
   </div>
 
   @if (loading()) {
-    <div class="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+    <div class="surface-card mt-6 p-8 text-center text-sm text-slate-500 dark:text-slate-300">
       Loading applicants...
     </div>
   } @else if (applicants().length === 0) {
-    <div class="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center">
-      <p class="text-sm font-medium text-slate-700">No internal applicants match the selected filters.</p>
-      <p class="mt-1 text-xs text-slate-500">
-        Applications appear here when candidates apply to jobs configured with Internal Application mode.
+    <div class="surface-card mt-6 p-8 text-center">
+      <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">No internal applicants match the selected filters.</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        Applications appear here when candidates apply to your jobs configured with Internal Application mode.
       </p>
     </div>
   } @else {
-    <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+    <!-- Mobile Cards -->
+    <div class="mt-6 space-y-3 md:hidden">
+      @for (item of applicants(); track item._id) {
+        <article class="surface-card space-y-2.5 p-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="font-bold text-slate-900 dark:text-slate-100">{{ item.userId?.fullName || 'Candidate' }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ item.userId?.email }}</p>
+            </div>
+            <span
+              class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              [ngClass]="statusBadgeClass(item.status)"
+            >
+              {{ formatStatusLabel(item.status) }}
+            </span>
+          </div>
+          <div class="text-xs text-slate-700 dark:text-slate-300">
+            <p class="font-semibold">{{ item.jobId?.title || 'Job Posting' }}</p>
+            <p class="text-slate-500 dark:text-slate-400">
+              {{ item.jobId?.countryCode }} &bull; {{ item.jobId?.workMode }} &bull; Applied {{ item.appliedAt | date: 'mediumDate' }}
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs text-slate-600 dark:text-slate-400">
+              @if (item.candidateProfile?.experienceYears !== null && item.candidateProfile?.experienceYears !== undefined) {
+                {{ item.candidateProfile?.experienceYears }} yrs exp
+              } @else {
+                Experience not specified
+              }
+            </span>
+            <button
+              type="button"
+              (click)="openApplicantDetail(item)"
+              class="btn-primary px-3 py-1.5 text-xs"
+            >
+              Review
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="table-shell mt-6 hidden md:block">
+      <table class="data-table">
+        <thead>
           <tr>
-            <th scope="col" class="px-4 py-3">Applicant</th>
-            <th scope="col" class="px-4 py-3">Job</th>
-            <th scope="col" class="px-4 py-3">Experience</th>
-            <th scope="col" class="px-4 py-3">Applied</th>
-            <th scope="col" class="px-4 py-3">Status</th>
-            <th scope="col" class="px-4 py-3 text-right">Actions</th>
+            <th scope="col">Applicant</th>
+            <th scope="col">Job</th>
+            <th scope="col">Experience</th>
+            <th scope="col">Applied</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody>
           @for (item of applicants(); track item._id) {
-            <tr class="hover:bg-slate-50">
-              <td class="px-4 py-3">
-                <p class="font-medium text-slate-900">{{ item.userId?.fullName || 'Candidate' }}</p>
-                <p class="text-xs text-slate-500">{{ item.userId?.email }}</p>
+            <tr>
+              <td>
+                <p class="font-semibold text-slate-900 dark:text-slate-100">{{ item.userId?.fullName || 'Candidate' }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ item.userId?.email }}</p>
               </td>
-              <td class="px-4 py-3">
-                <p class="font-medium text-slate-800">{{ item.jobId?.title || 'Job Posting' }}</p>
-                <p class="text-xs text-slate-500">{{ item.jobId?.countryCode }} · {{ item.jobId?.workMode }}</p>
+              <td>
+                <p class="font-medium text-slate-800 dark:text-slate-200">{{ item.jobId?.title || 'Job Posting' }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ item.jobId?.countryCode }} · {{ item.jobId?.workMode }}</p>
               </td>
-              <td class="px-4 py-3 text-slate-600">
+              <td>
                 @if (item.candidateProfile?.experienceYears !== null && item.candidateProfile?.experienceYears !== undefined) {
                   {{ item.candidateProfile?.experienceYears }} yrs
                 } @else {
                   Not specified
                 }
               </td>
-              <td class="px-4 py-3 text-slate-600">
+              <td>
                 {{ item.appliedAt | date: 'mediumDate' }}
               </td>
-              <td class="px-4 py-3">
+              <td>
                 <span
                   class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
                   [ngClass]="statusBadgeClass(item.status)"
@@ -126,11 +174,11 @@
                   {{ formatStatusLabel(item.status) }}
                 </span>
               </td>
-              <td class="px-4 py-3 text-right">
+              <td class="text-right">
                 <button
                   type="button"
                   (click)="openApplicantDetail(item)"
-                  class="text-xs font-semibold text-indigo-600 hover:underline"
+                  class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-300"
                 >
                   Review
                 </button>
@@ -170,120 +218,120 @@
 
   @if (selectedApplicant(); as detail) {
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      class="modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="applicant-detail-title"
     >
-      <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+      <div class="modal-panel max-w-2xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-700">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               {{ detail.jobId?.title || 'Job Application' }}
             </p>
-            <h2 id="applicant-detail-title" class="mt-1 text-xl font-bold text-slate-900">
+            <h2 id="applicant-detail-title" class="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
               {{ detail.userId?.fullName || 'Candidate' }}
             </h2>
-            <p class="text-sm text-slate-600">
+            <p class="text-sm text-slate-600 dark:text-slate-300">
               {{ detail.userId?.email }}
               @if (detail.userId?.countryCode) {
                 · {{ detail.userId?.countryCode }}
               }
               @if (detail.userId?.isEmailVerified) {
-                · <span class="font-medium text-emerald-700">Email Verified</span>
+                · <span class="font-medium text-emerald-700 dark:text-emerald-300">Email Verified</span>
               }
             </p>
           </div>
           <button
             type="button"
             (click)="closeApplicantDetail()"
-            class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            class="btn-secondary px-3 py-1.5 text-xs"
           >
             Close
           </button>
         </div>
 
         @if (detailLoading()) {
-          <p class="mt-4 text-sm text-slate-500">Refreshing applicant details...</p>
+          <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">Refreshing applicant details...</p>
         }
 
         @if (modalError()) {
-          <div role="alert" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          <div role="alert" class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200">
             {{ modalError() }}
           </div>
         }
 
         <div class="mt-5 space-y-5">
-          <div class="rounded-xl bg-slate-50 p-4">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Candidate Profile</h3>
+          <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Candidate Profile</h3>
             @if (detail.candidateProfile; as profile) {
               <dl class="mt-2 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div>
-                  <dt class="text-xs text-slate-500">Experience</dt>
-                  <dd class="font-medium text-slate-900">
+                  <dt class="text-xs text-slate-500 dark:text-slate-400">Experience</dt>
+                  <dd class="font-medium text-slate-900 dark:text-slate-100">
                     {{ profile.experienceYears !== null ? profile.experienceYears + ' years' : 'Not specified' }}
                   </dd>
                 </div>
                 <div>
-                  <dt class="text-xs text-slate-500">Qualifications</dt>
-                  <dd class="font-medium text-slate-900">{{ profile.qualifications || 'Not specified' }}</dd>
+                  <dt class="text-xs text-slate-500 dark:text-slate-400">Qualifications</dt>
+                  <dd class="font-medium text-slate-900 dark:text-slate-100">{{ profile.qualifications || 'Not specified' }}</dd>
                 </div>
                 <div class="sm:col-span-2">
-                  <dt class="text-xs text-slate-500">Skills</dt>
+                  <dt class="text-xs text-slate-500 dark:text-slate-400">Skills</dt>
                   <dd class="mt-1 flex flex-wrap gap-1.5">
                     @if (profile.skillIds.length > 0) {
                       @for (skill of profile.skillIds; track skill._id) {
-                        <span class="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
+                        <span class="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
                           {{ skill.name }}
                         </span>
                       }
                     } @else {
-                      <span class="text-xs text-slate-500">No skills listed</span>
+                      <span class="text-xs text-slate-500 dark:text-slate-400">No skills listed</span>
                     }
                   </dd>
                 </div>
               </dl>
             } @else {
-              <p class="mt-2 text-sm text-slate-500">Candidate has not completed a job-seeker profile yet.</p>
+              <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Candidate has not completed a job-seeker profile yet.</p>
             }
           </div>
 
           <div>
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cover Note</h3>
-            <p class="mt-1 whitespace-pre-line rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cover Note</h3>
+            <p class="mt-1 whitespace-pre-line rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
               {{ detail.coverNote || 'No cover note provided.' }}
             </p>
           </div>
 
           @if (detail.screeningAnswers && detail.screeningAnswers.length > 0) {
             <div>
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Screening Question Answers
               </h3>
               <div class="mt-2 space-y-2">
                 @for (ans of detail.screeningAnswers; track ans.questionId) {
-                  <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-                    <p class="text-xs font-semibold text-slate-600">{{ ans.questionPrompt }}</p>
-                    <p class="mt-1 text-slate-900">{{ ans.answer }}</p>
+                  <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                    <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">{{ ans.questionPrompt }}</p>
+                    <p class="mt-1 text-slate-900 dark:text-slate-100">{{ ans.answer }}</p>
                   </div>
                 }
               </div>
             </div>
           }
 
-          <form [formGroup]="reviewForm" (ngSubmit)="submitStatusReview()" class="rounded-xl border border-slate-200 p-4">
-            <h3 class="text-sm font-semibold text-slate-900">Update Application Status</h3>
+          <form [formGroup]="reviewForm" (ngSubmit)="submitStatusReview()" class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Update Application Status</h3>
             <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label for="review-status" class="block text-xs font-semibold text-slate-700">Status</label>
-                <select id="review-status" formControlName="status" class="input-field mt-1">
+                <label for="review-status" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Status</label>
+                <select id="review-status" formControlName="status" class="form-input mt-1">
                   @for (opt of reviewStatuses; track opt.value) {
                     <option [value]="opt.value">{{ opt.label }}</option>
                   }
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700">Current Status</label>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Status</label>
                 <p class="mt-2">
                   <span
                     class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -296,14 +344,14 @@
             </div>
 
             <div class="mt-3">
-              <label for="employer-note" class="block text-xs font-semibold text-slate-700">
+              <label for="employer-note" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Internal Employer Note (private to your company)
               </label>
               <textarea
                 id="employer-note"
                 rows="3"
                 formControlName="employerNote"
-                class="input-field mt-1"
+                class="form-input mt-1"
                 placeholder="Optional review notes for your hiring team..."
               ></textarea>
             </div>
@@ -318,15 +366,15 @@
 
           @if (detail.statusHistory && detail.statusHistory.length > 0) {
             <div>
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status History</h3>
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status History</h3>
               <ul class="mt-2 space-y-2">
                 @for (entry of detail.statusHistory; track entry.at + entry.status) {
-                  <li class="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                  <li class="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
                     <span class="font-semibold">{{ formatStatusLabel(entry.status) }}</span>
                     · {{ entry.actorRole }}
                     · {{ entry.at | date: 'medium' }}
                     @if (entry.note) {
-                      <p class="mt-1 text-slate-600">{{ entry.note }}</p>
+                      <p class="mt-1 text-slate-600 dark:text-slate-400">{{ entry.note }}</p>
                     }
                   </li>
                 }

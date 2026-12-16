@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { AuthShellComponent } from '../../../shared/components/auth-shell/auth-shell.component';
 
 @Component({
@@ -15,6 +16,7 @@ import { AuthShellComponent } from '../../../shared/components/auth-shell/auth-s
 export class ForgotPasswordComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly loading = signal(false);
   readonly successMessage = signal<string | null>(null);

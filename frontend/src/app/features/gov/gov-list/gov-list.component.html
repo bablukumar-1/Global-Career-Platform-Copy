@@ -267,6 +267,12 @@
               }
             </dl>
 
+            @if (i18n.isHindi()) {
+              <p class="inline-block rounded bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                {{ 'jobs.originalLangNote' | t }}
+              </p>
+            }
+
             @if (post.salaryPayScale) {
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Pay Scale / Salary</h3>
