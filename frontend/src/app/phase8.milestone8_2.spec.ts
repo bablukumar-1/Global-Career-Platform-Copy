@@ -269,7 +269,9 @@ describe('Phase 8.2: Job Application Auth Gate & Employer Reviews', () => {
     regFixture.componentInstance.confirmPassword.set('Password123!');
     regFixture.componentInstance.onSubmit();
 
-    expect(regNavSpy).toHaveBeenCalledWith(['/dashboard']);
+    expect(regNavSpy).toHaveBeenCalledWith(['/auth/login'], {
+      queryParams: { intent: 'apply', registered: '1' }
+    });
     TestBed.inject(HttpTestingController).verify();
   });
 });

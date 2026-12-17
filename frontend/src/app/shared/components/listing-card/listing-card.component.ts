@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SavedItemsService, SavedItemType } from '../../../core/services/saved-items.service';
+import { JobShareMenuComponent } from '../job-share-menu/job-share-menu.component';
 import { VerificationBadgeComponent } from '../verification-badge/verification-badge.component';
 
 export interface ListingCardData {
@@ -39,7 +40,7 @@ const AVATAR_TONES: ReadonlyArray<string> = [
 @Component({
   selector: 'app-listing-card',
   standalone: true,
-  imports: [CommonModule, RouterLink, VerificationBadgeComponent],
+  imports: [CommonModule, RouterLink, JobShareMenuComponent, VerificationBadgeComponent],
   templateUrl: './listing-card.component.html',
   styleUrl: './listing-card.component.css'
 })

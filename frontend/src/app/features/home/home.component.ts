@@ -3,7 +3,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GovService } from '../../core/services/gov.service';
-import { HealthResponse, HealthService } from '../../core/services/health.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { JobsService } from '../../core/services/jobs.service';
 import { SiteContextService } from '../../core/services/site-context.service';
@@ -20,15 +19,10 @@ import { ListingCardComponent, ListingCardData } from '../../shared/components/l
 export class HomeComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
-  private readonly healthService = inject(HealthService);
   private readonly jobsService = inject(JobsService);
   private readonly govService = inject(GovService);
   readonly siteContext = inject(SiteContextService);
   readonly i18n = inject(I18nService);
-
-  readonly healthLoading = signal(true);
-  readonly healthData = signal<HealthResponse['data'] | null>(null);
-  readonly healthError = signal(false);
 
   readonly latestOpportunities = signal<ListingCardData[]>([]);
   readonly opportunitiesLoading = signal(false);
@@ -83,7 +77,6 @@ export class HomeComponent implements OnInit {
   ] as const;
 
   ngOnInit(): void {
-    this.checkHealth();
     this.loadLatestOpportunities();
   }
 
@@ -164,22 +157,6 @@ export class HomeComponent implements OnInit {
         error: () => finalize()
       });
     }
-  }
-
-  checkHealth(): void {
-    this.healthLoading.set(true);
-    this.healthError.set(false);
-    this.healthService.getHealth().subscribe({
-      next: (res) => {
-        this.healthData.set(res.data);
-        this.healthLoading.set(false);
-      },
-      error: () => {
-        this.healthData.set(null);
-        this.healthError.set(true);
-        this.healthLoading.set(false);
-      }
-    });
   }
 
   onSearchSubmit(): void {

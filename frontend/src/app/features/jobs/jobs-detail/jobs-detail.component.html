@@ -63,6 +63,15 @@
               </svg>
               <span class="sr-only">{{ isLiked(item._id) ? 'Liked' : 'Like Job' }}</span>
             </button>
+            <app-job-share-menu
+              [title]="item.title"
+              [companyName]="item.companyName"
+              [locationLabel]="item.city || item.stateRegion || item.workLocation || item.countryCode"
+              [slug]="item.slug"
+              [publicationStatus]="item.publicationStatus"
+              [verificationStatus]="item.verificationStatus"
+              [compact]="false"
+            />
             @if (item.applyMode === 'EXTERNAL' && item.externalApplyUrl) {
               <a
                 [href]="item.externalApplyUrl"

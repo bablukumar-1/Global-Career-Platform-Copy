@@ -173,7 +173,7 @@
       <form
         [formGroup]="filterForm"
         (ngSubmit)="mobileFiltersOpen.set(false); loadJobs(1)"
-        class="surface-card sticky top-20 space-y-4 p-4 text-xs"
+        class="surface-card space-y-4 p-4 text-xs"
       >
         <div class="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
           <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -229,6 +229,19 @@
               }
             </div>
           }
+        </div>
+
+        <!-- Application Mode (Easily Apply) -->
+        <div class="border-b border-slate-100 pb-3 dark:border-slate-800">
+          <p class="font-bold text-slate-800 dark:text-slate-200">{{ 'jobs.applicationMode' | t }}</p>
+          <label class="mt-2 flex cursor-pointer items-center gap-2 text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              [checked]="filterForm.controls.applyMode.value === 'INTERNAL'"
+              (change)="filterForm.controls.applyMode.setValue($any($event.target).checked ? 'INTERNAL' : ''); loadJobs(1)"
+            />
+            <span>{{ 'jobs.easilyApplyOnly' | t }}</span>
+          </label>
         </div>
 
         <!-- Employment Type -->
@@ -375,6 +388,7 @@
             (change)="loadJobs(1)"
             class="form-input py-1.5 text-xs"
           >
+            <option value="relevance">{{ 'jobs.sortRelevance' | t }}</option>
             <option value="newest">{{ 'jobs.sortNewest' | t }}</option>
             <option value="salary_desc">{{ 'jobs.sortSalaryDesc' | t }}</option>
             <option value="experience_asc">{{ 'jobs.sortExpAsc' | t }}</option>
@@ -408,10 +422,11 @@
         />
       } @else {
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          <!-- Left Scrollable Job List -->
+          <!-- Left Job List (Natural Page Flow) -->
           <div
+            data-testid="jobs-list-scroll-pane"
             aria-label="Job search results list"
-            class="split-scroll-pane min-w-0 space-y-3 overflow-x-hidden lg:sticky lg:top-20 lg:col-span-5 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
+            class="min-w-0 space-y-3 lg:col-span-5"
             [class.hidden]="mobileDetailOpen()"
             [class.lg:block]="true"
           >
@@ -466,6 +481,15 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-4.5-9.3-8.7C.8 8.9 2.7 4.8 6.5 4.2c2-.3 4 .6 5.5 2.3 1.5-1.7 3.5-2.6 5.5-2.3 3.8.6 5.7 4.7 3.8 8.1C19 16.5 12 21 12 21z" />
                       </svg>
                     </button>
+                    <app-job-share-menu
+                      [title]="job.title"
+                      [companyName]="job.companyName"
+                      [locationLabel]="formatJobLocation(job)"
+                      [slug]="job.slug"
+                      [publicationStatus]="job.publicationStatus"
+                      [verificationStatus]="job.verificationStatus"
+                      [compact]="true"
+                    />
                   </div>
                 </div>
 
@@ -515,14 +539,17 @@
             <app-pagination
               [currentPage]="meta().page"
               [totalPages]="meta().totalPages"
-              (pageChange)="loadJobs($event)"
+              [totalItems]="meta().total"
+              [pageSize]="10"
+              (pageChange)="onPageChange($event)"
             />
           </div>
 
-          <!-- Right Scrollable Selected Job Detail Panel -->
+          <!-- Right Selected Job Detail Panel (Natural Page Flow) -->
           <div
+            data-testid="jobs-detail-scroll-pane"
             aria-label="Selected job details"
-            class="split-scroll-pane min-w-0 overflow-x-hidden lg:sticky lg:top-20 lg:col-span-7 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2"
+            class="min-w-0 lg:col-span-7"
             [class.hidden]="!mobileDetailOpen()"
             [class.lg:block]="true"
           >
@@ -591,6 +618,15 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-4.5-9.3-8.7C.8 8.9 2.7 4.8 6.5 4.2c2-.3 4 .6 5.5 2.3 1.5-1.7 3.5-2.6 5.5-2.3 3.8.6 5.7 4.7 3.8 8.1C19 16.5 12 21 12 21z" />
                       </svg>
                     </button>
+                    <app-job-share-menu
+                      [title]="job.title"
+                      [companyName]="job.companyName"
+                      [locationLabel]="formatJobLocation(job)"
+                      [slug]="job.slug"
+                      [publicationStatus]="job.publicationStatus"
+                      [verificationStatus]="job.verificationStatus"
+                      [compact]="false"
+                    />
                     <a [routerLink]="['/jobs/detail', job.slug]" class="btn-secondary hidden text-xs lg:inline-flex">
                       Full Details
                     </a>

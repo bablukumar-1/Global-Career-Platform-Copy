@@ -115,9 +115,15 @@ test('Employer registration creates pending verification profile, appears in Own
   });
 
   assert.equal(regRes.status, 201);
-  assert.ok(regRes.body.data.accessToken);
+  assert.equal(regRes.body.data.accessToken, undefined);
   assert.equal(regRes.body.data.user.roleCode, 'EMPLOYER');
-  const employerToken = regRes.body.data.accessToken;
+
+  const empLoginRes = await request(app).post('/api/v1/auth/login').send({
+    email: 'new-employer@example.test',
+    password: 'StrongPassword123'
+  });
+  assert.equal(empLoginRes.status, 200);
+  const employerToken = empLoginRes.body.data.accessToken;
 
   // Owner sees newly registered Employer in PENDING verification queue
   const ownerQueueRes = await request(app)
@@ -268,4 +274,194 @@ test('Like/Unlike Private Jobs, salary visibility masking, and What/Where autoco
   const whereRes = await request(app).get('/api/v1/jobs/autocomplete?type=where&q=Pune');
   assert.equal(whereRes.status, 200);
   assert.ok(whereRes.body.data.items.some((i) => i.value === 'Pune'));
+
+  // Non-CANDIDATE roles (OWNER, EMPLOYER) cannot apply or like jobs
+  const emp2Login = await request(app).post('/api/v1/auth/login').send({
+    email: 'emp2@example.test',
+    password: 'StrongPass!123'
+  });
+  const emp2Token = emp2Login.body.data.accessToken;
+  for (const roleTok of [ownerToken, emp2Token]) {
+    const applyForbidden = await request(app)
+      .post(`/api/v1/jobs/detail/${job.slug}/apply`)
+      .set('Authorization', `Bearer ${roleTok}`)
+      .send({});
+    assert.equal(applyForbidden.status, 403);
+
+    const likeForbidden = await request(app)
+      .post(`/api/v1/jobs/${job._id}/like`)
+      .set('Authorization', `Bearer ${roleTok}`)
+      .send({});
+    assert.equal(likeForbidden.status, 403);
+  }
+});
+
+test('Owner-only system-status endpoint and public applyMode/relevance/experience filters', async () => {
+  // 1. Owner-only system status access control
+  const guestStatus = await request(app).get('/api/v1/owner/system-status');
+  assert.equal(guestStatus.status, 401);
+
+  const candStatus = await request(app)
+    .get('/api/v1/owner/system-status')
+    .set('Authorization', `Bearer ${candidateToken}`);
+  assert.equal(candStatus.status, 403);
+
+  const adminStatus = await request(app)
+    .get('/api/v1/owner/system-status')
+    .set('Authorization', `Bearer ${scopedAdminToken}`);
+  assert.equal(adminStatus.status, 403);
+
+  const ownerStatus = await request(app)
+    .get('/api/v1/owner/system-status')
+    .set('Authorization', `Bearer ${ownerToken}`);
+  assert.equal(ownerStatus.status, 200);
+  assert.equal(ownerStatus.body.data.database.connected, true);
+  assert.equal(ownerStatus.body.data.status, 'ok');
+
+  // 2. Experience validation + applyMode=INTERNAL + sort=relevance
+  const empPasswordHash = await hashPassword('StrongPass!123');
+  const empUser = await User.create({
+    fullName: 'Exp Employer',
+    email: 'exp-emp@example.test',
+    passwordHash: empPasswordHash,
+    roleCode: ROLES.EMPLOYER,
+    countryCode: 'IN',
+    status: 'ACTIVE',
+    isEmailVerified: true
+  });
+  const empToken = signAccessToken({ id: empUser._id.toString(), roleCode: ROLES.EMPLOYER, countryCode: 'IN' });
+  const empProfile = await Employer.create({
+    userId: empUser._id,
+    companyName: 'Exp Tech Ltd',
+    slug: 'exp-tech-ltd',
+    countryCode: 'IN',
+    verificationStatus: 'VERIFIED'
+  });
+
+  const invalidExp = await request(app)
+    .post('/api/v1/jobs/employer/mine')
+    .set('Authorization', `Bearer ${empToken}`)
+    .send({
+      title: 'Invalid Exp Role',
+      description: 'At least twenty characters long description for validation.',
+      employmentType: 'FULL_TIME',
+      workMode: 'HYBRID',
+      countryCode: 'IN',
+      experienceMinYears: 5,
+      experienceMaxYears: 2,
+      applyMode: 'INTERNAL'
+    });
+  assert.equal(invalidExp.status, 400);
+
+  await Job.create([
+    {
+      employerId: empProfile._id,
+      createdBy: empUser._id,
+      companyName: 'Exp Tech Ltd',
+      title: 'Internal Fresher Role',
+      slug: 'internal-fresher-role',
+      description: 'Entry level role with internal easy apply.',
+      employmentType: 'FULL_TIME',
+      workMode: 'REMOTE',
+      countryCode: 'IN',
+      experienceMinYears: 0,
+      experienceMaxYears: 2,
+      applyMode: 'INTERNAL',
+      publicationStatus: 'PUBLISHED',
+      verificationStatus: 'VERIFIED',
+      publishedAt: new Date()
+    },
+    {
+      employerId: empProfile._id,
+      createdBy: empUser._id,
+      companyName: 'Exp Tech Ltd',
+      title: 'External Senior Role',
+      slug: 'external-senior-role',
+      description: 'Senior role with external apply link.',
+      employmentType: 'FULL_TIME',
+      workMode: 'ONSITE',
+      countryCode: 'IN',
+      experienceMinYears: 5,
+      experienceMaxYears: 10,
+      applyMode: 'EXTERNAL',
+      externalApplyUrl: 'https://example.com/apply',
+      publicationStatus: 'PUBLISHED',
+      verificationStatus: 'VERIFIED',
+      publishedAt: new Date()
+    }
+  ]);
+
+  const easyApplyRes = await request(app).get('/api/v1/jobs?applyMode=INTERNAL&sort=relevance&experienceYears=1');
+  assert.equal(easyApplyRes.status, 200);
+  assert.equal(easyApplyRes.body.data.items.length, 1);
+  assert.equal(easyApplyRes.body.data.items[0].slug, 'internal-fresher-role');
+});
+
+test('Public jobs pagination returns 10+10+10+6 for 36 jobs with zero duplicates and accurate filtered counts', async () => {
+  const empPasswordHash = await hashPassword('StrongPass!123');
+  const empUser = await User.create({
+    fullName: 'Pag Employer',
+    email: 'pag-emp@example.test',
+    passwordHash: empPasswordHash,
+    roleCode: ROLES.EMPLOYER,
+    countryCode: 'IN',
+    status: 'ACTIVE',
+    isEmailVerified: true
+  });
+  const empProfile = await Employer.create({
+    userId: empUser._id,
+    companyName: 'Pagination Tech',
+    slug: 'pagination-tech',
+    countryCode: 'IN',
+    verificationStatus: 'VERIFIED'
+  });
+
+  const sharedPublishedAt = new Date('2026-12-10T10:00:00.000Z');
+  const docs = Array.from({ length: 36 }, (_, idx) => ({
+    employerId: empProfile._id,
+    createdBy: empUser._id,
+    companyName: 'Pagination Tech',
+    title: `Paginated Role ${idx + 1}`,
+    slug: `paginated-role-${idx + 1}`,
+    description: 'Role created for deterministic pagination verification.',
+    employmentType: 'FULL_TIME',
+    workMode: idx < 12 ? 'REMOTE' : 'HYBRID',
+    countryCode: 'IN',
+    experienceMinYears: 1,
+    experienceMaxYears: 3,
+    applyMode: 'INTERNAL',
+    publicationStatus: 'PUBLISHED',
+    verificationStatus: 'VERIFIED',
+    publishedAt: sharedPublishedAt
+  }));
+  await Job.create(docs);
+
+  const p1 = await request(app).get('/api/v1/jobs?page=1&limit=10');
+  const p2 = await request(app).get('/api/v1/jobs?page=2&limit=10');
+  const p3 = await request(app).get('/api/v1/jobs?page=3&limit=10');
+  const p4 = await request(app).get('/api/v1/jobs?page=4&limit=10');
+
+  assert.equal(p1.status, 200);
+  assert.equal(p1.body.data.items.length, 10);
+  assert.equal(p2.body.data.items.length, 10);
+  assert.equal(p3.body.data.items.length, 10);
+  assert.equal(p4.body.data.items.length, 6);
+  assert.equal(p1.body.meta.total, 36);
+  assert.equal(p1.body.meta.totalPages, 4);
+
+  const allIds = [
+    ...p1.body.data.items.map((j) => j._id),
+    ...p2.body.data.items.map((j) => j._id),
+    ...p3.body.data.items.map((j) => j._id),
+    ...p4.body.data.items.map((j) => j._id)
+  ];
+  assert.equal(allIds.length, 36);
+  assert.equal(new Set(allIds).size, 36);
+
+  const remoteP1 = await request(app).get('/api/v1/jobs?workMode=REMOTE&page=1&limit=10');
+  const remoteP2 = await request(app).get('/api/v1/jobs?workMode=REMOTE&page=2&limit=10');
+  assert.equal(remoteP1.body.meta.total, 12);
+  assert.equal(remoteP1.body.meta.totalPages, 2);
+  assert.equal(remoteP1.body.data.items.length, 10);
+  assert.equal(remoteP2.body.data.items.length, 2);
 });

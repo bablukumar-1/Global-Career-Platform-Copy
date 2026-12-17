@@ -84,11 +84,12 @@ router.get(
   validateRequest({ query: autocompleteJobsQuerySchema }),
   autocompleteJobsHandler
 );
-router.get('/liked/mine', requirePortalEnabled('PRIVATE'), authenticate, listMyLikedJobsHandler);
+router.get('/liked/mine', requirePortalEnabled('PRIVATE'), authenticate, requireRole([ROLES.CANDIDATE]), listMyLikedJobsHandler);
 router.post(
   '/:id/like',
   requirePortalEnabled('PRIVATE'),
   authenticate,
+  requireRole([ROLES.CANDIDATE]),
   validateRequest({ params: jobIdParamSchema }),
   likeJobHandler
 );
@@ -96,6 +97,7 @@ router.delete(
   '/:id/like',
   requirePortalEnabled('PRIVATE'),
   authenticate,
+  requireRole([ROLES.CANDIDATE]),
   validateRequest({ params: jobIdParamSchema }),
   unlikeJobHandler
 );
@@ -116,6 +118,7 @@ router.post(
   '/detail/:slug/apply',
   requirePortalEnabled('PRIVATE'),
   authenticate,
+  requireRole([ROLES.CANDIDATE]),
   validateRequest({ params: jobSlugParamSchema, body: internalApplySchema }),
   applyInternalJobHandler
 );
@@ -128,16 +131,18 @@ router.get(
   validateRequest({ query: recommendedJobsQuerySchema }),
   getRecommendedJobsHandler
 );
-router.get('/seeker/profile', authenticate, getSeekerProfileHandler);
+router.get('/seeker/profile', authenticate, requireRole([ROLES.CANDIDATE]), getSeekerProfileHandler);
 router.put(
   '/seeker/profile',
   authenticate,
+  requireRole([ROLES.CANDIDATE]),
   validateRequest({ body: upsertSeekerProfileSchema }),
   upsertSeekerProfileHandler
 );
 router.get(
   '/applications/mine',
   authenticate,
+  requireRole([ROLES.CANDIDATE]),
   validateRequest({ query: myApplicationsQuerySchema }),
   listMyApplicationsHandler
 );

@@ -71,8 +71,8 @@ test('Registration: valid public roles, duplicate email, invalid payload, and OW
   assert.equal(validRes.body.data.user.email, 'candidate1@example.com');
   assert.equal(validRes.body.data.user.roleCode, 'CANDIDATE');
   assert.equal(validRes.body.data.user.passwordHash, undefined);
-  assert.ok(validRes.body.data.accessToken);
-  extractRefreshCookie(validRes.headers['set-cookie']);
+  assert.equal(validRes.body.data.accessToken, undefined);
+  assert.equal(validRes.headers['set-cookie'], undefined);
 
   const dupRes = await request(app).post('/api/v1/auth/register').send({
     email: 'candidate1@example.com',
@@ -157,8 +157,14 @@ test('Tokens & Sessions: /me validation, expired token, refresh rotation, reuse 
     fullName: 'Session User',
     role: 'FREELANCER'
   });
-  const accessToken = regRes.body.data.accessToken;
-  const cookie1 = extractRefreshCookie(regRes.headers['set-cookie']);
+  assert.equal(regRes.status, 201);
+  const loginRes = await request(app).post('/api/v1/auth/login').send({
+    email: 'sessionuser@example.com',
+    password: 'Password123'
+  });
+  assert.equal(loginRes.status, 200);
+  const accessToken = loginRes.body.data.accessToken;
+  const cookie1 = extractRefreshCookie(loginRes.headers['set-cookie']);
 
   const meRes = await request(app)
     .get('/api/v1/me')
@@ -196,11 +202,11 @@ test('Tokens & Sessions: /me validation, expired token, refresh rotation, reuse 
   assert.equal(revokedFamilyRes.status, 401);
 
   // Fresh login then logout
-  const loginRes = await request(app).post('/api/v1/auth/login').send({
+  const sessionLoginRes = await request(app).post('/api/v1/auth/login').send({
     email: 'sessionuser@example.com',
     password: 'Password123'
   });
-  const cookie3 = extractRefreshCookie(loginRes.headers['set-cookie']);
+  const cookie3 = extractRefreshCookie(sessionLoginRes.headers['set-cookie']);
   const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', cookie3);
   assert.equal(logoutRes.status, 200);
 
@@ -302,15 +308,19 @@ test('RBAC & Owner Governance: role isolation, Admin scopes, and Owner master co
 
   // Standard roles cannot access Owner endpoints
   for (const role of ['CANDIDATE', 'EMPLOYER', 'FREELANCER']) {
-    const reg = await request(app).post('/api/v1/auth/register').send({
+    await request(app).post('/api/v1/auth/register').send({
       email: `${role.toLowerCase()}@example.com`,
       password: 'Password123',
       fullName: `${role} User`,
       role
     });
+    const login = await request(app).post('/api/v1/auth/login').send({
+      email: `${role.toLowerCase()}@example.com`,
+      password: 'Password123'
+    });
     const res = await request(app)
       .get('/api/v1/owner/admins')
-      .set('Authorization', `Bearer ${reg.body.data.accessToken}`);
+      .set('Authorization', `Bearer ${login.body.data.accessToken}`);
     assert.equal(res.status, 403);
   }
 
@@ -431,14 +441,18 @@ test('AuditLog Immutability: single, bulk, document save/deleteOne, and bulkWrit
 });
 
 test('Security Hardening: CSRF Origin/Referer 403, PATCH /me OCC 409, account lockout 429, and concurrent refresh atomicity', async () => {
-  const regRes = await request(app).post('/api/v1/auth/register').send({
+  await request(app).post('/api/v1/auth/register').send({
     email: 'hardening@example.com',
     password: 'Password123',
     fullName: 'Hardening User',
     role: 'CANDIDATE'
   });
-  const accessToken = regRes.body.data.accessToken;
-  const refreshCookie = extractRefreshCookie(regRes.headers['set-cookie']);
+  const loginRes = await request(app).post('/api/v1/auth/login').send({
+    email: 'hardening@example.com',
+    password: 'Password123'
+  });
+  const accessToken = loginRes.body.data.accessToken;
+  const refreshCookie = extractRefreshCookie(loginRes.headers['set-cookie']);
 
   // 1. Mismatched Origin (CORS_FORBIDDEN) and Referer (CSRF_ORIGIN_FORBIDDEN) on refresh and logout return 403
   const badOriginRefresh = await request(app)
@@ -492,4 +506,53 @@ test('Security Hardening: CSRF Origin/Referer 403, PATCH /me OCC 409, account lo
   });
   assert.equal(lockedRes.status, 429);
   assert.equal(lockedRes.body.error.code, 'ACCOUNT_LOCKED');
+});
+
+test('Change Password: keeps active session, updates hash, rejects invalid or identical password', async () => {
+  await request(app).post('/api/v1/auth/register').send({
+    email: 'changepw@example.com',
+    password: 'Password123',
+    fullName: 'Change Pw User',
+    role: 'EMPLOYER'
+  });
+  const loginRes = await request(app).post('/api/v1/auth/login').send({
+    email: 'changepw@example.com',
+    password: 'Password123'
+  });
+  const token = loginRes.body.data.accessToken;
+
+  const unauthRes = await request(app).post('/api/v1/auth/change-password').send({
+    currentPassword: 'Password123',
+    newPassword: 'NewPassword456'
+  });
+  assert.equal(unauthRes.status, 401);
+
+  const wrongCur = await request(app)
+    .post('/api/v1/auth/change-password')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ currentPassword: 'WrongPassword1', newPassword: 'NewPassword456' });
+  assert.equal(wrongCur.status, 400);
+
+  const samePw = await request(app)
+    .post('/api/v1/auth/change-password')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ currentPassword: 'Password123', newPassword: 'Password123' });
+  assert.equal(samePw.status, 400);
+
+  const okRes = await request(app)
+    .post('/api/v1/auth/change-password')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ currentPassword: 'Password123', newPassword: 'NewPassword456' });
+  assert.equal(okRes.status, 200);
+
+  // Active session still works (user stays logged in)
+  const meAfter = await request(app).get('/api/v1/me').set('Authorization', `Bearer ${token}`);
+  assert.equal(meAfter.status, 200);
+
+  // New password works for login
+  const newLogin = await request(app).post('/api/v1/auth/login').send({
+    email: 'changepw@example.com',
+    password: 'NewPassword456'
+  });
+  assert.equal(newLogin.status, 200);
 });

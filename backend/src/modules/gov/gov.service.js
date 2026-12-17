@@ -461,6 +461,15 @@ export async function transitionGovPostStatus(id, input, actor, context = {}) {
     }
     post.verificationStatus = 'PUBLISHED';
     post.publishedAt = now;
+  } else if (input.action === 'UNPUBLISH') {
+    if (actor.roleCode !== ROLES.OWNER) {
+      throw new AppError('Only Owner can unpublish a government listing', 403, 'OWNER_PUBLISH_ONLY');
+    }
+    if (post.verificationStatus !== 'PUBLISHED') {
+      throw new AppError('Only PUBLISHED posts can be unpublished', 400, 'INVALID_TRANSITION');
+    }
+    post.verificationStatus = 'VERIFIED';
+    post.publishedAt = null;
   } else if (input.action === 'ARCHIVE') {
     post.verificationStatus = 'ARCHIVED';
   }

@@ -133,6 +133,18 @@
           </button>
         }
 
+        @if (item.itemType === 'JOB' && item.route.startsWith('/jobs/detail/')) {
+          <app-job-share-menu
+            [title]="item.title"
+            [companyName]="item.organization"
+            [locationLabel]="item.locationLabel"
+            [route]="item.route"
+            [publicationStatus]="'PUBLISHED'"
+            [verificationStatus]="item.verified ? 'VERIFIED' : 'PENDING'"
+            [compact]="true"
+          />
+        }
+
         <a
           [routerLink]="item.route"
           class="inline-flex items-center rounded-md bg-indigo-700 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-indigo-800"

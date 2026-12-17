@@ -20,6 +20,11 @@
     </div>
 
     <!-- Compact Page-Based Top Navigation (No Large Sidebar) -->
+    @if (passwordUpdated()) {
+      <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+        {{ i18n.isHindi() ? 'आपका पासवर्ड सफलतापूर्वक अपडेट हो गया है और आपका सत्र सक्रिय है।' : 'Your password has been updated successfully and your session remains active.' }}
+      </div>
+    }
     <nav
       aria-label="Candidate dashboard sections"
       class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"

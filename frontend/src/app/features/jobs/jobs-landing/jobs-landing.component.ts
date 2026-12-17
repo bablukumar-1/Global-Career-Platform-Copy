@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaginationMeta } from '../../../core/services/admin-owner.service';
@@ -19,6 +19,7 @@ import { SiteContextService } from '../../../core/services/site-context.service'
 import { CategoryRecord, SkillRecord, TaxonomyService } from '../../../core/services/taxonomy.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { JobShareMenuComponent } from '../../../shared/components/job-share-menu/job-share-menu.component';
 import { ListingCardData } from '../../../shared/components/listing-card/listing-card.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
@@ -38,6 +39,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
     EmptyStateComponent,
     ErrorStateComponent,
     PaginationComponent,
+    JobShareMenuComponent,
     VerificationBadgeComponent,
     RichTextPipe,
     TranslatePipe
@@ -101,7 +103,8 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
   readonly whereActiveIndex = signal(-1);
   private whatDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private whereDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-  readonly meta = signal<PaginationMeta>({ page: 1, limit: 12, total: 0, totalPages: 1 });
+  private readonly platformId = inject(PLATFORM_ID);
+  readonly meta = signal<PaginationMeta>({ page: 1, limit: 10, total: 0, totalPages: 1 });
   readonly locations = signal<LocationNode[]>([]);
   readonly categories = signal<CategoryRecord[]>([]);
   readonly skills = signal<SkillRecord[]>([]);
@@ -126,12 +129,13 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
     skillId: [''],
     employmentType: ['' as JobEmploymentType | ''],
     workMode: ['' as JobWorkMode | ''],
+    applyMode: ['' as 'EXTERNAL' | 'INTERNAL' | ''],
     experienceYears: [''],
     salaryMin: [''],
     salaryMax: [''],
     salaryCurrency: [''],
     datePostedDays: [''],
-    sort: ['newest' as 'newest' | 'salary_desc' | 'experience_asc']
+    sort: ['newest' as 'relevance' | 'newest' | 'salary_desc' | 'experience_asc']
   });
 
   readonly activeFilterChips = computed(() => {
@@ -147,6 +151,7 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
     }
     if (raw.employmentType) chips.push({ key: 'employmentType', label: raw.employmentType.replace('_', ' ') });
     if (raw.workMode) chips.push({ key: 'workMode', label: raw.workMode });
+    if (raw.applyMode === 'INTERNAL') chips.push({ key: 'applyMode', label: 'Easily Apply' });
     if (raw.experienceYears !== '') chips.push({ key: 'experienceYears', label: `${raw.experienceYears}+ yrs exp` });
     if (raw.salaryMin !== '') chips.push({ key: 'salaryMin', label: `Min Salary: ${raw.salaryCurrency || ''} ${raw.salaryMin}`.trim() });
     if (raw.salaryMax !== '') chips.push({ key: 'salaryMax', label: `Max Salary: ${raw.salaryCurrency || ''} ${raw.salaryMax}`.trim() });
@@ -227,12 +232,13 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
         skillId: qp.get('skillId') || '',
         employmentType: (qp.get('employmentType') || '') as JobEmploymentType | '',
         workMode: (qp.get('workMode') || '') as JobWorkMode | '',
+        applyMode: (qp.get('applyMode') || '') as 'EXTERNAL' | 'INTERNAL' | '',
         experienceYears: qp.get('experienceYears') || '',
         salaryMin: qp.get('salaryMin') || '',
         salaryMax: qp.get('salaryMax') || '',
         salaryCurrency: qp.get('salaryCurrency') || '',
         datePostedDays: qp.get('datePostedDays') || '',
-        sort: (qp.get('sort') as 'newest' | 'salary_desc' | 'experience_asc') || 'newest'
+        sort: (qp.get('sort') as 'relevance' | 'newest' | 'salary_desc' | 'experience_asc') || 'newest'
       };
       const sig = JSON.stringify({ ...incoming, skillIds: parsedSkills, page });
 
@@ -310,6 +316,7 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
           skillId: null,
           employmentType: raw.employmentType || null,
           workMode: raw.workMode || null,
+          applyMode: raw.applyMode || null,
           experienceYears: raw.experienceYears !== '' ? raw.experienceYears : null,
           salaryMin: raw.salaryMin !== '' ? raw.salaryMin : null,
           salaryMax: raw.salaryMax !== '' ? raw.salaryMax : null,
@@ -371,6 +378,7 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
         skillIds: mergedSkillIds,
         employmentType: raw.employmentType || undefined,
         workMode: resolvedWorkMode,
+        applyMode: raw.applyMode || undefined,
         experienceYears: raw.experienceYears !== '' ? Number(raw.experienceYears) : null,
         salaryMin: raw.salaryMin !== '' ? Number(raw.salaryMin) : null,
         salaryMax: raw.salaryMax !== '' ? Number(raw.salaryMax) : null,
@@ -378,7 +386,7 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
         publishedAfter,
         sort: raw.sort,
         page,
-        limit: 12
+        limit: 10
       })
       .subscribe({
         next: (res) => {
@@ -396,6 +404,15 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
           this.loading.set(false);
         }
       });
+  }
+
+  onPageChange(page: number): void {
+    this.selectedSlug.set(null);
+    this.mobileDetailOpen.set(false);
+    this.loadJobs(page, true);
+    if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   selectJob(job: PrivateJobRecord, openMobile = true): void {
@@ -701,6 +718,7 @@ export class JobsLandingComponent implements OnInit, OnDestroy {
       skillId: '',
       employmentType: '',
       workMode: '',
+      applyMode: '',
       experienceYears: '',
       salaryMin: '',
       salaryMax: '',

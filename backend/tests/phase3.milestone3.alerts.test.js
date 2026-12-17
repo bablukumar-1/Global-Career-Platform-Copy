@@ -176,21 +176,29 @@ test('Alert Preferences API: auth required, user isolation, country/location val
   const unauth = await request(app).get('/api/v1/alerts/preferences');
   assert.equal(unauth.status, 401);
 
-  const userARes = await request(app).post('/api/v1/auth/register').send({
+  await request(app).post('/api/v1/auth/register').send({
     email: 'usera.alerts@example.com',
     password: 'Password123',
     fullName: 'User A',
     role: 'CANDIDATE'
   });
-  const tokenA = userARes.body.data.accessToken;
+  const loginA = await request(app).post('/api/v1/auth/login').send({
+    email: 'usera.alerts@example.com',
+    password: 'Password123'
+  });
+  const tokenA = loginA.body.data.accessToken;
 
-  const userBRes = await request(app).post('/api/v1/auth/register').send({
+  await request(app).post('/api/v1/auth/register').send({
     email: 'userb.alerts@example.com',
     password: 'Password123',
     fullName: 'User B',
     role: 'CANDIDATE'
   });
-  const tokenB = userBRes.body.data.accessToken;
+  const loginB = await request(app).post('/api/v1/auth/login').send({
+    email: 'userb.alerts@example.com',
+    password: 'Password123'
+  });
+  const tokenB = loginB.body.data.accessToken;
 
   const locIn = await Location.create({
     countryCode: 'IN',

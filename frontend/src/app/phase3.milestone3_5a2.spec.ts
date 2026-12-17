@@ -42,6 +42,19 @@ describe('Phase 3 Milestone 3.5A-2 Live Platform Overview', () => {
     const fixture = TestBed.createComponent(AdminOverviewComponent);
     fixture.detectChanges();
 
+    const statusReq = httpMock.expectOne('/api/v1/owner/system-status');
+    statusReq.flush({
+      success: true,
+      data: {
+        service: 'gljobfinder-api',
+        status: 'ok',
+        environment: 'test',
+        uptimeSeconds: 10,
+        timestamp: new Date().toISOString(),
+        database: { status: 'connected', connected: true }
+      }
+    });
+
     const req = httpMock.expectOne('/api/v1/owner/overview?days=all');
     req.flush({
       success: true,
@@ -101,10 +114,14 @@ describe('Phase 3 Milestone 3.5A-2 Live Platform Overview', () => {
     const adminFixture = TestBed.createComponent(AdminOverviewComponent);
     adminFixture.detectChanges();
     httpMock.expectNone('/api/v1/owner/overview?days=all');
+    httpMock.expectNone('/api/v1/owner/system-status');
 
     authService.setSession('tok', ownerUser);
     const ownerFixture = TestBed.createComponent(AdminOverviewComponent);
     ownerFixture.detectChanges();
+    httpMock
+      .expectOne('/api/v1/owner/system-status')
+      .flush({ success: false }, { status: 500, statusText: 'Error' });
     httpMock
       .expectOne('/api/v1/owner/overview?days=all')
       .flush({ success: false, error: { message: 'Overview failed' } }, { status: 500, statusText: 'Error' });

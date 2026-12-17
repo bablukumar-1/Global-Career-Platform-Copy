@@ -44,10 +44,11 @@ export async function verifyPassword(passwordHash, plainPassword) {
 
 /**
  * Registers a new public user (CANDIDATE, EMPLOYER, FREELANCER, or CLIENT) inside a MongoDB transaction.
+ * Does NOT auto-login or issue a session; the user must manually sign in afterward.
  *
- * @param {{ email: string, password: string, fullName: string, role: string, phone?: string }} input
+ * @param {{ email: string, password: string, fullName: string, role: string, phone?: string, countryCode?: string | null }} input
  * @param {{ ipAddress?: string | null, userAgent?: string | null }} context
- * @returns {Promise<{ user: Record<string, unknown>, accessToken: string, rawRefreshToken: string }>}
+ * @returns {Promise<{ user: Record<string, unknown>, message: string }>}
  */
 export async function registerUser(input, context = {}) {
   const email = input.email.trim().toLowerCase();
@@ -58,10 +59,6 @@ export async function registerUser(input, context = {}) {
   }
 
   const passwordHash = await hashPassword(input.password);
-  const rawRefreshToken = generateOpaqueToken(48);
-  const refreshTokenHash = hashToken(rawRefreshToken);
-  const tokenFamilyId = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + env.refreshTokenTtlDays * 24 * 60 * 60 * 1000);
 
   const normalizedCountry = input.countryCode ? input.countryCode.trim().toUpperCase() : null;
   if (normalizedCountry) {
@@ -91,20 +88,6 @@ export async function registerUser(input, context = {}) {
             delegatedPermissions: [],
             delegatedScope: { portals: [], countries: [] },
             status: 'ACTIVE'
-          }
-        ],
-        { session: dbSession }
-      );
-
-      await Session.create(
-        [
-          {
-            userId: userDoc._id,
-            tokenFamilyId,
-            refreshTokenHash,
-            expiresAt,
-            ipAddress: context.ipAddress ?? null,
-            userAgent: context.userAgent ? String(context.userAgent).slice(0, 512) : null
           }
         ],
         { session: dbSession }
@@ -158,9 +141,11 @@ export async function registerUser(input, context = {}) {
   }
 
   const safeUser = toSafeUser(createdUser);
-  const accessToken = signAccessToken({ id: safeUser.id, roleCode: createdUser.roleCode });
 
-  return { user: safeUser, accessToken, rawRefreshToken };
+  return {
+    user: safeUser,
+    message: 'Registration successful. Please sign in with your email and password.'
+  };
 }
 
 /**
@@ -526,4 +511,54 @@ export async function resetPasswordWithToken(input, context = {}) {
   } finally {
     await dbSession.endSession();
   }
+}
+
+/**
+ * Changes the authenticated user's password while keeping their active session intact.
+ *
+ * @param {string} userId
+ * @param {{ currentPassword: string, newPassword: string }} input
+ * @param {{ ipAddress?: string | null, userAgent?: string | null }} context
+ * @returns {Promise<{ message: string }>}
+ */
+export async function changePassword(userId, input, context = {}) {
+  const user = await User.findOne({ _id: userId, isDeleted: false }).select('+passwordHash');
+  if (!user) {
+    throw new AppError('Account not found', 404, 'USER_NOT_FOUND');
+  }
+  if (user.status !== 'ACTIVE') {
+    throw new AppError('Account is not active', 403, 'ACCOUNT_NOT_ACTIVE');
+  }
+
+  const validCurrent = await verifyPassword(user.passwordHash, input.currentPassword);
+  if (!validCurrent) {
+    throw new AppError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const sameAsCurrent = await verifyPassword(user.passwordHash, input.newPassword);
+  if (sameAsCurrent) {
+    throw new AppError(
+      'New password must be different from your current password',
+      400,
+      'SAME_PASSWORD'
+    );
+  }
+
+  user.passwordHash = await hashPassword(input.newPassword);
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
+  await user.save();
+
+  await createAuditLog({
+    actorId: user._id,
+    actorRole: user.roleCode,
+    action: 'PASSWORD_CHANGED',
+    resourceType: 'User',
+    resourceId: user._id.toString(),
+    status: 'SUCCESS',
+    ipAddress: context.ipAddress ?? null,
+    userAgent: context.userAgent ?? null
+  });
+
+  return { message: 'Password updated successfully.' };
 }

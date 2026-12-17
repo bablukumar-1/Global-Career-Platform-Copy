@@ -105,10 +105,10 @@ describe('Phase 3 Milestone 4 Private Jobs Portal', () => {
       data: { items: [] },
       meta: { page: 1, limit: 50, total: 0, totalPages: 1 }
     });
-    httpMock.expectOne('/api/v1/jobs?page=1&limit=12').flush({
+    httpMock.expectOne('/api/v1/jobs?page=1&limit=10').flush({
       success: true,
       data: { items: [{ ...sampleJob, publicationStatus: 'PUBLISHED' }] },
-      meta: { page: 1, limit: 12, total: 1, totalPages: 1 }
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 }
     });
 
     fixture.detectChanges();

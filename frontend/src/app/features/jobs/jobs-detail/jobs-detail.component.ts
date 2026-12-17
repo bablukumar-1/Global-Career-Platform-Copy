@@ -13,6 +13,7 @@ import { LikedJobsService } from '../../../core/services/liked-jobs.service';
 import { SavedItemsService } from '../../../core/services/saved-items.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { JobShareMenuComponent } from '../../../shared/components/job-share-menu/job-share-menu.component';
 import { LoadingStateComponent } from '../../../shared/components/loading-state/loading-state.component';
 import { VerificationBadgeComponent } from '../../../shared/components/verification-badge/verification-badge.component';
 import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
@@ -27,6 +28,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
     RouterLink,
     LoadingStateComponent,
     ErrorStateComponent,
+    JobShareMenuComponent,
     VerificationBadgeComponent,
     RichTextPipe,
     TranslatePipe

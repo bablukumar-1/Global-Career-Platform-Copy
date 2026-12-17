@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { authenticate } from '../../middlewares/auth.middleware.js';
 import { verifyAllowedOrigin } from '../../middlewares/csrfOrigin.middleware.js';
 import {
   createAuthRateLimiter,
@@ -6,6 +7,7 @@ import {
 } from '../../middlewares/rateLimiter.middleware.js';
 import { validateRequest } from '../../middlewares/validateRequest.js';
 import {
+  changePasswordHandler,
   forgotPasswordHandler,
   loginHandler,
   logoutHandler,
@@ -14,6 +16,7 @@ import {
   resetPasswordHandler
 } from './auth.controller.js';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -47,6 +50,12 @@ export function createAuthRouter(rateLimitConfig = {}) {
     authLimiter,
     validateRequest({ body: resetPasswordSchema }),
     resetPasswordHandler
+  );
+  router.post(
+    '/change-password',
+    authenticate,
+    validateRequest({ body: changePasswordSchema }),
+    changePasswordHandler
   );
 
   return router;

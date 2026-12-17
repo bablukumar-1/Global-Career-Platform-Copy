@@ -103,26 +103,15 @@ export class RegisterComponent implements OnInit {
         countryCode: raw.countryCode ? raw.countryCode : null
       })
       .subscribe({
-      next: (user) => {
+      next: () => {
         this.loading.set(false);
         const qp = this.preservedQueryParams();
-        const returnUrl = qp['returnUrl'];
-        if (returnUrl) {
-          const forward: Record<string, string> = {};
-          if (qp['applyJobId']) forward['applyJobId'] = qp['applyJobId'];
-          if (qp['intent']) forward['intent'] = qp['intent'];
-          void this.router.navigate([returnUrl], { queryParams: forward });
-          return;
-        }
-        if (user.roleCode === 'EMPLOYER') {
-          void this.router.navigate(['/employer/jobs']);
-        } else if (user.roleCode === 'FREELANCER') {
-          void this.router.navigate(['/freelancer/dashboard']);
-        } else if (user.roleCode === 'CLIENT') {
-          void this.router.navigate(['/client/dashboard']);
-        } else {
-          void this.router.navigate(['/dashboard']);
-        }
+        void this.router.navigate(['/auth/login'], {
+          queryParams: {
+            ...qp,
+            registered: '1'
+          }
+        });
       },
       error: (err) => {
         this.loading.set(false);

@@ -1,4 +1,5 @@
 import {
+  changePassword,
   loginUser,
   logoutSession,
   registerUser,
@@ -34,13 +35,12 @@ function getRequestContext(req) {
 export async function registerHandler(req, res, next) {
   try {
     const result = await registerUser(req.body, getRequestContext(req));
-    setRefreshCookie(req, res, result.rawRefreshToken);
 
     res.status(201).json({
       success: true,
       data: {
         user: result.user,
-        accessToken: result.accessToken
+        message: result.message
       }
     });
   } catch (err) {
@@ -157,6 +157,29 @@ export async function resetPasswordHandler(req, res, next) {
       success: true,
       data: {
         message: 'Password has been reset successfully. Please sign in with your new password.'
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/v1/auth/change-password
+ * Keeps the authenticated user logged in after updating their password.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+export async function changePasswordHandler(req, res, next) {
+  try {
+    const result = await changePassword(req.user.id, req.body, getRequestContext(req));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        message: result.message
       }
     });
   } catch (err) {

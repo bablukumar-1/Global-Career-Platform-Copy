@@ -39,3 +39,13 @@ export const resetPasswordSchema = z.object({
   token: z.string().trim().min(32, 'Invalid reset token').max(256),
   newPassword: passwordSchema
 });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required').max(128),
+    newPassword: passwordSchema
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: 'New password must be different from your current password',
+    path: ['newPassword']
+  });

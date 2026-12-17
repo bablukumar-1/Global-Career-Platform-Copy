@@ -8,6 +8,12 @@
       {{ i18n.t('auth.loginSubtitle') }}
     </p>
 
+    @if (registered()) {
+      <div role="status" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+        {{ i18n.isHindi() ? 'खाता सफलतापूर्वक बन गया। कृपया अपने ईमेल और पासवर्ड से साइन इन करें।' : 'Registration successful! Please sign in manually with your email and password.' }}
+      </div>
+    }
+
     @if (intent() === 'apply') {
       <div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-medium text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
         {{ i18n.isHindi() ? 'अपना नौकरी आवेदन जारी रखने के लिए साइन इन करें या नया खाता बनाएं।' : 'Sign in or create an account to continue your job application.' }}

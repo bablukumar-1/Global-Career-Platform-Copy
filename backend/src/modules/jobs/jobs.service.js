@@ -697,6 +697,9 @@ export async function listPublicJobs(filters = {}) {
   if (filters.workMode) {
     query.workMode = filters.workMode.toUpperCase();
   }
+  if (filters.applyMode) {
+    query.applyMode = filters.applyMode.toUpperCase();
+  }
   if (filters.experienceYears !== undefined) {
     const exp = Number(filters.experienceYears);
     query.experienceMinYears = { $lte: exp };
@@ -739,9 +742,10 @@ export async function listPublicJobs(filters = {}) {
   }
 
   const sortMap = {
-    newest: { publishedAt: -1, createdAt: -1 },
-    salary_desc: { salaryMax: -1, salaryMin: -1, publishedAt: -1 },
-    experience_asc: { experienceMinYears: 1, publishedAt: -1 }
+    relevance: { publishedAt: -1, createdAt: -1, _id: -1 },
+    newest: { publishedAt: -1, createdAt: -1, _id: -1 },
+    salary_desc: { salaryMax: -1, salaryMin: -1, publishedAt: -1, _id: -1 },
+    experience_asc: { experienceMinYears: 1, publishedAt: -1, _id: -1 }
   };
   const sortOrder = sortMap[filters.sort] || sortMap.newest;
 

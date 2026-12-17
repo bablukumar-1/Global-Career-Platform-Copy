@@ -84,6 +84,6 @@ export const updateGovPostSchema = createGovPostSchema.partial().extend({
 });
 
 export const transitionGovStatusSchema = z.object({
-  action: z.enum(['SUBMIT', 'VERIFY', 'REJECT', 'PUBLISH', 'ARCHIVE']),
+  action: z.enum(['SUBMIT', 'VERIFY', 'REJECT', 'PUBLISH', 'UNPUBLISH', 'ARCHIVE']),
   note: z.string().trim().max(500).optional()
 });

@@ -31,4 +31,11 @@ export class HealthService {
   getHealth(): Observable<HealthResponse> {
     return this.http.get<HealthResponse>(`${this.apiBaseUrl}/health`);
   }
+
+  /**
+   * Queries the Owner-only /api/v1/owner/system-status endpoint for live API and database telemetry.
+   */
+  getOwnerSystemStatus(): Observable<HealthResponse> {
+    return this.http.get<HealthResponse>(`${this.apiBaseUrl}/owner/system-status`);
+  }
 }

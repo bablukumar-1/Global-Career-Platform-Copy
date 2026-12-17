@@ -89,30 +89,42 @@ test('Private Jobs: employer workflow, cross-employer isolation, RBAC, filters, 
   });
   const adminToken = adminLogin.body.data.accessToken;
 
-  // Register Employer A, Employer B, and Candidate
-  const empARes = await request(app).post('/api/v1/auth/register').send({
+  // Register Employer A, Employer B, and Candidate, then login manually
+  await request(app).post('/api/v1/auth/register').send({
     email: 'empa@example.com',
     password: 'Password123',
     fullName: 'Employer A',
     role: 'EMPLOYER'
   });
-  const empAToken = empARes.body.data.accessToken;
+  const empALogin = await request(app).post('/api/v1/auth/login').send({
+    email: 'empa@example.com',
+    password: 'Password123'
+  });
+  const empAToken = empALogin.body.data.accessToken;
 
-  const empBRes = await request(app).post('/api/v1/auth/register').send({
+  await request(app).post('/api/v1/auth/register').send({
     email: 'empb@example.com',
     password: 'Password123',
     fullName: 'Employer B',
     role: 'EMPLOYER'
   });
-  const empBToken = empBRes.body.data.accessToken;
+  const empBLogin = await request(app).post('/api/v1/auth/login').send({
+    email: 'empb@example.com',
+    password: 'Password123'
+  });
+  const empBToken = empBLogin.body.data.accessToken;
 
-  const candRes = await request(app).post('/api/v1/auth/register').send({
+  await request(app).post('/api/v1/auth/register').send({
     email: 'cand@example.com',
     password: 'Password123',
     fullName: 'Candidate User',
     role: 'CANDIDATE'
   });
-  const candToken = candRes.body.data.accessToken;
+  const candLogin = await request(app).post('/api/v1/auth/login').send({
+    email: 'cand@example.com',
+    password: 'Password123'
+  });
+  const candToken = candLogin.body.data.accessToken;
 
   // Candidate cannot create employer profile (403)
   const candEmpRes = await request(app)

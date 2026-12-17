@@ -272,13 +272,14 @@ export class JobsService {
     skillIds?: string;
     employmentType?: JobEmploymentType | '';
     workMode?: JobWorkMode | '';
+    applyMode?: 'EXTERNAL' | 'INTERNAL' | '';
     experienceYears?: number | null;
     salaryMin?: number | null;
     salaryMax?: number | null;
     salaryCurrency?: string;
     employerId?: string;
     publishedAfter?: string;
-    sort?: 'newest' | 'salary_desc' | 'experience_asc';
+    sort?: 'relevance' | 'newest' | 'salary_desc' | 'experience_asc';
     q?: string;
     page?: number;
     limit?: number;
@@ -293,6 +294,7 @@ export class JobsService {
     if (options.skillIds) params = params.set('skillIds', options.skillIds);
     if (options.employmentType) params = params.set('employmentType', options.employmentType);
     if (options.workMode) params = params.set('workMode', options.workMode);
+    if (options.applyMode) params = params.set('applyMode', options.applyMode);
     if (options.experienceYears !== null && options.experienceYears !== undefined) {
       params = params.set('experienceYears', options.experienceYears);
     }

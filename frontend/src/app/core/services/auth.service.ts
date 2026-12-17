@@ -63,12 +63,17 @@ export class AuthService {
     role: PublicRegisterRole;
     phone?: string;
     countryCode?: string | null;
-  }): Observable<SafeUser> {
+  }): Observable<{ user: SafeUser; message: string }> {
     return this.http
-      .post<AuthResponse>(`${this.apiBaseUrl}/auth/register`, payload, { withCredentials: true })
+      .post<{ success: boolean; data: { user: SafeUser; message?: string } }>(
+        `${this.apiBaseUrl}/auth/register`,
+        payload
+      )
       .pipe(
-        tap((res) => this.setSession(res.data.accessToken, res.data.user)),
-        map((res) => res.data.user)
+        map((res) => ({
+          user: res.data.user,
+          message: res.data.message || 'Registration successful. Please sign in.'
+        }))
       );
   }
 
@@ -134,6 +139,12 @@ export class AuthService {
   resetPassword(payload: { token: string; newPassword: string }): Observable<string> {
     return this.http
       .post<MessageResponse>(`${this.apiBaseUrl}/auth/reset-password`, payload)
+      .pipe(map((res) => res.data.message));
+  }
+
+  changePassword(payload: { currentPassword: string; newPassword: string }): Observable<string> {
+    return this.http
+      .post<MessageResponse>(`${this.apiBaseUrl}/auth/change-password`, payload)
       .pipe(map((res) => res.data.message));
   }
 

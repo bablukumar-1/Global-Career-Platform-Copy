@@ -12,7 +12,7 @@ import {
   revokeUserSessionsHandler,
   updateAdminPermissionsHandler
 } from './owner.controller.js';
-import { getOwnerOverviewHandler } from './ownerOverview.controller.js';
+import { getOwnerOverviewHandler, getOwnerSystemStatusHandler } from './ownerOverview.controller.js';
 import { overviewQuerySchema } from './ownerOverview.validation.js';
 import {
   getOwnerNotificationDetailHandler,
@@ -57,6 +57,7 @@ const router = Router();
 router.use(authenticate, requireOwner());
 
 router.get('/overview', validateRequest({ query: overviewQuerySchema }), getOwnerOverviewHandler);
+router.get('/system-status', getOwnerSystemStatusHandler);
 router.get('/notifications/unread-count', getOwnerUnreadCountHandler);
 router.get(
   '/notifications',

@@ -24,6 +24,7 @@ export class LoginComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly showPassword = signal(false);
   readonly intent = signal<string | null>(null);
+  readonly registered = signal(false);
   readonly preservedQueryParams = signal<Record<string, string>>({});
 
   togglePasswordVisibility(): void {
@@ -48,6 +49,9 @@ export class LoginComponent implements OnInit {
     if (intent) {
       preserved['intent'] = intent;
       this.intent.set(intent);
+    }
+    if (qp.get('registered') === '1') {
+      this.registered.set(true);
     }
     this.preservedQueryParams.set(preserved);
   }

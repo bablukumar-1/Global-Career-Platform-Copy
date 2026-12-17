@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 @Component({
@@ -13,7 +14,10 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 })
 export class DashboardComponent {
   readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
+  private readonly route = inject(ActivatedRoute);
   readonly user = this.authService.currentUser;
+  readonly passwordUpdated = signal(this.route.snapshot.queryParamMap.get('passwordUpdated') === '1');
 
   readonly dashboardPages = [
     {

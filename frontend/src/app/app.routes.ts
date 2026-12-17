@@ -254,6 +254,15 @@ export const routes: Routes = [
     title: 'Reset Password — Global Career Platform'
   },
   {
+    path: 'auth/change-password',
+    loadComponent: () =>
+      import('./features/auth/change-password/change-password.component').then(
+        (m) => m.ChangePasswordComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Change Password — Global Career Platform'
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),

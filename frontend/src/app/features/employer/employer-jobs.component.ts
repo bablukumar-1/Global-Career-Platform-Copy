@@ -87,7 +87,8 @@ export class EmployerJobsComponent implements OnInit {
     stateRegion: [''],
     city: [''],
     workLocation: [''],
-    experienceMinYears: [0, [Validators.min(0)]],
+    experienceMinYears: [0, [Validators.min(0), Validators.max(60)]],
+    experienceMaxYears: ['', [Validators.min(0), Validators.max(60)]],
     salaryMin: [''],
     salaryMax: [''],
     salaryCurrency: ['INR'],
@@ -210,6 +211,10 @@ export class EmployerJobsComponent implements OnInit {
       city: job.city || '',
       workLocation: job.workLocation || '',
       experienceMinYears: job.experienceMinYears ?? 0,
+      experienceMaxYears:
+        job.experienceMaxYears !== null && job.experienceMaxYears !== undefined
+          ? String(job.experienceMaxYears)
+          : '',
       salaryMin: job.salaryMin !== null ? String(job.salaryMin) : '',
       salaryMax: job.salaryMax !== null ? String(job.salaryMax) : '',
       salaryCurrency: job.salaryCurrency || 'INR',
@@ -247,6 +252,7 @@ export class EmployerJobsComponent implements OnInit {
       workMode: 'HYBRID',
       countryCode: 'IN',
       experienceMinYears: 0,
+      experienceMaxYears: '',
       salaryMin: '',
       salaryMax: '',
       salaryCurrency: 'INR',
@@ -271,9 +277,29 @@ export class EmployerJobsComponent implements OnInit {
     this.screeningQuestions.update((list) => list.filter((_, idx) => idx !== index));
   }
 
+  setFresherExperience(): void {
+    this.jobForm.patchValue({
+      experienceMinYears: 0,
+      experienceMaxYears: ''
+    });
+  }
+
+  experienceRangeInvalid(): boolean {
+    const min = Number(this.jobForm.controls.experienceMinYears.value ?? 0);
+    const maxRaw = this.jobForm.controls.experienceMaxYears.value;
+    if (maxRaw === '' || maxRaw === null || maxRaw === undefined) {
+      return false;
+    }
+    const max = Number(maxRaw);
+    return Number.isFinite(min) && Number.isFinite(max) && max < min;
+  }
+
   onCreateJob(): void {
-    if (this.jobForm.invalid) {
+    if (this.jobForm.invalid || this.experienceRangeInvalid()) {
       this.jobForm.markAllAsTouched();
+      if (this.experienceRangeInvalid()) {
+        this.errorMessage.set('Maximum experience must be greater than or equal to minimum experience.');
+      }
       return;
     }
     const raw = this.jobForm.getRawValue();
@@ -295,6 +321,10 @@ export class EmployerJobsComponent implements OnInit {
       city: raw.city.trim() || null,
       workLocation: raw.workLocation.trim() || null,
       experienceMinYears: Number(raw.experienceMinYears) || 0,
+      experienceMaxYears:
+        raw.experienceMaxYears !== '' && raw.experienceMaxYears !== null
+          ? Number(raw.experienceMaxYears)
+          : null,
       salaryMin: raw.salaryMin !== '' ? Number(raw.salaryMin) : null,
       salaryMax: raw.salaryMax !== '' ? Number(raw.salaryMax) : null,
       salaryCurrency: raw.salaryCurrency.trim() || null,

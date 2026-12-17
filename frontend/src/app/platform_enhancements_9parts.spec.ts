@@ -16,8 +16,14 @@ import { ThemeService } from './core/services/theme.service';
 import { RegisterComponent } from './features/auth/register/register.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { DashboardLikedJobsComponent } from './features/dashboard/liked-jobs/dashboard-liked-jobs.component';
+import { AdminOverviewComponent } from './features/admin/overview/admin-overview.component';
+import { EmployerJobsComponent } from './features/employer/employer-jobs.component';
+import { HomeComponent } from './features/home/home.component';
+import { JobsDetailComponent } from './features/jobs/jobs-detail/jobs-detail.component';
 import { JobsLandingComponent } from './features/jobs/jobs-landing/jobs-landing.component';
 import { HeaderComponent } from './shared/components/header/header.component';
+import { JobShareMenuComponent } from './shared/components/job-share-menu/job-share-menu.component';
+import { PaginationComponent } from './shared/components/pagination/pagination.component';
 import { RichTextPipe } from './shared/pipes/rich-text.pipe';
 
 const SAMPLE_JOB: PrivateJobRecord = {
@@ -171,15 +177,18 @@ describe('Platform Enhancements (Parts 1-9)', () => {
           useValue: {
             register: () =>
               of({
-                id: 'emp-u1',
-                email: 'emp@example.com',
-                fullName: 'Sunrise Tech',
-                roleCode: 'EMPLOYER',
-                countryCode: 'IN',
-                delegatedPermissions: [],
-                delegatedScope: { portals: [], countries: [] },
-                isEmailVerified: false,
-                status: 'ACTIVE'
+                user: {
+                  id: 'emp-u1',
+                  email: 'emp@example.com',
+                  fullName: 'Sunrise Tech',
+                  roleCode: 'EMPLOYER',
+                  countryCode: 'IN',
+                  delegatedPermissions: [],
+                  delegatedScope: { portals: [], countries: [] },
+                  isEmailVerified: false,
+                  status: 'ACTIVE'
+                },
+                message: 'Registration successful. Please sign in with your email and password.'
               })
           }
         }
@@ -202,7 +211,10 @@ describe('Platform Enhancements (Parts 1-9)', () => {
     comp.confirmPassword.set('Password123');
     comp.onSubmit();
 
-    expect(navSpy).toHaveBeenCalledWith(['/employer/jobs']);
+    expect(navSpy).toHaveBeenCalledWith(['/auth/login'], { queryParams: { registered: '1' } });
+    const changePwRoute = routes.find((r) => r.path === 'auth/change-password');
+    expect(changePwRoute).toBeTruthy();
+    expect(changePwRoute?.canActivate?.length).toBeGreaterThan(0);
   });
 
   it('Candidate Dashboard uses compact top navigation and registers /dashboard/liked-jobs route', () => {
@@ -412,5 +424,341 @@ describe('Platform Enhancements (Parts 1-9)', () => {
     localStorage.removeItem('gljf_lang_user_u2');
     localStorage.removeItem('gljf_lang');
     localStorage.removeItem('gljf_lang_active');
+  });
+
+  it('HomeComponent should not expose public API/DB status and footer copy should not mention zero-budget', () => {
+    expect(EN_MESSAGES['footer.description'].toLowerCase()).not.toContain('zero-budget');
+    expect(HI_MESSAGES['footer.description']).not.toContain('शून्य-बजट');
+
+    TestBed.configureTestingModule({
+      imports: [HomeComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent || '';
+    expect(text).not.toContain('Verified public listings for');
+    expect(text).not.toContain('API:');
+    expect(text).not.toContain('DB:');
+  });
+
+  it('AdminOverviewComponent should render system status badge only for OWNER', () => {
+    TestBed.configureTestingModule({
+      imports: [AdminOverviewComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const authService = TestBed.inject(AuthService);
+
+    authService.setSession('admin-tok', {
+      id: 'a1',
+      email: 'admin@example.com',
+      fullName: 'Admin User',
+      phone: null,
+      roleCode: 'ADMIN',
+      delegatedPermissions: ['jobs:read'],
+      delegatedScope: { portals: ['PRIVATE'], countries: ['IN'] },
+      isEmailVerified: true,
+      status: 'ACTIVE'
+    });
+    const adminFixture = TestBed.createComponent(AdminOverviewComponent);
+    adminFixture.detectChanges();
+    expect(adminFixture.nativeElement.querySelector('[data-testid="owner-system-status"]')).toBeNull();
+
+    authService.setSession('owner-tok', {
+      id: 'o1',
+      email: 'owner@example.com',
+      fullName: 'Owner User',
+      phone: null,
+      roleCode: 'OWNER',
+      delegatedPermissions: [],
+      delegatedScope: { portals: [], countries: [] },
+      isEmailVerified: true,
+      status: 'ACTIVE'
+    });
+    const ownerFixture = TestBed.createComponent(AdminOverviewComponent);
+    ownerFixture.detectChanges();
+    expect(ownerFixture.nativeElement.querySelector('[data-testid="owner-system-status"]')).toBeTruthy();
+
+    authService.clearSession();
+  });
+
+  it('EmployerJobsComponent should expose Min/Max Experience fields with Fresher toggle and min<=max validation', () => {
+    TestBed.configureTestingModule({
+      imports: [EmployerJobsComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const fixture = TestBed.createComponent(EmployerJobsComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+    comp.employer.set({
+      _id: 'emp1',
+      userId: { _id: 'u1', fullName: 'Employer', email: 'emp@example.com', status: 'ACTIVE', isEmailVerified: true },
+      companyName: 'Test Co',
+      slug: 'test-co',
+      countryCode: 'IN',
+      website: null,
+      companySize: '11-50',
+      description: 'Test company',
+      contactEmail: null,
+      locationId: null,
+      logoUrl: null,
+      contactPhone: null,
+      __v: 0,
+      verificationStatus: 'VERIFIED'
+    });
+    comp.loading.set(false);
+    comp.activeSection.set('post');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#ej-exp-min')).toBeTruthy();
+    expect(el.querySelector('#ej-exp-max')).toBeTruthy();
+
+    comp.jobForm.patchValue({ experienceMinYears: 5, experienceMaxYears: '2' });
+    fixture.detectChanges();
+    expect(comp.experienceRangeInvalid()).toBeTrue();
+    expect(el.textContent).toContain('Maximum experience must be greater than or equal to minimum experience.');
+
+    comp.setFresherExperience();
+    fixture.detectChanges();
+    expect(comp.jobForm.controls.experienceMinYears.value).toBe(0);
+    expect(comp.jobForm.controls.experienceMaxYears.value).toBe('');
+    expect(comp.experienceRangeInvalid()).toBeFalse();
+  });
+
+  it('JobsLandingComponent should use natural page scrolling without nested scroll panes, render Share triggers, Easily Apply filter, and Relevance sort', () => {
+    TestBed.configureTestingModule({
+      imports: [JobsLandingComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: JobsService,
+          useValue: {
+            listPublicJobs: () =>
+              of({ items: [SAMPLE_JOB], meta: { page: 1, limit: 12, total: 1, totalPages: 1 } }),
+            autocomplete: () => of([])
+          }
+        }
+      ]
+    });
+    const fixture = TestBed.createComponent(JobsLandingComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const listPane = el.querySelector('[data-testid="jobs-list-scroll-pane"]');
+    const detailPane = el.querySelector('[data-testid="jobs-detail-scroll-pane"]');
+    expect(listPane).toBeTruthy();
+    expect(detailPane).toBeTruthy();
+    expect(listPane?.className).not.toContain('lg:overflow-y-auto');
+    expect(listPane?.className).not.toContain('lg:overscroll-contain');
+    expect(listPane?.className).not.toContain('lg:h-[calc(');
+    expect(detailPane?.className).not.toContain('lg:overflow-y-auto');
+    expect(detailPane?.className).not.toContain('lg:overscroll-contain');
+    expect(detailPane?.className).not.toContain('lg:h-[calc(');
+    expect(el.querySelectorAll('[data-testid="share-job-trigger"]').length).toBeGreaterThanOrEqual(2);
+    expect(el.querySelector('#pj-sort option[value="relevance"]')).toBeTruthy();
+    expect(el.textContent).toContain('Easily Apply on Platform');
+  });
+
+  it('JobShareMenuComponent should generate canonical public URLs, support WhatsApp/LinkedIn/Email/Copy/Native Share, and block unpublished jobs', async () => {
+    TestBed.configureTestingModule({
+      imports: [JobShareMenuComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    });
+
+    // 1. Unpublished/Pending job cannot be shared publicly
+    const restrictedFixture = TestBed.createComponent(JobShareMenuComponent);
+    restrictedFixture.componentRef.setInput('title', 'Draft Role');
+    restrictedFixture.componentRef.setInput('companyName', 'Hidden Co');
+    restrictedFixture.componentRef.setInput('slug', 'draft-role-1');
+    restrictedFixture.componentRef.setInput('publicationStatus', 'DRAFT');
+    restrictedFixture.componentRef.setInput('verificationStatus', 'PENDING');
+    restrictedFixture.detectChanges();
+    expect(restrictedFixture.nativeElement.querySelector('[data-testid="share-job-trigger"]')).toBeNull();
+
+    // 2. Published & Verified job renders share menu with canonical public URL (no DB _id)
+    const fixture = TestBed.createComponent(JobShareMenuComponent);
+    fixture.componentRef.setInput('title', SAMPLE_JOB.title);
+    fixture.componentRef.setInput('companyName', SAMPLE_JOB.companyName);
+    fixture.componentRef.setInput('locationLabel', 'Bengaluru, Karnataka, IN');
+    fixture.componentRef.setInput('slug', SAMPLE_JOB.slug);
+    fixture.componentRef.setInput('publicationStatus', 'PUBLISHED');
+    fixture.componentRef.setInput('verificationStatus', 'VERIFIED');
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('[data-testid="share-job-trigger"]') as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    trigger.click();
+    fixture.detectChanges();
+
+    const wa = fixture.nativeElement.querySelector('[data-testid="share-whatsapp-link"]') as HTMLAnchorElement;
+    const li = fixture.nativeElement.querySelector('[data-testid="share-linkedin-link"]') as HTMLAnchorElement;
+    const em = fixture.nativeElement.querySelector('[data-testid="share-email-link"]') as HTMLAnchorElement;
+    expect(wa.href).toContain('https://wa.me/?text=');
+    expect(decodeURIComponent(wa.href)).toContain(`/jobs/detail/${SAMPLE_JOB.slug}`);
+    expect(decodeURIComponent(wa.href)).not.toContain(SAMPLE_JOB._id);
+    expect(li.href).toContain('https://www.linkedin.com/sharing/share-offsite/?url=');
+    expect(decodeURIComponent(li.href)).toContain(`/jobs/detail/${SAMPLE_JOB.slug}`);
+    expect(em.href).toContain('mailto:?subject=');
+    expect(decodeURIComponent(em.href)).toContain(SAMPLE_JOB.companyName);
+
+    // 3. Copy link sets confirmation state
+    const originalClipboard = navigator.clipboard;
+    let copiedText = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (txt: string) => {
+          copiedText = txt;
+        }
+      }
+    });
+    const copyBtn = fixture.nativeElement.querySelector('[data-testid="share-copy-btn"]') as HTMLButtonElement;
+    expect(copyBtn).toBeTruthy();
+    await fixture.componentInstance.copyLink(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(copiedText).toContain(`/jobs/detail/${SAMPLE_JOB.slug}`);
+    expect(fixture.componentInstance.copied()).toBeTrue();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+
+    // 4. Native share invokes navigator.share when supported
+    const originalShare = (navigator as Navigator & { share?: unknown }).share;
+    let sharedPayload: ShareData | null = null;
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: ShareData) => {
+        sharedPayload = data;
+      }
+    });
+    fixture.detectChanges();
+    const nativeBtn = fixture.nativeElement.querySelector('[data-testid="share-native-btn"]') as HTMLButtonElement;
+    expect(nativeBtn).toBeTruthy();
+    await nativeBtn.click();
+    expect((sharedPayload as ShareData | null)?.url).toContain(`/jobs/detail/${SAMPLE_JOB.slug}`);
+    Object.defineProperty(navigator, 'share', { configurable: true, value: originalShare });
+  });
+
+  it('JobsDetailComponent should render Share Job trigger for published verified job', () => {
+    TestBed.configureTestingModule({
+      imports: [JobsDetailComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: JobsService,
+          useValue: {
+            getPublicJobDetail: () => of(SAMPLE_JOB),
+            listPublicEmployerReviews: () => of({ items: [], summary: { averageRating: 0, totalReviews: 0 } })
+          }
+        }
+      ]
+    });
+    const fixture = TestBed.createComponent(JobsDetailComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="share-job-trigger"]')).toBeTruthy();
+  });
+
+  it('PaginationComponent should render 10-per-page summary, page numbers, disabled bounds, empty hiding, and EN/HI labels', () => {
+    TestBed.configureTestingModule({
+      imports: [PaginationComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    });
+    const i18n = TestBed.inject(I18nService);
+    const fixture = TestBed.createComponent(PaginationComponent);
+    const comp = fixture.componentInstance;
+
+    // 36 jobs => 10 + 10 + 10 + 6 (4 pages)
+    comp.currentPage = 1;
+    comp.totalPages = 4;
+    comp.totalItems = 36;
+    comp.pageSize = 10;
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const navEl = el.querySelector('[data-testid="jobs-pagination"]');
+    const summaryEl = el.querySelector('[data-testid="pagination-summary"]');
+    const controlsEl = el.querySelector('[data-testid="pagination-controls"]');
+    expect(navEl?.className).toContain('w-full');
+    expect(navEl?.className).toContain('min-w-0');
+    expect(summaryEl?.className).toContain('whitespace-nowrap');
+    expect(controlsEl?.className).toContain('flex-nowrap');
+    expect(summaryEl?.textContent?.trim()).toBe('Showing 1–10 of 36 jobs');
+    expect((el.querySelector('[data-testid="pagination-prev"]') as HTMLButtonElement).disabled).toBeTrue();
+    expect((el.querySelector('[data-testid="pagination-next"]') as HTMLButtonElement).disabled).toBeFalse();
+    expect(el.querySelector('[data-testid="pagination-page-4"]')).toBeTruthy();
+
+    // Last page: 31-36 of 36, Next disabled
+    comp.currentPage = 4;
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pagination-summary"]')?.textContent?.trim()).toBe('Showing 31–36 of 36 jobs');
+    expect((el.querySelector('[data-testid="pagination-prev"]') as HTMLButtonElement).disabled).toBeFalse();
+    expect((el.querySelector('[data-testid="pagination-next"]') as HTMLButtonElement).disabled).toBeTrue();
+
+    // Hindi localization
+    i18n.setLanguage('hi');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pagination-summary"]')?.textContent?.trim()).toBe(
+      '36 में से 31–36 नौकरियां दिखाई जा रही हैं'
+    );
+    i18n.setLanguage('en');
+
+    // Empty results hide pagination
+    comp.totalItems = 0;
+    comp.totalPages = 1;
+    comp.currentPage = 1;
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="jobs-pagination"]')).toBeNull();
+  });
+
+  it('JobsLandingComponent should request limit=10, select first job on page change, and reset to page 1 on filter change', () => {
+    const calls: Array<{ page?: number; limit?: number }> = [];
+    const page2Job: PrivateJobRecord = {
+      ...SAMPLE_JOB,
+      _id: 'job-page-2',
+      title: 'Page 2 Lead Engineer',
+      slug: 'page-2-lead-engineer'
+    };
+
+    TestBed.configureTestingModule({
+      imports: [JobsLandingComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: JobsService,
+          useValue: {
+            listPublicJobs: (opts: { page?: number; limit?: number }) => {
+              calls.push({ page: opts.page, limit: opts.limit });
+              if (opts.page === 2) {
+                return of({ items: [page2Job], meta: { page: 2, limit: 10, total: 36, totalPages: 4 } });
+              }
+              return of({ items: [SAMPLE_JOB], meta: { page: 1, limit: 10, total: 36, totalPages: 4 } });
+            },
+            autocomplete: () => of([])
+          }
+        }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(JobsLandingComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(calls[0]).toEqual({ page: 1, limit: 10 });
+    expect(comp.selectedJob()?._id).toBe(SAMPLE_JOB._id);
+
+    comp.onPageChange(2);
+    fixture.detectChanges();
+    expect(calls[1]).toEqual({ page: 2, limit: 10 });
+    expect(comp.selectedJob()?._id).toBe(page2Job._id);
+
+    comp.filterForm.controls.workMode.setValue('REMOTE');
+    comp.loadJobs(1);
+    fixture.detectChanges();
+    expect(calls[2]).toEqual({ page: 1, limit: 10 });
   });
 });
